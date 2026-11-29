@@ -28,6 +28,11 @@ type Row = {
 };
 
 const SIZE = 20;
+/** 페이지 번호 버튼: 지금 페이지 앞뒤 2개씩, 최대 5개 */
+function pageWindow(page: number, pages: number): number[] {
+  const start = Math.max(0, Math.min(page - 2, pages - 5));
+  return Array.from({ length: Math.min(5, pages) }, (_, i) => start + i);
+}
 const md = (d: string) => `${Number(d.slice(5, 7))}.${d.slice(8, 10)}`;
 const errorText = (err: unknown) => (err instanceof ApiError ? err.message : t('common.pin.tryLater'));
 
@@ -35,8 +40,8 @@ export default function AiInsightsPage() {
   useStyleSheet('AiInsightsPage', styleText);
   const [tab, setTab] = useState<InsightStatus>('DUE');
   const [counts, setCounts] = useState<Record<InsightStatus, number> | null>(null);
-  const [list, setList] = useState<{ tab: InsightStatus; rows: Row[]; total: number; error?: string } | null>(null);
-  const [moreTab, setMoreTab] = useState<InsightStatus | null>(null); // 어느 탭이 더 불러오는 중인지 (탭을 바꿔도 다른 탭의 버튼은 막지 않는다)
+  const [list, setList] = useState<{ tab: InsightStatus; page: number; rows: Row[]; total: number; error?: string } | null>(null);
+  const [page, setPage] = useState(0); // 지금 탭에서 보는 페이지 (탭을 바꾸면 첫 페이지)
   const [busyKey, setBusyKey] = useState('');
   const [showRule, setShowRule] = useState(false);
   // 인원 · 목록 「다시 시도」를 누를 때마다 늘려 다시 받는다
@@ -57,35 +62,29 @@ export default function AiInsightsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    api<Page<Row>>(`/api/insights?status=${tab}&page=0&size=${SIZE}`, { silent: true })
-      .then((p) => !cancelled && setList({ tab, rows: p.items, total: p.totalElements }))
-      .catch((err) => !cancelled && setList({ tab, rows: [], total: 0, error: errorText(err) }));
+    api<Page<Row>>(`/api/insights?status=${tab}&page=${page}&size=${SIZE}`, { silent: true })
+      .then((p) => !cancelled && setList({ tab, page, rows: p.items, total: p.totalElements }))
+      .catch((err) => !cancelled && setList({ tab, page, rows: [], total: 0, error: errorText(err) }));
     return () => {
       cancelled = true;
     };
-  }, [tab, listTry]);
+  }, [tab, page, listTry]);
 
+  // 같은 탭에서 페이지를 넘기는 동안은 이전 페이지를 그대로 두었다가 새 페이지가 오면 바꾼다 (목록 높이가 출렁이지 않게)
   const cur = list?.tab === tab ? list : null;
-  const total = counts ? STATUS_TABS.reduce((a, tb) => a + counts[tb.status], 0) : null;
+  const pages = cur ? Math.max(1, Math.ceil(cur.total / SIZE)) : 1;
+  const loadingPage = !!cur && cur.page !== page;
 
-  async function loadMore() {
-    if (!cur || moreTab === tab) return; // 같은 탭에서 이미 불러오는 중이면 다시 부르지 않는다 (같은 페이지가 두 번 붙는 것 방지)
-    const asked = tab;
-    setMoreTab(asked);
-    try {
-      const p = await api<Page<Row>>(`/api/insights?status=${asked}&page=${Math.ceil(cur.rows.length / SIZE)}&size=${SIZE}`, { silent: true });
-      // 요청한 탭이 아직 화면의 탭일 때만 붙인다. 그 사이 탭을 바꿨으면 이전 탭 데이터로 새 탭 목록을 덮지 않는다
-      setList((l) => {
-        if (!l || l.tab !== asked) return l;
-        const have = new Set(l.rows.map((r) => `${r.customerId}-${r.category}`));
-        return { ...l, rows: [...l.rows, ...p.items.filter((r) => !have.has(`${r.customerId}-${r.category}`))], total: p.totalElements };
-      });
-    } catch (err) {
-      toast(t('prediction.loadMoreFailed', { reason: errorText(err) }), 'warn');
-    } finally {
-      setMoreTab((m) => (m === asked ? null : m));
-    }
+  function changeTab(next: InsightStatus) {
+    setTab(next);
+    setPage(0);
   }
+  // 페이지를 넘기면 목록 맨 위로 (상단바 아래에 목록 머리가 보이게)
+  function goPage(next: number) {
+    setPage(next);
+    document.querySelector('.list')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  const total = counts ? STATUS_TABS.reduce((a, tb) => a + counts[tb.status], 0) : null;
 
   // 처리 표시 (FR-PRD-07): 같은 표시를 다시 누르면 지운다. 관리 종료는 서버가 목록에서 빼므로 화면에서도 뺀다
   async function mark(r: Row, clicked: HandlingMark) {
@@ -100,6 +99,8 @@ export default function AiInsightsPage() {
         return { ...l, rows: l.rows.map((x) => (x === r ? { ...x, handlingMark: next } : x)) };
       });
       if (next === 'CLOSED') setCounts((c) => (c ? { ...c, [r.status]: c[r.status] - 1 } : c));
+      // 관리 종료로 이 페이지의 마지막 한 명이 빠지면 앞 페이지로 (빈 페이지를 보이지 않게)
+      if (next === 'CLOSED' && cur && cur.rows.length === 1 && page > 0) setPage(page - 1);
       toast(next ? t('prediction.marked', { name: r.name, mark: t(HANDLING.find(([m]) => m === next)![1]) }) : t('prediction.unmarked', { name: r.name }));
     } catch (err) {
       toast(errorText(err), 'warn');
@@ -144,7 +145,7 @@ export default function AiInsightsPage() {
           <div className="toolbar" data-guide="insights-tabs">
             <div className="tabs" role="tablist" aria-label={t('prediction.summary.total')}>
               {STATUS_TABS.map((tb) => (
-                <button type="button" role="tab" aria-selected={tab === tb.status} onClick={() => setTab(tb.status)} key={tb.status}>
+                <button type="button" role="tab" aria-selected={tab === tb.status} onClick={() => changeTab(tb.status)} key={tb.status}>
                   {t(tb.labelKey)} <span className="num">{counts ? counts[tb.status] : ''}</span>
                 </button>
               ))}
@@ -186,7 +187,7 @@ export default function AiInsightsPage() {
             ) : cur.rows.length === 0 ? (
               <p className="meta list-foot">{t('prediction.empty')}</p>
             ) : (
-              <div className="kp-fade" key={tab}>
+              <div className="kp-fade" key={`${tab}-${cur.page}`} aria-busy={loadingPage}>
                 {cur.rows.map((r, i) => {
                   const stat = STATUS_TABS.find((x) => x.status === r.status);
                   const key = `${r.customerId}-${r.category}`;
@@ -197,7 +198,7 @@ export default function AiInsightsPage() {
                       </div>
                       <div className="c-name">
                         <span className="nm">
-                          <span className="rank num">{i + 1}</span>
+                          <span className="rank num">{cur.page * SIZE + i + 1}</span>
                           <AppLink href={`/customers/detail?id=${r.customerId}`} style={{ color: '#221D1B' }}>
                             <strong>{r.name}</strong>
                           </AppLink>
@@ -249,14 +250,27 @@ export default function AiInsightsPage() {
               </div>
             )}
             {cur && !cur.error && cur.rows.length > 0 ? (
-              <p className="meta list-foot">
-                {t('prediction.foot', { total: cur.total, shown: cur.rows.length })}
-                {cur.rows.length < cur.total ? (
-                  <button type="button" className="btn btn-sm" style={{ marginLeft: 8 }} disabled={moreTab === tab} onClick={() => void loadMore()}>
-                    {moreTab === tab ? t('common.loading') : t('prediction.more')}
-                  </button>
+              <div className="list-foot">
+                <p className="meta">
+                  {t('prediction.foot', { total: cur.total, from: cur.page * SIZE + 1, to: cur.page * SIZE + cur.rows.length })}
+                </p>
+                {pages > 1 ? (
+                  <nav className="pager" aria-label={t('prediction.pages')}>
+                    <button type="button" className="btn btn-sm" disabled={page === 0} onClick={() => goPage(page - 1)}>
+                      {t('prediction.prev')}
+                    </button>
+                    {pageWindow(page, pages).map((n) => (
+                      <button type="button" key={n} className="pg num" aria-current={n === page ? 'page' : undefined} onClick={() => goPage(n)}>
+                        {n + 1}
+                      </button>
+                    ))}
+                    {page + 3 < pages && pages > 5 ? <span className="num meta">… {pages}</span> : null}
+                    <button type="button" className="btn btn-sm" disabled={page + 1 >= pages} onClick={() => goPage(page + 1)}>
+                      {t('prediction.next')}
+                    </button>
+                  </nav>
                 ) : null}
-              </p>
+              </div>
             ) : null}
           </section>
         </div>
