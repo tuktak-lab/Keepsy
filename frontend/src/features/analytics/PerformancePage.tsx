@@ -140,15 +140,18 @@ function Body() {
 
   return (
     <div className="pf-wrap">
-      {/* 1줄: 제목 · 기간 버튼 (고정). 2줄: 설명 · 직접 지정 날짜. 날짜가 없을 때도 2줄 높이를 유지해 아무것도 움직이지 않는다 (#424) */}
+      {/* 왼쪽: 제목 · 설명 (다른 화면과 같은 자리 · 간격). 오른쪽: 기간 버튼 · 직접 지정 날짜. 날짜가 없을 때도 날짜 줄 높이를 유지해 아무것도 움직이지 않는다 (#424) */}
       <div className="pf-head" data-guide="analytics-period">
-        <h1 className="pf-h1">{t('shell.nav.performance')}</h1>
+        <div>
+          <h1 className="pf-h1">{t('shell.nav.performance')}</h1>
+          <p className="pf-sub">{t('analytics.sub')}</p>
+        </div>
+        <div className="pf-head-side">
         <div className="pf-seg" role="group" aria-label={t('dashboard.channels.period')}>
           {PERIODS.map(([p, label]) => (
             <button type="button" key={p} aria-pressed={period === p} onClick={() => (p === period ? retry() : setPeriod(p))}>{t(label)}</button>
           ))}
         </div>
-        <p className="pf-sub">{t('analytics.sub')}</p>
         <div className="pf-range">
           {period === 'CUSTOM' ? (
             <>
@@ -156,6 +159,7 @@ function Body() {
               <input type="date" className="inp" aria-label={t('analytics.to')} value={to} onChange={(e) => setTo(e.target.value)} />
             </>
           ) : null}
+        </div>
         </div>
       </div>
 

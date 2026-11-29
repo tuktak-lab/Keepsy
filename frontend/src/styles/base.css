@@ -79,7 +79,9 @@ html {
 
 /* 타이포그래피 위계: 페이지 제목 > 섹션 제목 > 본문 > 보조 */
 :root .h1,
-:root .st-h1 {
+:root .st-h1,
+:root .cp-h1,
+:root .pf-h1 {
   font-size: 26px;
   font-weight: 700;
   line-height: 1.3;
@@ -95,9 +97,17 @@ html {
   color: var(--ink);
 }
 :root .sub,
-:root .st-sub {
+:root .st-sub,
+:root .cp-sub,
+:root .pf-sub {
   font-size: 13.5px;
   color: var(--body);
+}
+/* 화면 맨 위 제목 아래 부제: 모든 화면에서 제목과 6px 간격 */
+:root .h1 + .sub,
+:root .st-h1 + .st-sub,
+:root .cp-h1 + .cp-sub {
+  margin-top: 6px;
 }
 :root .meta,
 :root .st-meta {
@@ -827,7 +837,7 @@ img[alt='Keepsy'] {
   display: flex;
   align-items: center;
   gap: 20px;
-  padding: 0 32px 0 50px;
+  padding: 0 40px;
   height: 92px;
   box-sizing: border-box;
   background: rgba(255, 255, 255, 0.6);

@@ -129,7 +129,7 @@ export default function CustomersPage() {
     <>
       <div className="wrap">
         <div className="row between" style={{ alignItems: 'flex-end' }}>
-          <div className="col" style={{ gap: '6px' }}>
+          <div className="col">
             <h1 className="h1">{t('customer.list.title')}</h1>
             <p className="sub">{t('customer.list.sub')}</p>
           </div>
