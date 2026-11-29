@@ -333,7 +333,7 @@ export default function DashboardPage() {
             {!todayList ? (
               <p className="kp-card-sub">{loadingText('today')}</p>
             ) : todayList.length === 0 ? (
-              <p className="kp-card-sub">{t('dashboard.today.empty')}</p>
+              <p className="kp-card-sub kp-today-empty">{t('dashboard.today.empty')}</p>
             ) : (
               <>
                 {(todayOpen ? todayList : todayList.slice(0, TODAY_FOLD)).map((r) => (
