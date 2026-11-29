@@ -255,7 +255,7 @@ export default function DashboardPage() {
 
         {/* 줄마다 두 카드의 위아래 끝을 맞춘다 (벤토 그리드). 1줄 그래프, 2줄 오늘 할 일, 3줄 관리할 고객(가로 전체) */}
         <div className="kp-grid">
-          <Card title={t('dashboard.week.title')} sub={t('dashboard.week.sub')}>
+          <Card title={t('dashboard.week.title')} sub={t('dashboard.week.sub')} className="kp-care kp-week">
             {!today ? (
               <p className="kp-card-sub">{loadingText('today')}</p>
             ) : (
