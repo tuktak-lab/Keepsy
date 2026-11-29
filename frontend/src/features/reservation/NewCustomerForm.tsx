@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import { formatPhone } from '@/lib/phone';
 import { CONSENT_METHODS, toNewCustomerRequest, validateNewCustomer, type ConsentMethod } from '@/lib/newCustomer';
 import { detailsText } from '@/lib/reservationForm';
 
@@ -61,7 +62,7 @@ export function NewCustomerForm(props: {
           inputMode="tel"
           maxLength={13}
           value={phone}
-          onChange={(e) => setPhone(e.target.value)}
+          onChange={(e) => setPhone(formatPhone(e.target.value))}
         />
       </div>
       <label className="chk">

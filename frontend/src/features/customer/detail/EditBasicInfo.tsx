@@ -3,6 +3,7 @@ import { toast } from '@/components/common/Toast';
 import { api, ApiError } from '@/lib/api';
 import { toCustomerEditRequest, validateCustomerEdit, type CustomerEditValues } from '@/lib/customerEdit';
 import { t } from '@/lib/i18n';
+import { formatPhone } from '@/lib/phone';
 import type { MessageKey } from '@/lib/messages/ko';
 import { CHANNELS, GENDERS } from '@/lib/newCustomer';
 import type { AcquisitionChannel, CustomerDetail, Gender } from '../types';
@@ -67,7 +68,7 @@ export function EditBasicInfo(props: { customerId: number; detail: CustomerDetai
             </label>
             <label className="col" style={{ gap: 6 }}>
               <span className="lbl">{t('customer.edit.phoneNew')}</span>
-              <input className="fld num" inputMode="tel" placeholder="010-0000-0000" value={values.phone} onChange={(e) => set({ phone: e.target.value })} />
+              <input className="fld num" inputMode="tel" placeholder="010-0000-0000" value={values.phone} onChange={(e) => set({ phone: formatPhone(e.target.value) })} />
               <span className="meta num">{t('customer.edit.phoneHint', { masked: props.detail.phone })}</span>
             </label>
             <label className="col" style={{ gap: 6 }}>

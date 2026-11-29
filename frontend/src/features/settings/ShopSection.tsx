@@ -7,6 +7,7 @@ import { CATEGORIES, CATEGORY_LABEL } from '@/lib/menus';
 import { DEFAULT_CLOSE, DEFAULT_OPEN, toRows, industryChange, toShopRequest, toggleIndustry, validateShop, type ShopValues } from '@/lib/settings';
 import { PushedReservations, type PushedReservation } from './PushedReservations';
 import { t } from '@/lib/i18n';
+import { formatPhone } from '@/lib/phone';
 import { dowLabel } from '@/lib/calendar';
 
 // 매장 정보 · 영업시간 (FR-SET-01). GET · PUT /api/shop (docs CONTRACTS 6장 「매장 설정 (SET)」). 변경은 원장 PIN이 필요하다 (api.ts가 PIN 창을 띄움).
@@ -150,19 +151,20 @@ export function ShopSection({ onIndustries }: { onIndustries?: (list: string[] |
               <label className="st-lbl" htmlFor="shop-phone">
                 {t('settings.shop.phone')}
               </label>
-              <input id="shop-phone" className="st-fld num" inputMode="tel" placeholder="02-000-0000" value={values.phone} onChange={(e) => edit({ phone: e.target.value })} />
+              <input id="shop-phone" className="st-fld num" inputMode="tel" placeholder="02-000-0000" value={values.phone} onChange={(e) => edit({ phone: formatPhone(e.target.value) })} />
             </div>
             <div className="st-field">
               <label className="st-lbl" htmlFor="shop-sender">
                 {t('settings.shop.sender')}
               </label>
-              <input id="shop-sender" className="st-fld num" inputMode="tel" placeholder="010-0000-0000" value={values.senderNumber} onChange={(e) => edit({ senderNumber: e.target.value })} />
+              <input id="shop-sender" className="st-fld num" inputMode="tel" placeholder="010-0000-0000" aria-describedby="shop-sender-hint" value={values.senderNumber} onChange={(e) => edit({ senderNumber: formatPhone(e.target.value) })} />
+              <p id="shop-sender-hint" className="st-meta">{t('settings.shop.senderHint')}</p>
             </div>
             <div className="st-field">
               <label className="st-lbl" htmlFor="shop-unsub">
                 {t('settings.shop.unsub')}
               </label>
-              <input id="shop-unsub" className="st-fld num" inputMode="tel" placeholder="080-000-0000" value={values.unsubscribeNumber} onChange={(e) => edit({ unsubscribeNumber: e.target.value })} />
+              <input id="shop-unsub" className="st-fld num" inputMode="tel" placeholder="080-000-0000" value={values.unsubscribeNumber} onChange={(e) => edit({ unsubscribeNumber: formatPhone(e.target.value) })} />
             </div>
           </div>
           <p className="st-meta">{t('settings.shop.numbersNote')}</p>
