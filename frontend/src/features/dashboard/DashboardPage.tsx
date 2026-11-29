@@ -233,7 +233,15 @@ export default function DashboardPage() {
               <br />
               <em>{t('dashboard.hero.line2')}</em>
             </h1>
-            <p className="kp-lead">{t('dashboard.hero.lead')}</p>
+            {/* 슬로건 아래 한 줄에 지금 근무자 이름을 넣어 인사한다. 근무자를 아직 못 읽었으면 이름 없이 */}
+            <p className="kp-lead">
+              {session?.currentStaff ? (
+                <>
+                  <b className="kp-greet-name">{t('dashboard.hero.greetName', { name: session.currentStaff.name })}</b>{' '}
+                </>
+              ) : null}
+              {t('dashboard.hero.lead')}
+            </p>
           </div>
           <AppLink href="/insights" className="kp-cta">
             {t('dashboard.hero.cta')}
@@ -255,7 +263,7 @@ export default function DashboardPage() {
 
         {/* 줄마다 두 카드의 위아래 끝을 맞춘다 (벤토 그리드). 1줄 그래프, 2줄 오늘 할 일, 3줄 관리할 고객(가로 전체) */}
         <div className="kp-grid">
-          <Card title={t('dashboard.week.title')} sub={t('dashboard.week.sub')}>
+          <Card title={t('dashboard.week.title')} sub={t('dashboard.week.sub')} className="kp-care kp-week">
             {!today ? (
               <p className="kp-card-sub">{loadingText('today')}</p>
             ) : (
@@ -333,7 +341,7 @@ export default function DashboardPage() {
             {!todayList ? (
               <p className="kp-card-sub">{loadingText('today')}</p>
             ) : todayList.length === 0 ? (
-              <p className="kp-card-sub">{t('dashboard.today.empty')}</p>
+              <p className="kp-card-sub kp-today-empty">{t('dashboard.today.empty')}</p>
             ) : (
               <>
                 {(todayOpen ? todayList : todayList.slice(0, TODAY_FOLD)).map((r) => (

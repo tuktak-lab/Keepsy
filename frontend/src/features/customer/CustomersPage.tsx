@@ -136,7 +136,7 @@ export default function CustomersPage() {
     <>
       <div className="wrap">
         <div className="row between" style={{ alignItems: 'flex-end' }}>
-          <div className="col" style={{ gap: '6px' }}>
+          <div className="col">
             <h1 className="h1">{t('customer.list.title')}</h1>
             <p className="sub">{t('customer.list.sub')}</p>
           </div>
@@ -192,6 +192,8 @@ export default function CustomersPage() {
           <AreaError text={staffList.error ? `${t('common.staff')}: ${errorText(staffList.error)}` : ''} onRetry={staffList.reload} />
         )}
 
+        {/* 목록 + 오른쪽 미리보기 카드: 행을 누르면 스크롤 없이 바로 옆에 보인다 */}
+        <div className="cl-split">
         <section className="card" style={{ padding: '10px 0 6px', overflowX: 'auto' }}>
           <div className="crow head" data-guide="customers-list">
             <span>{t('common.customer')}</span>
@@ -244,24 +246,31 @@ export default function CustomersPage() {
           </div>
         </section>
 
-        {cur ? (
-          <section className="card" data-guide="customers-detail">
-            <div className="row between kp-slide" key={cur.customerId}>
-            <div className="row" style={{ gap: '14px' }}>
-              <Avatar who={cur.name} size="48" />
-              <div className="col">
-                <strong style={{ fontSize: '17px' }}>{cur.name}</strong>
-                <span className="sub">
-                  {t('customer.list.summary', { visits: cur.visitCount, last: cur.lastVisitDate ? dot(cur.lastVisitDate) : t('customer.none'), consent: cur.marketingConsent ? t('customer.agreed') : t('customer.notAgreed') })}
-                </span>
+        <aside className="card cl-preview" data-guide="customers-detail" aria-live="polite">
+          {cur ? (
+            <div className="col kp-slide" key={cur.customerId} style={{ gap: '16px' }}>
+              <div className="row" style={{ gap: '14px' }}>
+                <Avatar who={cur.name} size="48" />
+                <div className="col">
+                  <strong style={{ fontSize: '17px' }}>{cur.name}</strong>
+                  <span className="meta num">{cur.phone}</span>
+                </div>
               </div>
+              <dl className="cl-facts">
+                <dt>{t('customer.list.colVisits')}</dt>
+                <dd className="num">{t('customer.visits', { n: cur.visitCount })}</dd>
+                <dt>{t('customer.list.colLast')}</dt>
+                <dd className="num">{cur.lastVisitDate ? dot(cur.lastVisitDate) : t('customer.none')}</dd>
+                <dt>{t('customer.list.colMarketing')}</dt>
+                <dd>{cur.marketingConsent ? t('customer.agreed') : t('customer.notAgreed')}</dd>
+              </dl>
+              <AppLink href={`/customers/detail?id=${cur.customerId}`} className="btn btn-p" style={{ width: '100%' }}>{t('customer.list.detailBtn')}</AppLink>
             </div>
-            <div className="row" style={{ gap: '8px' }}>
-              <AppLink href={`/customers/detail?id=${cur.customerId}`} className="btn btn-p">{t('customer.list.detailBtn')}</AppLink>
-            </div>
-            </div>
-          </section>
-        ) : null}
+          ) : (
+            <div className="kp-empty">{result ? t('customer.list.emptyTitle') : t('common.loading')}</div>
+          )}
+        </aside>
+        </div>
         <p className="meta">
           {t('customer.list.filterNote')}
         </p>
