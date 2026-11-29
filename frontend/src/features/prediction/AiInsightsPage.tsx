@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppLink } from '@/components/common/AppLink';
 import { CountUp } from '@/components/common/CountUp';
+import { Pager } from '@/components/common/Pager';
 import { toast } from '@/components/common/Toast';
 import { useStyleSheet } from '@/hooks/useStyleSheet';
 import { ApiError, api, type Page } from '@/lib/api';
@@ -28,11 +29,6 @@ type Row = {
 };
 
 const SIZE = 20;
-/** 페이지 번호 버튼: 지금 페이지 앞뒤 2개씩, 최대 5개 */
-function pageWindow(page: number, pages: number): number[] {
-  const start = Math.max(0, Math.min(page - 2, pages - 5));
-  return Array.from({ length: Math.min(5, pages) }, (_, i) => start + i);
-}
 const md = (d: string) => `${Number(d.slice(5, 7))}.${d.slice(8, 10)}`;
 const errorText = (err: unknown) => (err instanceof ApiError ? err.message : t('common.pin.tryLater'));
 
@@ -254,22 +250,7 @@ export default function AiInsightsPage() {
                 <p className="meta">
                   {t('prediction.foot', { total: cur.total, from: cur.page * SIZE + 1, to: cur.page * SIZE + cur.rows.length })}
                 </p>
-                {pages > 1 ? (
-                  <nav className="pager" aria-label={t('prediction.pages')}>
-                    <button type="button" className="btn btn-sm" disabled={page === 0} onClick={() => goPage(page - 1)}>
-                      {t('prediction.prev')}
-                    </button>
-                    {pageWindow(page, pages).map((n) => (
-                      <button type="button" key={n} className="pg num" aria-current={n === page ? 'page' : undefined} onClick={() => goPage(n)}>
-                        {n + 1}
-                      </button>
-                    ))}
-                    {page + 3 < pages && pages > 5 ? <span className="num meta">… {pages}</span> : null}
-                    <button type="button" className="btn btn-sm" disabled={page + 1 >= pages} onClick={() => goPage(page + 1)}>
-                      {t('prediction.next')}
-                    </button>
-                  </nav>
-                ) : null}
+                <Pager page={page} pages={pages} onChange={goPage} />
               </div>
             ) : null}
           </section>

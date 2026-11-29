@@ -37,4 +37,6 @@ textarea.fld{padding:10px 12px;resize:vertical;line-height:1.65}
 .crow.head{border-top:0;color:#6B605B;font-size:12px}
 .crow:not(.head):not(.on):hover{background:#FDF8F7}
 .crow.on{background:#FBF3F1}
+/* 페이지를 넘기면 표 맨 위가 상단바(92px) 아래에 오게 */
+section:has(> .crow.head){scroll-margin-top:108px}
 .pick{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:0;border:0;background:transparent;text-align:left;cursor:pointer;font-family:'Noto Sans KR',sans-serif;color:#221D1B}

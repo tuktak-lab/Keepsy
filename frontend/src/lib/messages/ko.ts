@@ -162,9 +162,6 @@ export const ko = {
   'prediction.actionCampaign': '{action} 캠페인',
   'prediction.noAction': '없음 (수신 거부)',
   'prediction.foot': '{total}명 중 우선순위 {from}~{to}위 · 연락함 · 보류는 중복 연락을 막는 표시이고, 다음 방문이 생기면 자동으로 풀려요.',
-  'prediction.pages': '페이지 이동',
-  'prediction.prev': '이전',
-  'prediction.next': '다음',
   'prediction.marked': '{name} 님을 「{mark}」로 표시했어요',
   'prediction.unmarked': '{name} 님의 처리 표시를 지웠어요',
   'dashboard.noCustomerResv': '고객 없는 예약 · {channel}',
@@ -229,6 +226,9 @@ export const ko = {
   'dashboard.foot': '모의 데이터로 생성한 값이에요. 예약 경로 비율은 시드 데이터 기준이에요.',
 
   // 예약 (reservation) · 시술 마감
+  'common.pager.label': '페이지 이동',
+  'common.pager.prev': '이전',
+  'common.pager.next': '다음',
   'common.retry': '다시 시도',
   'common.back': '돌아가기',
   'common.cancel': '취소',
@@ -548,7 +548,7 @@ export const ko = {
   'customer.list.beforeVisit': '방문 전',
   'customer.list.emptyTitle': '조건에 맞는 고객이 없어요',
   'customer.list.emptyHint': '검색어나 필터를 바꿔 보세요.',
-  'customer.list.showing': '{total}명 중 {shown}명 표시',
+  'customer.list.showing': '{total}명 중 {from}~{to}번째',
   'customer.list.prev': '이전',
   'customer.list.next': '다음',
   'customer.list.summary': '총 방문 {visits}회 · 최근 방문 {last} · 마케팅 수신 {consent}',

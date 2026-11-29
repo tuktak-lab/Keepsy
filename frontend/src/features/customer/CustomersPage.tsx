@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppLink } from '@/components/common/AppLink';
 import { Avatar } from '@/components/common/Avatar';
+import { Pager } from '@/components/common/Pager';
 import { api, type Page } from '@/lib/api';
 import type { StaffRef } from '@/lib/session';
 import type { Category, CustomerListFilter, CustomerListItem, PredictionStatus } from './types';
@@ -125,6 +126,12 @@ export default function CustomersPage() {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const cur = rows.find((r) => r.customerId === sel) ?? rows[0];
 
+  // 페이지를 넘기면 목록 맨 위로 (상단바 아래에 표 머리가 보이게)
+  function goPage(next: number) {
+    setPage(next);
+    document.querySelector('.crow.head')?.closest('section')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+
   return (
     <>
       <div className="wrap">
@@ -224,12 +231,16 @@ export default function CustomersPage() {
             </div>
           )}
           <div className="row between meta" style={{ padding: '10px 18px 8px', borderTop: '1px solid #F1E4E0' }}>
-            <span>{result ? t('customer.list.showing', { total, shown: rows.length }) : error ? '' : t('common.loading')}</span>
-            <span className="row" style={{ gap: '8px' }}>
-              <button type="button" className="btn" disabled={page === 0} onClick={() => setPage(page - 1)}>{t('customer.list.prev')}</button>
-              <span className="num">{page + 1} / {pages}</span>
-              <button type="button" className="btn" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>{t('customer.list.next')}</button>
+            <span>
+              {result
+                ? rows.length
+                  ? t('customer.list.showing', { total, from: page * PAGE_SIZE + 1, to: page * PAGE_SIZE + rows.length })
+                  : ''
+                : error
+                  ? ''
+                  : t('common.loading')}
             </span>
+            <Pager page={page} pages={pages} onChange={goPage} />
           </div>
         </section>
 

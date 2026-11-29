@@ -58,13 +58,9 @@ a{color:#7A4450;text-decoration:none}
 .lbl-m{display:none;font-size:12px;color:#6B605B}
 .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .list-foot{padding:12px 20px;border-top:1px solid #EFE8E2}
-/* 아래쪽: 왼쪽 표시 범위 · 안내, 오른쪽 페이지 번호 */
+/* 아래쪽: 왼쪽 표시 범위 · 안내, 오른쪽 페이지 번호 (components/common/Pager) */
 div.list-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 div.list-foot .meta{margin:0;flex:1 1 320px}
-.pager{display:flex;align-items:center;gap:4px;flex:none}
-.pager .pg{min-width:32px;height:32px;padding:0 8px;border:0;border-radius:8px;background:transparent;font:500 13px 'Noto Sans KR',sans-serif;color:#3B302C;cursor:pointer}
-.pager .pg:hover{background:rgba(255,255,255,.7)}
-.pager .pg[aria-current="page"]{background:#7A4450;color:#fff}
 .list{scroll-margin-top:108px}
 @media (max-width:1000px){
   .ihead{display:none}

@@ -162,9 +162,6 @@ export const en: Record<MessageKey, string> = {
   'prediction.actionCampaign': '{action} campaign',
   'prediction.noAction': 'None (opted out)',
   'prediction.foot': 'Priority {from}–{to} of {total} · "Contacted" and "On hold" prevent duplicate outreach and clear automatically when the next visit is booked.',
-  'prediction.pages': 'Pages',
-  'prediction.prev': 'Previous',
-  'prediction.next': 'Next',
   'prediction.marked': 'Marked {name} as "{mark}"',
   'prediction.unmarked': 'Cleared the mark for {name}',
   'dashboard.noCustomerResv': 'Booking without a customer · {channel}',
@@ -229,6 +226,9 @@ export const en: Record<MessageKey, string> = {
   'dashboard.foot': 'Values are generated from mock data. Booking channel ratios are based on seed data.',
 
   // 예약 (reservation) · 시술 마감
+  'common.pager.label': 'Pages',
+  'common.pager.prev': 'Previous',
+  'common.pager.next': 'Next',
   'common.retry': 'Try again',
   'common.back': 'Go back',
   'common.cancel': 'Cancel',
@@ -548,7 +548,7 @@ export const en: Record<MessageKey, string> = {
   'customer.list.beforeVisit': 'No visit yet',
   'customer.list.emptyTitle': 'No customers match',
   'customer.list.emptyHint': 'Try a different search or filter.',
-  'customer.list.showing': 'Showing {shown} of {total}',
+  'customer.list.showing': '{from}–{to} of {total}',
   'customer.list.prev': 'Previous',
   'customer.list.next': 'Next',
   'customer.list.summary': 'Total visits {visits} · Last visit {last} · Marketing messages {consent}',
