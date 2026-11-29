@@ -6,6 +6,7 @@ import { ChevronIcon, InfoIcon, PasswordInput } from './AuthFields';
 import type { SignUpRequest, SignUpResponse } from './types';
 import styles from './AuthPage.module.css';
 import { t } from '@/lib/i18n';
+import { formatPhone } from '@/lib/phone';
 
 type FieldErrors = Partial<Record<SignUpField, string>>;
 
@@ -36,7 +37,8 @@ export function SignUpForm(props: { onRegistered: () => void; onSwitch: () => vo
   const last = step === STEPS.length - 1;
 
   function change(name: Exclude<SignUpField, 'industries'>, value: string) {
-    const v = name === 'ownerPin' ? value.replace(/\D/g, '').slice(0, 6) : value;
+    // 매장 전화는 입력하는 대로 하이픈을 넣는다 (02-000-0000)
+    const v = name === 'ownerPin' ? value.replace(/\D/g, '').slice(0, 6) : name === 'phone' ? formatPhone(value) : value;
     setForm((f) => ({ ...f, [name]: v }));
     setErrors((e) => ({ ...e, [name]: undefined }));
   }

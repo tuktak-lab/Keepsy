@@ -6,6 +6,7 @@ import { formatDateTime } from "@/lib/format";
 import { MESSAGE_KIND_LABEL, normalizePhone } from "@/lib/virtualPhone";
 import styles from "./VirtualPhonePage.module.css";
 import { t } from "@/lib/i18n";
+import { formatPhone } from "@/lib/phone";
 
 // 가상 휴대폰 (FR-CMP-11 · 16). GET /api/virtual-phone/messages · POST /api/virtual-phone/unsubscribe.
 // 기능 키 CAMPAIGN_SEND(기본 PIN)는 서버가 검사하고, pin_required는 api.ts가 PIN 창을 띄워 다시 부른다 (NFR-04).
@@ -127,7 +128,7 @@ export default function VirtualPhonePage() {
                   value={input}
                   aria-invalid={inputError ? "true" : undefined}
                   aria-describedby={inputError ? "vp-phone-error" : undefined}
-                  onChange={(e) => setInput(e.target.value)}
+                  onChange={(e) => setInput(formatPhone(e.target.value))}
                 />
                 <button
                   type="submit"

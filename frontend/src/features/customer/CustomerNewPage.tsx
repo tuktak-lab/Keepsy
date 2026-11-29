@@ -17,6 +17,7 @@ import type {
 import styles from './CustomerNewPage.module.css';
 import type { MessageKey } from '@/lib/messages/ko';
 import { t } from '@/lib/i18n';
+import { formatPhone } from '@/lib/phone';
 
 // 고객 등록 (FR-CUS-01). POST /api/customers. 처리 스탭은 서버가 현재 근무자로 남긴다 (FR-ACC-10).
 // 개인정보 수집 · 이용 동의(PRIVACY)가 없으면 고객으로 등록하지 않는다 (E3) — 그런 손님은 고객 없는 예약으로 시간만 막는다.
@@ -108,7 +109,7 @@ export default function CustomerNewPage() {
                 inputMode="numeric"
                 placeholder="010-0000-0000"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value.replace(/[^\d-]/g, '').slice(0, 13))}
+                onChange={(e) => setPhone(formatPhone(e.target.value))}
                 required
                 aria-invalid={Boolean(errors.phone)}
               />
