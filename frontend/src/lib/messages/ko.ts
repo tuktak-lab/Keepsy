@@ -174,6 +174,7 @@ export const ko = {
   'dashboard.failed': '불러오지 못했어요.',
   'dashboard.hero.line1': '고객의 기록을 재방문의 기회로,',
   'dashboard.hero.line2': '재방문의 기회를 매장의 성과로.',
+  'dashboard.hero.greet': '{name}님, 오늘도 좋은 하루 보내세요.',
   'dashboard.hero.lead': '오늘도 고객과 더 가까워지는 하루가 되길 바라요.',
   'dashboard.hero.cta': '오늘 관리할 고객 보기',
   'dashboard.kpi.label': '고객 현황 요약',

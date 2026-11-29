@@ -228,6 +228,8 @@ export default function DashboardPage() {
         <div className="kp-hero">
           <div>
             <p className="kp-eyebrow">KEEPSY · SMART BEAUTY CRM</p>
+            {/* 지금 근무자에게 인사. 근무자를 아직 못 읽었으면 줄을 비워 두지 않고 숨긴다 */}
+            {session?.currentStaff ? <p className="kp-greet">{t('dashboard.hero.greet', { name: session.currentStaff.name })}</p> : null}
             <h1 className="kp-hello">
               {t('dashboard.hero.line1')}
               <br />
