@@ -346,7 +346,6 @@ export const en: Record<MessageKey, string> = {
   'reservation.form.noSlots': 'No times are available on this date. It is outside business hours, a day off, or already fully booked.',
   'reservation.form.services': 'Planned treatments (at least 1 required)',
   'reservation.form.noMenus': 'No treatment menus are registered for the enabled business types. Register menus in shop settings first or enable a business type.',
-  'reservation.form.menuLine': '{name} · {minutes} min',
   'reservation.form.consentLine': 'Consult first — the customer has not decided on a treatment. Select the most likely one.',
   'reservation.form.saveChanges': 'Save changes',
   'reservation.form.create': 'Create',

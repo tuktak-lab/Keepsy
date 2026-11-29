@@ -361,7 +361,7 @@ export function ReservationForm(props: {
                         aria-pressed={on}
                         onClick={() => set({ menuIds: on ? v.menuIds.filter((id) => id !== m.id) : [...v.menuIds, m.id] })}
                       >
-                        {t('reservation.form.menuLine', { name: m.name, minutes: m.durationMinutes })}
+                        {m.name}
                       </button>
                     );
                   })}
