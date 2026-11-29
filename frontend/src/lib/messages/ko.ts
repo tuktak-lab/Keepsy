@@ -346,7 +346,6 @@ export const ko = {
   'reservation.form.noSlots': '이 날짜에는 예약할 수 있는 시각이 없어요. 영업시간 밖이거나 휴무일, 또는 이미 예약이 찬 시간이에요.',
   'reservation.form.services': '예정 시술 (1개 이상 필수)',
   'reservation.form.noMenus': '켜 둔 업종에 등록된 시술 메뉴가 없어요. 매장 설정에서 메뉴를 먼저 등록하거나 업종을 켜 주세요.',
-  'reservation.form.menuLine': '{name} · {minutes}분',
   'reservation.form.consentLine': '상담 후 진행 — 손님이 시술을 정하지 못했어요. 가장 가능성 높은 시술을 골라 주세요.',
   'reservation.form.saveChanges': '변경 저장',
   'reservation.form.create': '등록',
