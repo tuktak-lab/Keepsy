@@ -228,14 +228,20 @@ export default function DashboardPage() {
         <div className="kp-hero">
           <div>
             <p className="kp-eyebrow">KEEPSY · SMART BEAUTY CRM</p>
-            {/* 지금 근무자에게 인사. 근무자를 아직 못 읽었으면 줄을 비워 두지 않고 숨긴다 */}
-            {session?.currentStaff ? <p className="kp-greet">{t('dashboard.hero.greet', { name: session.currentStaff.name })}</p> : null}
             <h1 className="kp-hello">
               {t('dashboard.hero.line1')}
               <br />
               <em>{t('dashboard.hero.line2')}</em>
             </h1>
-            <p className="kp-lead">{t('dashboard.hero.lead')}</p>
+            {/* 슬로건 아래 한 줄에 지금 근무자 이름을 넣어 인사한다. 근무자를 아직 못 읽었으면 이름 없이 */}
+            <p className="kp-lead">
+              {session?.currentStaff ? (
+                <>
+                  <b className="kp-greet-name">{t('dashboard.hero.greetName', { name: session.currentStaff.name })}</b>{' '}
+                </>
+              ) : null}
+              {t('dashboard.hero.lead')}
+            </p>
           </div>
           <AppLink href="/insights" className="kp-cta">
             {t('dashboard.hero.cta')}
