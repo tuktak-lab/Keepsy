@@ -157,7 +157,8 @@ export function ShopSection({ onIndustries }: { onIndustries?: (list: string[] |
               <label className="st-lbl" htmlFor="shop-sender">
                 {t('settings.shop.sender')}
               </label>
-              <input id="shop-sender" className="st-fld num" inputMode="tel" placeholder="010-0000-0000" value={values.senderNumber} onChange={(e) => edit({ senderNumber: formatPhone(e.target.value) })} />
+              <input id="shop-sender" className="st-fld num" inputMode="tel" placeholder="010-0000-0000" aria-describedby="shop-sender-hint" value={values.senderNumber} onChange={(e) => edit({ senderNumber: formatPhone(e.target.value) })} />
+              <p id="shop-sender-hint" className="st-meta">{t('settings.shop.senderHint')}</p>
             </div>
             <div className="st-field">
               <label className="st-lbl" htmlFor="shop-unsub">
