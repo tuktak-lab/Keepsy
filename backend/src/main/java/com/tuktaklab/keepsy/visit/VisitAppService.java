@@ -248,8 +248,9 @@ public class VisitAppService {
      */
     private Visit lockVisit(long shopId, long visitId) {
         Long customerId = visits.findCustomerIdByIdAndShopId(visitId, shopId).orElse(null);
-        if (customerId != null) {
-            refs.lockCustomer(shopId, customerId);
+        // 삭제(파기)된 고객의 방문은 없는 것으로 본다. 수정 · 삭제가 예약을 되살리거나 예측을 다시 만들지 않게 한다 (F61)
+        if (customerId != null && !refs.lockCustomer(shopId, customerId)) {
+            throw new ApiException(ErrorCode.NOT_FOUND);
         }
         Visit visit =
                 visits.findForUpdateByIdAndShopId(visitId, shopId)
