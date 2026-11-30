@@ -1,5 +1,5 @@
 # CI: PR과 main push에서 백엔드 test · build, 프론트 lint · test · build (docs DEVELOPMENT 7장 「CI (개발 저장소)」).
-# job 이름 `backend`는 main 브랜치 보호의 필수 status check 이름과 같아야 한다.
+# job 이름 `backend` · `frontend`는 main 브랜치 보호의 필수 status check 이름과 같아야 한다 (둘 다 통과해야 머지).
 # DB가 필요한 테스트는 내장 DB 대신 MySQL 8.4 서비스 컨테이너로 돌린다 (compose.yaml과 같은 버전).
 name: ci
 
