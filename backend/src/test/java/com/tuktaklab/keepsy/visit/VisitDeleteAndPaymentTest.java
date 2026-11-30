@@ -177,6 +177,32 @@ class VisitDeleteAndPaymentTest {
     }
 
     @Test
+    void 삭제된_고객의_방문은_수정_삭제할_수_없고_예약_예측이_되살아나지_않는다() {
+        long r = reserve(customer, 11);
+        long visitId = closeWithPayment(r, null);
+        // 고객 삭제(파기) 뒤와 같은 상태: 고객 행은 DELETED, 예측 행은 지워짐 (PhotoUploadTest와 같은 방식)
+        jdbc.update("UPDATE customer SET status = 'DELETED' WHERE id = ?", customer);
+        jdbc.update("DELETE FROM customer_prediction WHERE customer_id = ?", customer);
+
+        assertError(() -> service.deleteVisit(shop, visitId), ErrorCode.NOT_FOUND);
+        assertError(
+                () ->
+                        service.editVisit(
+                                shop, visitId, List.of(new Closing.Item(gel, staff, false))),
+                ErrorCode.NOT_FOUND);
+
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT status FROM reservation WHERE id = ?", String.class, r))
+                .isEqualTo("COMPLETED");
+        assertThat(
+                        count(
+                                "SELECT COUNT(*) FROM customer_prediction WHERE customer_id = ?",
+                                customer))
+                .isZero();
+    }
+
+    @Test
     void 같은_방문을_동시에_지우면_하나만_성공한다() throws Exception {
         long visitId = closeWithPayment(reserve(customer, 11), null);
         ExecutorService pool = Executors.newFixedThreadPool(2);
