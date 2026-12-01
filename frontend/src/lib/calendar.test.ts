@@ -157,14 +157,29 @@ test('일간 보기 스탭 열: 필터가 없으면 전체, 있으면 그 스탭
     { id: 1, name: '원장' },
     { id: 2, name: '하나' },
   ];
-  const onlyActive = [{ staff: staff[0] }, { staff: staff[1] }];
+  const onlyActive = [
+    { staff: staff[0], status: 'CONFIRMED' as const },
+    { staff: staff[1], status: 'COMPLETED' as const },
+  ];
   assert.deepEqual(staffColumns(staff, onlyActive, null).map((s) => s.id), [1, 2]);
   assert.deepEqual(staffColumns(staff, onlyActive, 2).map((s) => s.id), [2]);
-  // 비활성이 된 스탭(3)에게 남은 예약
-  const withInactive = [...onlyActive, { staff: { id: 3, name: '퇴사' } }, { staff: { id: 3, name: '퇴사' } }];
+  // 삭제한 스탭(3)에게 남은 예약
+  const withInactive = [...onlyActive, { staff: { id: 3, name: '퇴사' }, status: 'COMPLETED' as const }, { staff: { id: 3, name: '퇴사' }, status: 'CONFIRMED' as const }];
   assert.deepEqual(staffColumns(staff, withInactive, null).map((s) => s.id), [1, 2, 3]);
   assert.deepEqual(staffColumns(staff, withInactive, 3).map((s) => s.id), [3]);
   assert.deepEqual(staffColumns([], [], null), []);
+});
+
+test('일간 보기 스탭 열: 삭제한 스탭에게 취소 · 노쇼 예약만 남았으면 빈 열을 만들지 않는다', () => {
+  const staff = [{ id: 1, name: '원장' }];
+  const gone = { id: 3, name: '퇴사' };
+  const onlyHidden = [
+    { staff: gone, status: 'NO_SHOW' as const },
+    { staff: gone, status: 'CANCELED' as const },
+  ];
+  assert.deepEqual(staffColumns(staff, onlyHidden, null).map((s) => s.id), [1]);
+  // 활성 스탭은 예약이 취소 · 노쇼뿐이어도 그대로 열이 있다
+  assert.deepEqual(staffColumns(staff, [{ staff: staff[0], status: 'NO_SHOW' as const }], null).map((s) => s.id), [1]);
 });
 
 test('예약 관리 기본 스탭 필터: 근무자 본인, 원장이면 전체, 모르면 전체', () => {
