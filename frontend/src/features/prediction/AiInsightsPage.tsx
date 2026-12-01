@@ -28,7 +28,8 @@ type Row = {
   handlingMark: HandlingMark | null;
 };
 
-const SIZE = 20;
+// 한 페이지 5칸 고정: 5명보다 적어도 빈칸으로 높이를 유지한다 (#540)
+const SIZE = 5;
 const md = (d: string) => `${Number(d.slice(5, 7))}.${d.slice(8, 10)}`;
 const errorText = (err: unknown) => (err instanceof ApiError ? err.message : t('common.pin.tryLater'));
 
@@ -82,7 +83,8 @@ export default function AiInsightsPage() {
   }
   const total = counts ? STATUS_TABS.reduce((a, tb) => a + counts[tb.status], 0) : null;
 
-  // 처리 표시 (FR-PRD-07): 같은 표시를 다시 누르면 지운다. 관리 종료는 서버가 목록에서 빼므로 화면에서도 뺀다
+  // 처리 표시 (FR-PRD-07): 같은 표시를 다시 누르면 지운다. 관리 종료는 서버가 목록에서 빼므로 화면에서도 빼고,
+  // 그 페이지를 다시 받아 다음 페이지 고객이 이어서 채워지게 한다 (#540)
   async function mark(r: Row, clicked: HandlingMark) {
     const key = `${r.customerId}-${r.category}`;
     const next = nextMark(r.handlingMark, clicked);
@@ -97,6 +99,7 @@ export default function AiInsightsPage() {
       if (next === 'CLOSED') setCounts((c) => (c ? { ...c, [r.status]: c[r.status] - 1 } : c));
       // 관리 종료로 이 페이지의 마지막 한 명이 빠지면 앞 페이지로 (빈 페이지를 보이지 않게)
       if (next === 'CLOSED' && cur && cur.rows.length === 1 && page > 0) setPage(page - 1);
+      if (next === 'CLOSED') setListTry((n) => n + 1);
       toast(next ? t('prediction.marked', { name: r.name, mark: t(HANDLING.find(([m]) => m === next)![1]) }) : t('prediction.unmarked', { name: r.name }));
     } catch (err) {
       toast(errorText(err), 'warn');
@@ -243,6 +246,9 @@ export default function AiInsightsPage() {
                     </article>
                   );
                 })}
+                {Array.from({ length: SIZE - cur.rows.length }, (_, i) => (
+                  <div className="irow irow-empty" aria-hidden="true" key={`empty-${i}`} />
+                ))}
               </div>
             )}
             {cur && !cur.error && cur.rows.length > 0 ? (
