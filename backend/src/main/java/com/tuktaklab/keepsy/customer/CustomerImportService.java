@@ -63,7 +63,8 @@ public class CustomerImportService {
                     List.of(new FieldViolation("consentConfirmed", reason)));
         }
         LocalDateTime now = LocalDateTime.now(clock);
-        CustomerCsv.Parsed parsed = CustomerCsv.read(file, LocalDate.now(clock));
+        CustomerCsv.Parsed parsed =
+                CustomerCsv.read(file, LocalDate.now(clock), refs.categoryCodesByName(shopId));
         List<Row> rows = parsed.rows();
         List<RowError> errors =
                 parsed.errors().stream().map(e -> new RowError(e.row(), e.reason())).toList();

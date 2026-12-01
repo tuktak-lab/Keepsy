@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 class ServiceMenuController {
 
-    private static final String CATEGORY = "NAIL|LASH|WAXING|SEMI_PERMANENT|ETC";
+    private static final String CATEGORY = ServiceCategoryController.CODE;
     private static final String ATTRIBUTE = "NORMAL|EXCLUDE|END_SIGNAL";
 
     private final ServiceMenuService menuService;

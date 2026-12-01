@@ -18,14 +18,26 @@ import org.junit.jupiter.api.Test;
 class CustomerCsvTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 25);
+
+    /** 가입한 매장의 기본 카테고리 이름 → 코드, 화면 순서 (#536) */
+    private static final java.util.Map<String, String> CATEGORIES = new java.util.LinkedHashMap<>();
+
+    static {
+        CATEGORIES.put("네일", "NAIL");
+        CATEGORIES.put("속눈썹", "LASH");
+        CATEGORIES.put("왁싱", "WAXING");
+        CATEGORIES.put("반영구", "SEMI_PERMANENT");
+        CATEGORIES.put("기타", "ETC");
+    }
+
     private static final String HEADER = "이름,휴대폰,성별,출생연도,메모,방문일,시술카테고리\n";
 
     private static Parsed read(String csv) {
-        return CustomerCsv.read(csv.getBytes(StandardCharsets.UTF_8), TODAY);
+        return CustomerCsv.read(csv.getBytes(StandardCharsets.UTF_8), TODAY, CATEGORIES);
     }
 
     private static void assertInvalid(byte[] file, String reason) {
-        assertThatThrownBy(() -> CustomerCsv.read(file, TODAY))
+        assertThatThrownBy(() -> CustomerCsv.read(file, TODAY, CATEGORIES))
                 .isInstanceOf(ApiException.class)
                 .hasMessageContaining(reason);
     }
@@ -59,7 +71,7 @@ class CustomerCsvTest {
         System.arraycopy(utf8, 0, bom, 3, utf8.length);
 
         for (byte[] file : new byte[][] {bom, csv.getBytes(Charset.forName("MS949"))}) {
-            assertThat(CustomerCsv.read(file, TODAY).rows())
+            assertThat(CustomerCsv.read(file, TODAY, CATEGORIES).rows())
                     .extracting(Row::name)
                     .containsExactly("모의 고객");
         }
@@ -154,7 +166,7 @@ class CustomerCsvTest {
         byte[] exact = csv.toString().getBytes(StandardCharsets.UTF_8);
         assertThat(exact).hasSize(CustomerCsv.MAX_BYTES);
 
-        assertThat(CustomerCsv.read(exact, TODAY).errors()).isEmpty();
+        assertThat(CustomerCsv.read(exact, TODAY, CATEGORIES).errors()).isEmpty();
         byte[] over = Arrays.copyOf(exact, exact.length + 1);
         over[over.length - 1] = '\n';
         assertInvalid(over, "2MB");

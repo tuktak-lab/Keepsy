@@ -102,7 +102,10 @@ class ShopInfoTest {
                 .andExpect(jsonPath("$.industries[0]").value("NAIL"))
                 .andExpect(jsonPath("$.industries[3]").value("SEMI_PERMANENT"));
 
-        jdbc.update("UPDATE shop SET industries = 'ETC,NAIL' WHERE id = ?", shop);
+        jdbc.update(
+                "UPDATE service_category SET deleted_at = IF(code IN ('ETC', 'NAIL'), NULL, NOW())"
+                        + " WHERE shop_id = ?",
+                shop);
 
         getShop(staff)
                 .andExpect(jsonPath("$.industries.length()").value(2))

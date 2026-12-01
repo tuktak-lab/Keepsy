@@ -37,9 +37,9 @@ public class CustomerDetailQuery {
     /** 메뉴 없는 가져온 방문이면 {@code serviceMenuId} · {@code name}이 null (화면 "메뉴 미상", A13) */
     public record MenuCount(Long serviceMenuId, String name, String category, int count) {}
 
-    /** CONTRACTS 3장 「시술 카테고리」 순 */
+    /** 매장 카테고리 순서 (만든 순, #536) */
     private static final String CATEGORY_ORDER =
-            "FIELD(vs.category, 'NAIL', 'LASH', 'WAXING', 'SEMI_PERMANENT', 'ETC')";
+            "(SELECT sc.id FROM service_category sc WHERE sc.shop_id = :shopId AND sc.code = vs.category)";
 
     /** CONTRACTS 6장 「`GET /api/customers/{customerId}`」 응답. 휴대폰은 마스킹한 값 (NFR-04) */
     public record Detail(

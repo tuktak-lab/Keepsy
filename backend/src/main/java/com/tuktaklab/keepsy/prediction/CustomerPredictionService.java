@@ -20,10 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class CustomerPredictionService {
 
-    /** CONTRACTS 3장 「시술 카테고리」 순서 */
-    private static final List<String> CATEGORY_ORDER =
-            List.of("NAIL", "LASH", "WAXING", "SEMI_PERMANENT", "ETC");
-
     private final PredictionVisits visits;
     private final CustomerPredictionRepository predictions;
     private final Clock clock;
@@ -58,8 +54,9 @@ public class CustomerPredictionService {
         LocalDate today = LocalDate.now(clock);
         int churnCap = visits.churnCapDays(shopId);
         Set<String> upcoming = visits.upcomingCategories(shopId, customerId, today);
+        List<String> order = List.copyOf(visits.categoryDefaults(shopId).keySet());
         return predictions.findByShopIdAndCustomerIdIn(shopId, List.of(customerId)).stream()
-                .sorted(Comparator.comparingInt(p -> CATEGORY_ORDER.indexOf(p.getCategory())))
+                .sorted(Comparator.comparingInt(p -> order.indexOf(p.getCategory())))
                 .map(p ->
                         new Item(
                                 p.getCategory(),

@@ -33,7 +33,7 @@ public class CustomerPrediction {
 
     private Long customerId;
 
-    /** NAIL | LASH | WAXING | SEMI_PERMANENT | ETC */
+    /** 시술 카테고리 코드 (service_category.code) */
     private String category;
 
     /** 기준 마지막 방문일 (주기 계산 제외 방문은 뺌). null이면 예측 없음 */

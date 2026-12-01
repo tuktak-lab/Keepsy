@@ -1,5 +1,6 @@
 package com.tuktaklab.keepsy.account;
 
+import com.tuktaklab.keepsy.account.port.ShopCategories;
 import com.tuktaklab.keepsy.account.port.ShopDefaults;
 import com.tuktaklab.keepsy.common.error.ApiException;
 import com.tuktaklab.keepsy.common.error.ErrorCode;
@@ -19,6 +20,7 @@ public class ShopSignupService {
     private final StaffRepository staffRepository;
     private final PasswordEncoder passwordEncoder;
     private final ShopDefaults shopDefaults;
+    private final ShopCategories shopCategories;
 
     /**
      * 연락처 없이, 업종은 5개 모두 켠다 (테스트 · 시드 전용. 가입 API는 연락처가 필수라 이 메서드를 쓰지 않는다). 자기 호출은 프록시를 거치지 않아 여기에도
@@ -45,6 +47,7 @@ public class ShopSignupService {
             String ownerPin,
             String phone,
             List<String> industries) {
+        Shop.requireIndustries(industries);
         if (shopRepository.existsByEmail(email)) {
             throw duplicateEmail();
         }
@@ -52,12 +55,7 @@ public class ShopSignupService {
         try {
             shop =
                     shopRepository.saveAndFlush(
-                            Shop.create(
-                                    email,
-                                    passwordEncoder.encode(password),
-                                    shopName,
-                                    phone,
-                                    industries));
+                            Shop.create(email, passwordEncoder.encode(password), shopName, phone));
         } catch (DataIntegrityViolationException e) {
             // 같은 이메일로 동시에 가입하면 고유 제약(uk_shop_email)이 하나만 남긴다
             throw duplicateEmail();
@@ -65,6 +63,7 @@ public class ShopSignupService {
         staffRepository.save(
                 Staff.owner(shop.getId(), ownerName, passwordEncoder.encode(ownerPin)));
         shopDefaults.create(shop.getId());
+        shopCategories.create(shop.getId(), industries);
         return shop.getId();
     }
 

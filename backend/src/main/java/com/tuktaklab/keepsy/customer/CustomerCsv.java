@@ -48,13 +48,6 @@ final class CustomerCsv {
                     Customer.Gender.MALE,
                     "기타",
                     Customer.Gender.OTHER);
-    private static final Map<String, String> CATEGORIES =
-            Map.of(
-                    "네일", "NAIL",
-                    "속눈썹", "LASH",
-                    "왁싱", "WAXING",
-                    "반영구", "SEMI_PERMANENT",
-                    "기타", "ETC");
 
     /** 고객 등록 API와 같은 형식 */
     private static final Pattern PHONE_FORMAT = Pattern.compile("010-?\\d{4}-?\\d{4}");
@@ -82,9 +75,10 @@ final class CustomerCsv {
      * 파일 단위 검사(크기 · 인코딩 · 헤더 · 행 수)를 하고 행마다 값을 검사한다.
      *
      * @param today 오늘 (Asia/Seoul). 방문일 · 출생연도 상한
+     * @param categories 「시술카테고리」 칸 값(사용 중인 카테고리 이름) → 코드 (#536)
      * @throws ApiException 파일 단위 문제면 {@code invalid}. 아무것도 저장하지 않는다
      */
-    static Parsed read(byte[] file, LocalDate today) {
+    static Parsed read(byte[] file, LocalDate today, Map<String, String> categories) {
         if (file == null || file.length == 0) {
             throw invalid("빈 파일입니다");
         }
@@ -112,7 +106,7 @@ final class CustomerCsv {
         List<RowError> errors = new ArrayList<>();
         for (CSVRecord r : records.subList(1, records.size())) {
             List<String> problems = new ArrayList<>();
-            Row row = row(r, columns, today, problems);
+            Row row = row(r, columns, today, categories, problems);
             if (problems.isEmpty()) {
                 rows.add(row);
             } else {
@@ -164,7 +158,11 @@ final class CustomerCsv {
     }
 
     private static Row row(
-            CSVRecord r, Map<String, Integer> columns, LocalDate today, List<String> problems) {
+            CSVRecord r,
+            Map<String, Integer> columns,
+            LocalDate today,
+            Map<String, String> categories,
+            List<String> problems) {
         String name = value(r, columns, NAME);
         if (name == null) {
             problems.add("이름이 없습니다");
@@ -188,9 +186,9 @@ final class CustomerCsv {
         }
         LocalDate visitDate = visitDate(value(r, columns, VISIT_DATE), today, problems);
         String categoryText = value(r, columns, CATEGORY);
-        String category = categoryText == null ? null : CATEGORIES.get(categoryText);
+        String category = categoryText == null ? null : categories.get(categoryText);
         if (categoryText != null && category == null) {
-            problems.add("시술카테고리는 네일 · 속눈썹 · 왁싱 · 반영구 · 기타 중 하나입니다");
+            problems.add("시술카테고리는 " + String.join(" · ", categories.keySet()) + " 중 하나입니다");
         }
         if ((value(r, columns, VISIT_DATE) == null) != (categoryText == null)) {
             problems.add("방문일과 시술카테고리는 함께 적어 주세요");

@@ -26,7 +26,7 @@ public class TestShopData {
         this.jdbc = jdbc;
     }
 
-    /** 매일 10:00~19:00 영업하는 매장 */
+    /** 매일 10:00~19:00 영업하는 매장. 시술 카테고리는 가입과 같은 기본 5개 (#536) */
     public long shop() {
         long id =
                 insert(
@@ -39,6 +39,15 @@ public class TestShopData {
                                 + " '10:00', '19:00', '10:00', '19:00', '10:00', '19:00', '10:00',"
                                 + " '19:00', '10:00', '19:00')",
                         "shop" + System.nanoTime() + "@example.com");
+        jdbc.update(
+                "INSERT INTO service_category (shop_id, code, cycle_min_days, cycle_max_days) VALUES"
+                        + " (?, 'NAIL', 21, 28), (?, 'LASH', 30, 60), (?, 'WAXING', 28, 42),"
+                        + " (?, 'SEMI_PERMANENT', 365, 730), (?, 'ETC', 28, 56)",
+                id,
+                id,
+                id,
+                id,
+                id);
         shops.add(id);
         return id;
     }

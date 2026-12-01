@@ -45,7 +45,9 @@ class CampaignController {
     /** 대상 고르기 (CONTRACTS 6장). 캠페인 만들기도 같은 칸을 받는다 */
     record TargetsRequest(
             MessageKind kind,
-            @Pattern(regexp = "NAIL|LASH|WAXING|SEMI_PERMANENT|ETC", message = "시술 카테고리 값이 아닙니다")
+            @Pattern(
+                            regexp = "NAIL|LASH|WAXING|SEMI_PERMANENT|ETC|C[0-9]{1,9}",
+                            message = "시술 카테고리 값이 아닙니다")
                     String category,
             @Size(max = 3000, message = "고객은 3,000명까지 고를 수 있습니다") List<@NotNull Long> customerIds,
             @Min(value = 0, message = "방문 횟수는 0 이상입니다") Integer visitCountMin,
@@ -84,7 +86,9 @@ class CampaignController {
             @Min(value = 0, message = "대조군 비율은 0~50%입니다")
                     @Max(value = 50, message = "대조군 비율은 0~50%입니다")
                     Integer controlPercent,
-            @Pattern(regexp = "NAIL|LASH|WAXING|SEMI_PERMANENT|ETC", message = "시술 카테고리 값이 아닙니다")
+            @Pattern(
+                            regexp = "NAIL|LASH|WAXING|SEMI_PERMANENT|ETC|C[0-9]{1,9}",
+                            message = "시술 카테고리 값이 아닙니다")
                     String category,
             @Size(max = 3000, message = "고객은 3,000명까지 고를 수 있습니다") List<@NotNull Long> customerIds,
             @Min(value = 0, message = "방문 횟수는 0 이상입니다") Integer visitCountMin,

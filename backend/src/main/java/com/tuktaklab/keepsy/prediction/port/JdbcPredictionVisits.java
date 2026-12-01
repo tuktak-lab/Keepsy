@@ -4,7 +4,7 @@ import com.tuktaklab.keepsy.prediction.CycleRange;
 import com.tuktaklab.keepsy.prediction.PredictionAttribute;
 import java.time.LocalDate;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,9 +17,6 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class JdbcPredictionVisits implements PredictionVisits {
-
-    private static final List<String> CATEGORIES =
-            List.of("NAIL", "LASH", "WAXING", "SEMI_PERMANENT", "ETC");
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -55,21 +52,18 @@ class JdbcPredictionVisits implements PredictionVisits {
 
     @Override
     public Map<String, CycleRange> categoryDefaults(long shopId) {
-        return jdbc.queryForObject(
-                "SELECT * FROM shop WHERE id = :shopId",
+        Map<String, CycleRange> m = new LinkedHashMap<>();
+        jdbc.query(
+                "SELECT code, cycle_min_days, cycle_max_days FROM service_category"
+                        + " WHERE shop_id = :shopId ORDER BY id",
                 Map.of("shopId", shopId),
-                (rs, i) -> {
-                    Map<String, CycleRange> m = new HashMap<>();
-                    for (String c : CATEGORIES) {
-                        String col = c.toLowerCase();
-                        m.put(
-                                c,
-                                new CycleRange(
-                                        rs.getInt(col + "_cycle_min_days"),
-                                        rs.getInt(col + "_cycle_max_days")));
-                    }
-                    return m;
+                rs -> {
+                    m.put(
+                            rs.getString("code"),
+                            new CycleRange(
+                                    rs.getInt("cycle_min_days"), rs.getInt("cycle_max_days")));
                 });
+        return m;
     }
 
     @Override
