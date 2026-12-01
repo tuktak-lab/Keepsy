@@ -238,11 +238,13 @@ export function defaultStaffFilter(staff: { id: number; owner: boolean }[], curr
 
 /**
  * 일간 보기의 스탭 열. 스탭 필터가 없으면 활성 스탭 전체, 있으면 그 스탭만.
- * 비활성이 되었지만 그 날 예약이 남아 있는 스탭도 열로 만들어, 예약이 화면에서 사라지지 않게 한다 (목록 뒤에 붙임).
+ * 삭제한 스탭이라도 그 날 캘린더에 그려지는 예약(확정 · 완료)이 남아 있으면 열로 만들어, 예약이 화면에서 사라지지 않게 한다 (목록 뒤에 붙임).
+ * 취소 · 노쇼 예약은 캘린더에 그리지 않으므로 그것만 남은 삭제 스탭은 열을 만들지 않는다 (빈 열이 생기지 않게)
  */
-export function staffColumns(staff: StaffCol[], reservations: { staff: StaffCol }[], staffId: number | null): StaffCol[] {
+export function staffColumns(staff: StaffCol[], reservations: { staff: StaffCol; status: ReservationStatus }[], staffId: number | null): StaffCol[] {
   const all = [...staff];
   for (const r of reservations) {
+    if (r.status === 'CANCELED' || r.status === 'NO_SHOW') continue;
     if (!all.some((s) => s.id === r.staff.id)) all.push({ id: r.staff.id, name: r.staff.name });
   }
   return staffId === null ? all : all.filter((s) => s.id === staffId);
