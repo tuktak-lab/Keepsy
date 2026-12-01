@@ -15,8 +15,6 @@ import {
   toPatchRequest,
   validateCycles,
   validateMenu,
-  validateNewCategory,
-  toCategoryRequest,
   setCategoryNames,
   CATEGORY_LABEL,
   type Menu,
@@ -141,16 +139,4 @@ test('카테고리 이름표 (F84): 서버 이름 → 기본 5개 문구 → 코
   setCategoryNames([]);
   assert.equal(CATEGORY_LABEL.C1, 'C1');
   assert.equal(CATEGORY_LABEL.LASH, '속눈썹');
-});
-
-test('카테고리 추가 · 이름 바꾸기 검사와 본문', () => {
-  const ok = { name: ' 두피 케어 ', minDays: '14', maxDays: '28' };
-  assert.equal(validateNewCategory(ok), null);
-  assert.match(validateNewCategory({ ...ok, name: '  ' })!, /이름을 입력/);
-  assert.match(validateNewCategory({ ...ok, name: 'a'.repeat(31) })!, /30자/);
-  assert.match(validateNewCategory({ ...ok, minDays: 'x' })!, /숫자/);
-  assert.match(validateNewCategory({ ...ok, minDays: '0' })!, /1일 이상/);
-  assert.match(validateNewCategory({ ...ok, minDays: '40', maxDays: '30' })!, /최소는 최대보다/);
-  assert.equal(validateNewCategory({ ...ok, minDays: '' }, true), null); // 이름만 바꿀 때는 주기를 보지 않는다
-  assert.deepEqual(toCategoryRequest(ok), { name: '두피 케어', cycleMinDays: 14, cycleMaxDays: 28 });
 });

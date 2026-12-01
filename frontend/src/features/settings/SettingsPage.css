@@ -14,6 +14,10 @@ h1,h2,h3,p,dl{margin:0}
 :root .st-nav a:visited,
 :root .st-nav a:focus{display:inline-flex;align-items:center;height:38px;padding:0 18px;border-radius:999px;background:rgba(255,255,255,.4);border:1.5px solid rgba(122,68,80,.36);box-shadow:0 1px 3px rgba(122,68,80,.08);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#6B3F4A;font:500 13.5px 'Noto Sans KR',sans-serif;text-decoration:none;transition:background .18s ease,color .18s ease,border-color .18s ease}
 :root .st-nav a:hover{background:var(--wine-grad);border-color:#7A4450;color:#fff;text-decoration:none}
+/* 탭 (#543): 바로가기와 같은 모양, 고른 탭은 와인색으로 채운다 */
+:root .st-nav button{display:inline-flex;align-items:center;height:38px;padding:0 18px;border-radius:999px;background:rgba(255,255,255,.4);border:1.5px solid rgba(122,68,80,.36);box-shadow:0 1px 3px rgba(122,68,80,.08);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#6B3F4A;font:500 13.5px 'Noto Sans KR',sans-serif;cursor:pointer;transition:background .18s ease,color .18s ease,border-color .18s ease}
+:root .st-nav button:hover{border-color:#7A4450;background:rgba(255,255,255,.7)}
+:root .st-nav button[aria-pressed="true"]{background:var(--wine-grad);border-color:#7A4450;color:#fff}
 /* 바로가기를 누르면 미끄러지듯 내려가고, 구역 제목이 상단바(92px) 밑에 가리지 않게 멈춘다. 움직임 줄이기 설정이면 base.css 가 끈다 */
 html:has(.st-wrap){scroll-behavior:smooth}
 .st-wrap .st-card{scroll-margin-top:124px}
@@ -155,24 +159,37 @@ html:has(.st-wrap){scroll-behavior:smooth}
 /* 저장 줄: 위와 살짝 띄우고 구분선 */
 :root .st-wrap .st-savebar{padding-top:14px;border-top:1px solid rgba(150,110,116,.14)}
 
-/* 구역 배치: 넓은 화면에서 두 열. 매장 정보 · 시술 메뉴는 가로 전체, 휴무일 | 스탭, 예측 기준 · 발송 · 보관 | 기능별 공용/PIN */
-.st-sections{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start;
-  grid-template-areas:"shop shop" "menu menu" "dayoff staff" "status lock" "send lock" "privacy lock"}
-.st-sections>*{grid-column:1/-1}
-.st-sections>#st-shop{grid-area:shop}
-.st-sections>#st-menu{grid-area:menu}
-.st-sections>#st-dayoff{grid-area:dayoff}
-.st-sections>#st-staff{grid-area:staff}
-.st-sections>#st-status{grid-area:status}
-.st-sections>#st-send{grid-area:send}
-.st-sections>#st-privacy{grid-area:privacy}
-.st-sections>#st-lock{grid-area:lock}
-@media (max-width:1100px){.st-sections{grid-template-columns:minmax(0,1fr);grid-template-areas:none}.st-sections>*{grid-area:auto !important}}
+/* 구역 배치: 탭마다 그 탭의 구역만 가로 전체 폭으로 위아래로 쌓는다 (#543) */
+.st-sections{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+/* 요일별 영업시간 · 카테고리 기본 주기: 구분선 대신 한 줄씩 옅은 면. 정기 휴무인 줄은 흐리게 */
+:root .st-wrap .st-lbl + .st-row,
+:root .st-wrap .st-lbl + .st-meta + .st-row{margin-top:10px}
+:root .st-wrap .st-row:has(> .st-time){
+  border-top:0;margin-top:6px;padding:8px 14px;border-radius:14px;
+  background:rgba(255,255,255,.3);
+  transition:background-color .18s ease,opacity .18s ease;
+}
+:root .st-wrap .st-row:has(> .st-time):hover{background:rgba(255,255,255,.5)}
+:root .st-wrap .st-row:has(> .st-time):has(.st-chk input:checked){background:rgba(255,255,255,.14)}
+:root .st-wrap .st-row:has(> .st-time):has(.st-chk input:checked) > .nm{color:#a39791}
+:root .st-wrap .st-row:has(> .st-time) > span:not([class]){color:#a39791}
+:root .st-wrap .st-row .st-chk{margin-left:8px}
+
+/* 메뉴 수정 · 추가 줄: 목록과 구분되는 밝은 편집 면 */
+:root .st-wrap .st-edit{
+  border-top:0;margin:6px 0;padding:14px 16px;border-radius:16px;
+  background:rgba(255,255,255,.55);
+  box-shadow:inset 0 1px 0 #fff,0 0 0 1px rgba(150,110,116,.14);
+}
+
+/* 저장 줄: 위와 살짝 띄우고 구분선 */
+:root .st-wrap .st-savebar{padding-top:14px;border-top:1px solid rgba(150,110,116,.14)}
+
 /* 요일별 영업시간 · 카테고리 기본 주기: 한 줄에 하나씩 왼쪽에 몰리지 않게 두 열로 */
 .st-rowgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));column-gap:40px}
 .st-rowgrid>.st-row{border-top:0;border-bottom:1px solid #F1E4E0}
 /* 시술 메뉴: 카테고리 묶음을 두 열로. 한 묶음 안에서 메뉴 이름과 가격 · 버튼이 너무 멀어지지 않는다 */
-.st-catgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(480px,100%),1fr));gap:16px;align-items:start}
+.st-catgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(720px,100%),1fr));gap:16px;align-items:start}
 /* 매장 정보 · 영업시간: 왼쪽 매장 정보(칸을 세로로), 오른쪽 요일별 영업시간(한 줄에 한 요일). 900px 이하는 위아래 */
 .st-shop-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 48px;align-items:stretch}
 .st-shop-col{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -191,3 +208,26 @@ html:has(.st-wrap){scroll-behavior:smooth}
 .st-catbox>:not(.st-cat){margin-left:14px;margin-right:14px}
 .st-catbox .st-row{gap:8px 12px}
 .st-catbox .st-cat+.st-row{border-top:0}
+
+/* 메뉴 추가 · 수정 카드 (#543): 칸마다 라벨을 위에, 칸은 내용에 맞는 폭으로 왼쪽부터 한 줄(좁으면 줄바꿈). 버튼은 오른쪽 */
+:root .st-wrap .st-menu-form{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-top:1px solid #F1E4E0}
+.st-menu-form-title{font-size:12.5px;font-weight:600;color:#7A4450}
+.st-menu-grid{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
+:root .st-wrap .st-menu-grid .st-field{gap:4px;flex:0 0 auto}
+:root .st-wrap .st-menu-grid .st-lbl{font-size:11.5px}
+:root .st-wrap .st-menu-grid .st-fld{height:34px;min-height:34px;padding:0 10px;font-size:13px;border-radius:10px;box-sizing:border-box}
+.st-menu-grid>:nth-child(1){width:240px}
+.st-menu-grid>:nth-child(2){width:110px}
+.st-menu-grid>:nth-child(3){width:120px}
+.st-menu-grid>:nth-child(4){width:190px}
+.st-menu-grid>:nth-child(5){width:140px}
+.st-menu-grid .st-fld{width:100%}
+.st-menu-range{display:flex;align-items:center;gap:6px}
+.st-menu-range .st-fld{min-width:0;flex:1}
+.st-menu-form-acts{display:flex;gap:8px;margin-left:auto}
+:root .st-wrap .st-menu-form-acts .st-btn{height:34px;min-height:34px;padding:0 14px}
+@media (max-width:700px){.st-menu-grid>*{width:100% !important}}
+/* 카테고리 묶음 (#543): 접으면 제목 줄 아래 선 · 아래 여백을 없앤다. 메뉴가 없는 카테고리는 안내 문구 위아래를 띄운다 */
+.st-catbox:not([open]){padding-bottom:0}
+:root .st-wrap .st-catbox:not([open])>.st-cat{border-bottom:0;padding-top:16px;padding-bottom:16px}
+:root .st-wrap .st-cat-empty{padding:12px 0}

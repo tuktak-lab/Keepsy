@@ -11,7 +11,6 @@ import {
   changesPrediction,
   emptyMenuValues,
   formatDuration,
-  toCategoryRequest,
   toCreateRequest,
   toCycleValues,
   toCyclesRequest,
@@ -19,13 +18,11 @@ import {
   toPatchRequest,
   validateCycles,
   validateMenu,
-  validateNewCategory,
   type Category,
   type CategoryCycle,
   type CycleValues,
   type Menu,
   type MenuValues,
-  type NewCategoryValues,
   type PredictionAttribute,
 } from '@/lib/menus';
 import { reloadCategories, type CategoryItem } from '@/lib/categories';
@@ -34,14 +31,11 @@ import { t } from '@/lib/i18n';
 
 // 시술 메뉴 · 카테고리 · 기본 주기 (FR-SET-02, F84). 변경은 원장 PIN이 필요하다 (api.ts가 PIN 창을 띄움).
 // API: GET · POST · PATCH /api/service-menus, GET · POST · PATCH · DELETE /api/service-categories, PUT /api/category-cycles (docs CONTRACTS 6장 「매장 설정 (SET)」)
-// 카테고리는 매장이 더하고 이름을 바꾸고 지운다 (#536). 지운 카테고리는 서버가 숨김으로 두어 지난 기록에는 이름이 남는다.
-// 메뉴가 있는 카테고리를 지울 때는 메뉴를 다른 카테고리로 옮길지(moveTo) 함께 숨길지(hideMenus) 고른다.
+// 카테고리는 화면에서 더하거나 바꾸지 않는다 (#543). 이 탭은 카테고리별 메뉴와 기본 주기만 다룬다. 기본 5개를 켜고 끄는 것은 매장 업종에서.
 // 메뉴의 기본 주기나 예측 속성을 바꾸면 그 메뉴를 받은 고객 전체의 예측이 다시 계산되므로 저장 전에 한 번 더 확인한다.
 
 /** 편집 중인 메뉴 한 줄. `menuId`가 null이면 새 메뉴 */
 type Editing = { menuId: number | null; category: Category; values: MenuValues; confirm: boolean; error: string; busy: boolean };
-/** 카테고리 하나를 더하거나(code null) 이름을 바꾸거나 지우는 중. moveTo가 빈 값이면 메뉴도 함께 숨긴다 */
-type CatEdit = { mode: 'add' | 'rename' | 'delete'; code: string | null; values: NewCategoryValues; moveTo: string; error: string; busy: boolean };
 
 const errorText = (err: unknown): string =>
   err instanceof ApiError ? (err.code === 'invalid' ? (detailsText(err.details) ?? err.message) : err.message) : t('common.pin.tryLater');
@@ -55,7 +49,6 @@ export function MenuSection({ industries }: { industries: string[] | null | unde
   const [loadFailed, setLoadFailed] = useState(false);
   const [reload, setReload] = useState(0);
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [catEdit, setCatEdit] = useState<CatEdit | null>(null);
   const [filter, setFilter] = useState<string | null>(null); // null = 전체
   const [cycleError, setCycleError] = useState('');
   const [cycleBusy, setCycleBusy] = useState(false);
@@ -115,7 +108,7 @@ export function MenuSection({ industries }: { industries: string[] | null | unde
   const visible = filter && shown.includes(filter) ? [filter] : shown;
   // 편집 중이던 카테고리가 꺼지면 편집을 닫는다 (안 닫으면 다른 버튼이 계속 잠긴다)
   if (editing && !shown.includes(editing.category)) setEditing(null);
-  const busy = editing !== null || catEdit !== null;
+  const busy = editing !== null;
 
   const catOf = (c: Category) => active.find((x) => x.code === c);
   const cycleOf = (c: Category): CategoryCycle | undefined => {
@@ -155,45 +148,6 @@ export function MenuSection({ industries }: { industries: string[] | null | unde
     }
   }
 
-  // ── 카테고리 더하기 · 이름 바꾸기 · 지우기 ──
-  const openCat = (mode: CatEdit['mode'], code: string | null = null) =>
-    setCatEdit({
-      mode,
-      code,
-      values: { name: code ? CATEGORY_LABEL[code] : '', minDays: '28', maxDays: '56' },
-      moveTo: active.find((c) => c.code !== code)?.code ?? '',
-      error: '',
-      busy: false,
-    });
-  const editCat = (patch: Partial<CatEdit>) => catEdit && setCatEdit({ ...catEdit, ...patch, error: '' });
-
-  async function saveCat() {
-    if (!catEdit) return;
-    const { mode, code, values } = catEdit;
-    const problem = mode === 'delete' ? null : validateNewCategory(values, mode === 'rename');
-    if (problem) return setCatEdit({ ...catEdit, error: problem });
-    setCatEdit({ ...catEdit, busy: true, error: '' });
-    try {
-      if (mode === 'add') {
-        await api('/api/service-categories', { method: 'POST', body: toCategoryRequest(values), silent: true });
-        toast(t('settings.cat.addedToast', { name: values.name.trim() }));
-      } else if (mode === 'rename' && code) {
-        await api(`/api/service-categories/${code}`, { method: 'PATCH', body: { name: values.name.trim() }, silent: true });
-        toast(t('settings.cat.renamedToast'));
-      } else if (code) {
-        const menuCount = catOf(code)?.menuCount ?? 0;
-        const query = menuCount === 0 ? '' : catEdit.moveTo ? `?moveTo=${encodeURIComponent(catEdit.moveTo)}` : '?hideMenus=true';
-        await api(`/api/service-categories/${code}${query}`, { method: 'DELETE', silent: true });
-        toast(t('settings.cat.deletedToast', { name: CATEGORY_LABEL[code] }));
-        if (filter === code) setFilter(null);
-      }
-      setCatEdit(null);
-      setReload((n) => n + 1);
-    } catch (err) {
-      setCatEdit({ ...catEdit, busy: false, error: errorText(err) });
-    }
-  }
-
   const cyclesDirty = JSON.stringify(cycleValues) !== JSON.stringify(savedCycleValues);
 
   async function saveCycles() {
@@ -212,69 +166,6 @@ export function MenuSection({ industries }: { industries: string[] | null | unde
       setCycleBusy(false);
     }
   }
-
-  /** 카테고리 더하기 · 이름 바꾸기 · 지우기 한 줄 */
-  const catForm = (ce: CatEdit) => {
-    const menuCount = catOf(ce.code ?? '')?.menuCount ?? 0;
-    return (
-      <div className="st-row st-edit">
-        {ce.mode === 'delete' ? (
-          <>
-            <span className="grow">{t('settings.cat.deleteAsk', { name: CATEGORY_LABEL[ce.code ?? ''] })}</span>
-            {menuCount > 0 ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexBasis: '100%', flexWrap: 'wrap' }}>
-                <span className="st-meta">{t('settings.cat.hasMenus', { n: menuCount })}</span>
-                <select className="st-time" aria-label={t('settings.cat.menusAria')} value={ce.moveTo} onChange={(e) => editCat({ moveTo: e.target.value })}>
-                  {active
-                    .filter((c) => c.code !== ce.code)
-                    .map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {t('settings.cat.moveTo', { name: CATEGORY_LABEL[c.code] })}
-                      </option>
-                    ))}
-                  <option value="">{t('settings.cat.hideMenus')}</option>
-                </select>
-              </span>
-            ) : null}
-          </>
-        ) : (
-          <>
-            <input
-              className="st-fld grow"
-              maxLength={30}
-              autoFocus
-              placeholder={t('settings.cat.namePh')}
-              aria-label={t('settings.cat.namePh')}
-              value={ce.values.name}
-              onChange={(e) => editCat({ values: { ...ce.values, name: e.target.value } })}
-              onKeyDown={(e) => e.key === 'Enter' && void saveCat()}
-            />
-            {ce.mode === 'add' ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <span className="st-meta">{t('settings.cat.cycle')}</span>
-                <input className="st-time num" inputMode="numeric" aria-label={t('settings.cat.minAria')} value={ce.values.minDays} onChange={(e) => editCat({ values: { ...ce.values, minDays: e.target.value } })} />~
-                <input className="st-time num" inputMode="numeric" aria-label={t('settings.cat.maxAria')} value={ce.values.maxDays} onChange={(e) => editCat({ values: { ...ce.values, maxDays: e.target.value } })} />
-                {t('settings.menu.dayUnit')}
-              </span>
-            ) : null}
-          </>
-        )}
-        {ce.error ? (
-          <p className="st-err" style={{ flexBasis: '100%' }} role="alert">
-            {ce.error}
-          </p>
-        ) : null}
-        <span style={{ display: 'inline-flex', gap: 8 }}>
-          <button type="button" className="st-btn" disabled={ce.busy} onClick={() => setCatEdit(null)}>
-            {t('common.cancel')}
-          </button>
-          <button type="button" className="st-btn p" disabled={ce.busy} onClick={() => void saveCat()}>
-            {ce.busy ? t('common.saving') : ce.mode === 'add' ? t('settings.menu.add') : ce.mode === 'rename' ? t('customer.save') : t('settings.cat.delete')}
-          </button>
-        </span>
-      </div>
-    );
-  };
 
   return (
     <section id="st-menu" className="st-card">
@@ -304,11 +195,7 @@ export function MenuSection({ industries }: { industries: string[] | null | unde
             </button>
           ))}
         </span>
-        <button type="button" className="st-btn add" disabled={busy} onClick={() => openCat('add')}>
-          {t('settings.cat.add')}
-        </button>
       </div>
-      {catEdit?.mode === 'add' ? catForm(catEdit) : null}
 
       {/* 카테고리별 메뉴 묶음 (아코디언). 넓은 화면에서 두 열 (SettingsPage.css .st-catgrid) */}
       <div className="st-catgrid">
@@ -321,20 +208,7 @@ export function MenuSection({ industries }: { industries: string[] | null | unde
               <summary className="st-cat">
                 {CATEGORY_LABEL[cat]} <span className="st-meta num">{t('settings.menu.catDefault', { range: cycle ? t('settings.menu.daysRange', { min: cycle.minDays, max: cycle.maxDays }) : '-' })}</span>
               </summary>
-              {catEdit !== null && catEdit.mode !== 'add' && catEdit.code === cat ? (
-                catForm(catEdit)
-              ) : (
-                <div className="st-row">
-                  <span className="grow st-meta">{t('settings.cat.menuCount', { n: list.length })}</span>
-                  <button type="button" className="st-btn" disabled={busy} onClick={() => openCat('rename', cat)}>
-                    {t('settings.cat.rename')}
-                  </button>
-                  <button type="button" className="st-btn" disabled={busy || active.length === 1} title={active.length === 1 ? t('settings.cat.lastOne') : undefined} onClick={() => openCat('delete', cat)}>
-                    {t('settings.cat.delete')}
-                  </button>
-                </div>
-              )}
-              {list.length === 0 && !newHere ? <p className="st-meta">{t('settings.menu.noMenus')}</p> : null}
+              {list.length === 0 && !newHere ? <p className="st-meta st-cat-empty">{t('settings.menu.noMenus')}</p> : null}
               {list.map((m) =>
                 editing?.menuId === m.id ? (
                   <MenuEditor key={m.id} editing={editing} onChange={change} onSave={() => void saveMenu()} onCancel={() => setEditing(null)} />
@@ -419,57 +293,87 @@ export function MenuSection({ industries }: { industries: string[] | null | unde
   );
 }
 
-/** 메뉴 한 줄 편집 (수정 · 추가 공용). 기본 주기나 예측 속성을 바꾸면 저장 전에 재계산 확인을 한 번 더 받는다 */
+/**
+ * 메뉴 추가 · 수정 카드 (수정 · 추가 공용, #543). 칸마다 라벨을 위에 두고 한 줄(좁으면 두 줄)로 놓는다.
+ * 기본 주기나 예측 속성을 바꾸면 저장 전에 재계산 확인을 한 번 더 받는다.
+ */
 function MenuEditor(props: { editing: Editing; onChange: (patch: Partial<MenuValues>) => void; onSave: () => void; onCancel: () => void }) {
   const { editing, onChange, onSave, onCancel } = props;
   const v = editing.values;
   const isNew = editing.menuId === null;
-  const label = (k: string) => t('settings.menu.fieldAria', { menu: isNew ? t('settings.menu.newMenu') : v.name, field: k });
+  const id = (k: string) => `menu-${editing.menuId ?? 'new'}-${k}`;
   return (
-    <div className="st-row st-edit">
-      <input className="st-fld grow" placeholder={t('settings.menu.fName')} aria-label={label(t('settings.menu.fName'))} maxLength={100} value={v.name} onChange={(e) => onChange({ name: e.target.value })} autoFocus />
-      <input className="st-time num" inputMode="numeric" placeholder={t('settings.menu.fPriceWon')} aria-label={label(t('settings.menu.fPrice'))} value={v.price} onChange={(e) => onChange({ price: e.target.value })} />
-      <select className="st-time" aria-label={label(t('settings.menu.fDuration'))} value={v.durationMinutes} onChange={(e) => onChange({ durationMinutes: Number(e.target.value) })}>
-        {DURATION_STEPS.map((m) => (
-          <option key={m} value={m}>
-            {formatDuration(m)}
-          </option>
-        ))}
-      </select>
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-        <input className="st-time num" inputMode="numeric" aria-label={label(t('settings.menu.fCycleMin'))} value={v.cycleMinDays} onChange={(e) => onChange({ cycleMinDays: e.target.value })} />~
-        <input className="st-time num" inputMode="numeric" aria-label={label(t('settings.menu.fCycleMax'))} value={v.cycleMaxDays} onChange={(e) => onChange({ cycleMaxDays: e.target.value })} />{t('settings.menu.dayUnit')}
-      </span>
-      <select
-        className="st-time"
-        aria-label={label(t('settings.menu.fAttr'))}
-        value={v.predictionAttribute}
-        onChange={(e) => onChange({ predictionAttribute: e.target.value as PredictionAttribute })}
-      >
-        {ATTRIBUTES.map(([value, text]) => (
-          <option key={value} value={value}>
-            {t(text)}
-          </option>
-        ))}
-      </select>
+    <div className="st-menu-form">
+      <div className="st-menu-form-title">
+        {isNew ? t('settings.menu.newTitle', { category: CATEGORY_LABEL[editing.category] }) : t('settings.menu.editTitle', { name: v.name })}
+      </div>
+      <div className="st-menu-grid">
+        <div className="st-field">
+          <label className="st-lbl" htmlFor={id('name')}>
+            {t('settings.menu.fName')}
+          </label>
+          <input id={id('name')} className="st-fld" maxLength={100} value={v.name} onChange={(e) => onChange({ name: e.target.value })} autoFocus />
+        </div>
+        <div className="st-field">
+          <label className="st-lbl" htmlFor={id('price')}>
+            {t('settings.menu.fPriceWon')}
+          </label>
+          <input id={id('price')} className="st-fld num" inputMode="numeric" value={v.price} onChange={(e) => onChange({ price: e.target.value })} />
+        </div>
+        <div className="st-field">
+          <label className="st-lbl" htmlFor={id('duration')}>
+            {t('settings.menu.fDuration')}
+          </label>
+          <select id={id('duration')} className="st-fld" value={v.durationMinutes} onChange={(e) => onChange({ durationMinutes: Number(e.target.value) })}>
+            {DURATION_STEPS.map((m) => (
+              <option key={m} value={m}>
+                {formatDuration(m)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="st-field">
+          <span className="st-lbl" id={id('cycle')}>
+            {t('settings.menu.fCycle')}
+          </span>
+          <span className="st-menu-range" role="group" aria-labelledby={id('cycle')}>
+            <input className="st-fld num" inputMode="numeric" aria-label={t('settings.menu.fCycleMin')} value={v.cycleMinDays} onChange={(e) => onChange({ cycleMinDays: e.target.value })} />
+            <span>~</span>
+            <input className="st-fld num" inputMode="numeric" aria-label={t('settings.menu.fCycleMax')} value={v.cycleMaxDays} onChange={(e) => onChange({ cycleMaxDays: e.target.value })} />
+            <span className="st-meta">{t('settings.menu.dayUnit')}</span>
+          </span>
+        </div>
+        <div className="st-field">
+          <label className="st-lbl" htmlFor={id('attr')}>
+            {t('settings.menu.fAttr')}
+          </label>
+          <select id={id('attr')} className="st-fld" value={v.predictionAttribute} onChange={(e) => onChange({ predictionAttribute: e.target.value as PredictionAttribute })}>
+            {ATTRIBUTES.map(([value, text]) => (
+              <option key={value} value={value}>
+                {t(text)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="st-menu-form-acts">
+          <button type="button" className="st-btn" disabled={editing.busy} onClick={onCancel}>
+            {t('common.cancel')}
+          </button>
+          <button type="button" className="st-btn p" disabled={editing.busy} onClick={onSave}>
+            {editing.busy ? t('common.saving') : editing.confirm ? t('settings.menu.yesSave') : isNew ? t('settings.menu.add') : t('customer.save')}
+          </button>
+        </div>
+      </div>
       {editing.confirm ? (
-        <div className="st-note" style={{ flexBasis: '100%' }} role="alert">
+        <div className="st-note" role="alert">
           {t('settings.menu.recalcPre')}<b>{t('settings.menu.recalcBold')}</b>{t('settings.menu.recalcPost')}
         </div>
       ) : null}
       {editing.error ? (
-        <p className="st-err" style={{ flexBasis: '100%' }} role="alert">
+        <p className="st-err" role="alert">
           {editing.error}
         </p>
       ) : null}
-      <span style={{ display: 'inline-flex', gap: 8 }}>
-        <button type="button" className="st-btn" disabled={editing.busy} onClick={onCancel}>
-          {t('common.cancel')}
-        </button>
-        <button type="button" className="st-btn p" disabled={editing.busy} onClick={onSave}>
-          {editing.busy ? t('common.saving') : editing.confirm ? t('settings.menu.yesSave') : isNew ? t('settings.menu.add') : t('customer.save')}
-        </button>
-      </span>
     </div>
   );
 }
