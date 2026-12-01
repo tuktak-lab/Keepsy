@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.tuktaklab.keepsy.account.SessionQueryService.SessionView;
+import com.tuktaklab.keepsy.account.SessionQueryService.StaffRef;
 import com.tuktaklab.keepsy.account.ShopLoginService.LoggedIn;
 import com.tuktaklab.keepsy.common.error.ApiException;
 import com.tuktaklab.keepsy.common.error.ErrorCode;
@@ -26,6 +27,7 @@ import com.tuktaklab.keepsy.common.security.SecurityConfig;
 import com.tuktaklab.keepsy.common.security.ShopSession;
 import com.tuktaklab.keepsy.common.time.TimeConfig;
 import jakarta.servlet.http.HttpSession;
+import java.time.LocalDateTime;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,7 +80,66 @@ class SessionControllerTest {
         mvc.perform(delete("/api/session/pin").session(session).with(csrf()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("worker_required"));
+        mvc.perform(put("/api/session/pin").session(session).with(csrf()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("worker_required"));
         verifyNoInteractions(pinVerifier);
+    }
+
+    @Test
+    void PIN_인증_만료는_인증한_때부터_10분이다_F82() throws Exception {
+        MockHttpSession session = loggedIn();
+        session.setAttribute("keepsy.currentStaffId", 10L);
+        Staff staff = org.mockito.Mockito.mock(Staff.class);
+        when(staff.getId()).thenReturn(20L);
+        when(staff.getName()).thenReturn("원장");
+        when(pinVerifier.verify(3L, "1234", true)).thenReturn(staff);
+
+        LocalDateTime before = LocalDateTime.now(TimeConfig.ZONE);
+        mvc.perform(postPin(session, "1234")).andExpect(status().isOk());
+        LocalDateTime after = LocalDateTime.now(TimeConfig.ZONE);
+
+        assertThat((LocalDateTime) session.getAttribute("keepsy.pinExpiresAt"))
+                .isBetween(before.plusMinutes(10), after.plusMinutes(10));
+    }
+
+    @Test
+    void 연장하면_PIN_재입력_없이_만료가_지금부터_10분이_된다_F82() throws Exception {
+        MockHttpSession session = loggedIn();
+        session.setAttribute("keepsy.currentStaffId", 10L);
+        session.setAttribute("keepsy.pinStaffId", 20L);
+        session.setAttribute(
+                "keepsy.pinExpiresAt", LocalDateTime.now(TimeConfig.ZONE).plusMinutes(1));
+        when(queryService.staff(3L, 20L)).thenReturn(new StaffRef(20L, "원장"));
+
+        LocalDateTime before = LocalDateTime.now(TimeConfig.ZONE);
+        mvc.perform(put("/api/session/pin").session(session).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(20))
+                .andExpect(jsonPath("$.name").value("원장"))
+                .andExpect(jsonPath("$.expiresAt").exists());
+        LocalDateTime after = LocalDateTime.now(TimeConfig.ZONE);
+
+        assertThat((LocalDateTime) session.getAttribute("keepsy.pinExpiresAt"))
+                .isBetween(before.plusMinutes(10), after.plusMinutes(10));
+        assertThat(session.getAttribute("keepsy.pinStaffId")).isEqualTo(20L);
+        verifyNoInteractions(pinVerifier);
+    }
+
+    @Test
+    void 만료된_뒤_연장하면_pin_required_403이고_다시_인증해야_한다_F82() throws Exception {
+        MockHttpSession session = loggedIn();
+        session.setAttribute("keepsy.currentStaffId", 10L);
+        session.setAttribute("keepsy.pinStaffId", 20L);
+        LocalDateTime expired = LocalDateTime.now(TimeConfig.ZONE).minusSeconds(1);
+        session.setAttribute("keepsy.pinExpiresAt", expired);
+        when(queryService.staff(3L, 20L)).thenReturn(new StaffRef(20L, "원장"));
+
+        mvc.perform(put("/api/session/pin").session(session).with(csrf()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("pin_required"));
+
+        assertThat(session.getAttribute("keepsy.pinExpiresAt")).isEqualTo(expired);
     }
 
     @Test

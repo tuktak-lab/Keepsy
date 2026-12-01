@@ -3,6 +3,8 @@ package com.tuktaklab.keepsy.account;
 import com.tuktaklab.keepsy.account.SessionQueryService.SessionView;
 import com.tuktaklab.keepsy.account.SessionQueryService.StaffRef;
 import com.tuktaklab.keepsy.account.ShopLoginService.LoggedIn;
+import com.tuktaklab.keepsy.common.error.ApiException;
+import com.tuktaklab.keepsy.common.error.ErrorCode;
 import com.tuktaklab.keepsy.common.security.FeatureGuard;
 import com.tuktaklab.keepsy.common.security.RequireWorker;
 import com.tuktaklab.keepsy.common.security.ShopSession;
@@ -36,6 +38,7 @@ class SessionController {
     private final SessionQueryService queryService;
     private final StaffPinVerifier pinVerifier;
     private final ShopSession shopSession;
+    private final FeatureGuard featureGuard;
     private final Clock clock;
 
     record LoginRequest(
@@ -60,8 +63,8 @@ class SessionController {
     record PinAuth(long id, String name, OffsetDateTime expiresAt) {}
 
     /**
-     * 잠긴 기능 PIN 인증 (FR-ACC-08). 근무자. "잠긴 기능 사용 허용" 스탭만 통과하고 현재 근무자가 아니어도 된다 (D6). 만료는 5분이고 잠긴 기능을 쓸
-     * 때마다 FeatureGuard가 연장한다 (C23)
+     * 잠긴 기능 PIN 인증 (FR-ACC-08). 근무자. "잠긴 기능 사용 허용" 스탭만 통과하고 현재 근무자가 아니어도 된다 (D6). 인증한 때부터 10분 뒤
+     * 만료되고, 잠긴 기능을 써도 늘어나지 않는다. 늘리려면 [연장] (F82)
      */
     @RequireWorker
     @PostMapping("/api/session/pin")
@@ -70,6 +73,21 @@ class SessionController {
         LocalDateTime expiresAt = LocalDateTime.now(clock).plus(FeatureGuard.PIN_TIMEOUT);
         shopSession.setPin(session, staff.getId(), expiresAt);
         return new PinAuth(staff.getId(), staff.getName(), TimeConfig.offset(expiresAt));
+    }
+
+    /**
+     * PIN 인증 [연장] (FR-ACC-08, F82). 근무자. 인증이 유효하면 PIN을 다시 묻지 않고 만료를 지금부터 10분으로 다시 잡는다. 이미 만료됐으면
+     * {@code pin_required} 403이고 다시 인증해야 한다. 응답은 인증({@code POST})과 같은 모양이다
+     */
+    @RequireWorker
+    @PutMapping("/api/session/pin")
+    PinAuth extendPin(HttpSession session) {
+        StaffRef staff = queryService.staff(shopSession.shopId(), shopSession.pinStaffId(session));
+        if (staff == null) {
+            throw new ApiException(ErrorCode.PIN_REQUIRED);
+        }
+        LocalDateTime expiresAt = featureGuard.extendPin(session);
+        return new PinAuth(staff.id(), staff.name(), TimeConfig.offset(expiresAt));
     }
 
     /** [잠금] (FR-ACC-08). 근무자. PIN 인증만 해제하고 현재 근무자는 그대로 둔다 */

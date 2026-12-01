@@ -22,16 +22,19 @@ import org.springframework.web.method.HandlerMethod;
  * <ol>
  *   <li>현재 근무자가 없으면 {@code worker_required} 403
  *   <li>기능 설정이 공용이면 통과
- *   <li>PIN이면 PIN 인증이 유효할 때 통과하고 만료를 5분 연장, 아니면 {@code pin_required} 403
+ *   <li>PIN이면 PIN 인증이 유효할 때 통과, 아니면 {@code pin_required} 403
  *   <li>원장 PIN이면 PIN 인증 스탭이 원장일 때 통과, 아니면 {@code owner_pin_required} 403
  * </ol>
+ *
+ * <p>검사를 통과해도 PIN 만료는 늘리지 않는다. 인증한 때부터 {@link #PIN_TIMEOUT}이 지나면 풀리고, [연장]({@link #extendPin})으로만
+ * 다시 늘어난다 (F82).
  */
 @Component
 @RequiredArgsConstructor
 public class FeatureGuard {
 
-    /** PIN 인증 유지 시간 (FR-ACC-08, C23) */
-    public static final Duration PIN_TIMEOUT = Duration.ofMinutes(5);
+    /** PIN 인증 유지 시간. 인증 · 연장한 때부터 센다 (FR-ACC-08, F82) */
+    public static final Duration PIN_TIMEOUT = Duration.ofMinutes(10);
 
     private final ShopSession shopSession;
     private final FeatureSettingsReader settings;
@@ -47,7 +50,7 @@ public class FeatureGuard {
 
     /**
      * 기능 키 하나를 검사한다. 애너테이션 검사 외에, 조건에 따라 두 번째 기능 키가 필요한 API(예: 방문 삭제에 취소할 결제가 있으면 {@code
-     * PAYMENT_EDIT}, CONTRACTS 4장)가 서비스 판단 뒤에 부른다. 통과하면 PIN 만료를 연장한다.
+     * PAYMENT_EDIT}, CONTRACTS 4장)가 서비스 판단 뒤에 부른다.
      *
      * @param feature null이면 근무자만 확인
      */
@@ -76,7 +79,20 @@ public class FeatureGuard {
                 && (pinStaffId == null || !settings.isOwner(shopId, pinStaffId))) {
             throw new ApiException(ErrorCode.OWNER_PIN_REQUIRED);
         }
-        shopSession.setPin(session, pinStaffId, now().plus(PIN_TIMEOUT));
+    }
+
+    /**
+     * PIN 인증 [연장] (FR-ACC-08, F82). 인증이 아직 유효하면 만료를 지금부터 {@link #PIN_TIMEOUT}으로 다시 잡고 새 만료 시각을 준다.
+     * PIN은 다시 묻지 않는다. 이미 만료됐거나 인증이 없으면 {@code pin_required} 403으로 다시 인증하게 한다.
+     */
+    public LocalDateTime extendPin(HttpSession session) {
+        Long pinStaffId = validPinStaff(session);
+        if (pinStaffId == null) {
+            throw new ApiException(ErrorCode.PIN_REQUIRED);
+        }
+        LocalDateTime expiresAt = now().plus(PIN_TIMEOUT);
+        shopSession.setPin(session, pinStaffId, expiresAt);
+        return expiresAt;
     }
 
     /**
@@ -90,16 +106,12 @@ public class FeatureGuard {
     }
 
     /**
-     * 원장 PIN 인증이 유효한지. 조건에 따라서만 원장 PIN이 필요한 API(예약 제한 고객 예약, FR-CUS-14)가 쓴다. 예외를 던지지 않고, 통과하면
-     * {@link #check}처럼 PIN 만료를 연장한다.
+     * 원장 PIN 인증이 유효한지. 조건에 따라서만 원장 PIN이 필요한 API(예약 제한 고객 예약, FR-CUS-14)가 쓴다. 예외를 던지지 않고, {@link
+     * #check}처럼 PIN 만료를 늘리지 않는다 (F82).
      */
     public boolean ownerPinVerified(HttpSession session) {
         Long pinStaffId = validPinStaff(session);
-        if (pinStaffId == null || !settings.isOwner(shopSession.shopId(), pinStaffId)) {
-            return false;
-        }
-        shopSession.setPin(session, pinStaffId, now().plus(PIN_TIMEOUT));
-        return true;
+        return pinStaffId != null && settings.isOwner(shopSession.shopId(), pinStaffId);
     }
 
     /** 매장의 기능별 공용/PIN 설정 전부. 화면이 잠긴 영역을 가릴 때 쓴다 (GET /api/session). 검사와 같은 계산이다 */

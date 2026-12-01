@@ -15,10 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 세션 조회 (FR-ACC-08 · 10, CONTRACTS 6장). 세션 값을 읽기만 하고 PIN 만료를 연장하지 않는다 (연장은 잠긴 기능을 쓸 때, ARCHITECTURE
- * 6장).
- */
+/** 세션 조회 (FR-ACC-08 · 10, CONTRACTS 6장). 세션 값을 읽기만 하고 PIN 만료를 연장하지 않는다 (연장은 [연장] API로만, F82). */
 @Service
 @RequiredArgsConstructor
 public class SessionQueryService {
@@ -57,7 +54,9 @@ public class SessionQueryService {
                 featureGuard.accessByFeature(shopId));
     }
 
-    private StaffRef staff(long shopId, Long staffId) {
+    /** 세션에 남은 스탭 ID를 이름과 함께 준다. 없거나 다른 매장 스탭이면 null. PIN [연장] 응답도 이것을 쓴다 */
+    @Transactional(readOnly = true)
+    public StaffRef staff(long shopId, Long staffId) {
         if (staffId == null) {
             return null;
         }

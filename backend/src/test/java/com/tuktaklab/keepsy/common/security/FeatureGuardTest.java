@@ -115,11 +115,19 @@ class FeatureGuardTest {
     }
 
     @Test
-    void PIN_인증이_유효하면_통과하고_만료를_5분_연장한다() {
+    void PIN_인증이_유효하면_통과하고_만료는_늘리지_않는다_F82() {
         pin(PIN_STAFF, NOW.plusMinutes(1));
 
         assertThat(errorOf(FeatureKey.CONTACT_FULL)).isNull();
-        assertThat(shopSession.pinExpiresAt(session)).isEqualTo(NOW.plusMinutes(5));
+        assertThat(shopSession.pinExpiresAt(session)).isEqualTo(NOW.plusMinutes(1));
+    }
+
+    @Test
+    void 원장_PIN_확인도_만료를_늘리지_않는다_F82() {
+        pin(OWNER, NOW.plusMinutes(1));
+
+        assertThat(guard.ownerPinVerified(session)).isTrue();
+        assertThat(shopSession.pinExpiresAt(session)).isEqualTo(NOW.plusMinutes(1));
     }
 
     @Test
@@ -127,6 +135,65 @@ class FeatureGuardTest {
         pin(PIN_STAFF, NOW);
 
         assertThat(errorOf(FeatureKey.CONTACT_FULL)).isEqualTo(ErrorCode.PIN_REQUIRED);
+    }
+
+    @Test
+    void 인증한_때부터_10분이_지나면_잠긴_기능은_pin_required_F82() {
+        assertThat(FeatureGuard.PIN_TIMEOUT).hasMinutes(10);
+        pin(PIN_STAFF, NOW.plus(FeatureGuard.PIN_TIMEOUT));
+
+        // 그 사이에 잠긴 기능을 써도 만료는 그대로다
+        assertThat(errorAt(NOW.plusMinutes(9).plusSeconds(59), FeatureKey.CONTACT_FULL)).isNull();
+        assertThat(errorAt(NOW.plusMinutes(10), FeatureKey.CONTACT_FULL))
+                .isEqualTo(ErrorCode.PIN_REQUIRED);
+    }
+
+    @Test
+    void 연장하면_만료가_지금부터_10분으로_바뀐다_F82() {
+        pin(PIN_STAFF, NOW.plusMinutes(2));
+
+        LocalDateTime expiresAt = guard.extendPin(session);
+
+        assertThat(expiresAt).isEqualTo(NOW.plusMinutes(10));
+        assertThat(shopSession.pinExpiresAt(session)).isEqualTo(NOW.plusMinutes(10));
+        assertThat(shopSession.pinStaffId(session)).isEqualTo(PIN_STAFF);
+    }
+
+    @Test
+    void 만료된_뒤에는_연장할_수_없고_pin_required_F82() {
+        pin(PIN_STAFF, NOW);
+
+        assertThatThrownBy(() -> guard.extendPin(session))
+                .isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).errorCode())
+                .isEqualTo(ErrorCode.PIN_REQUIRED);
+        assertThat(shopSession.pinExpiresAt(session)).isEqualTo(NOW);
+    }
+
+    @Test
+    void PIN_인증이_없거나_비활성화된_스탭이면_연장할_수_없다() {
+        assertThatThrownBy(() -> guard.extendPin(session)).isInstanceOf(ApiException.class);
+
+        pin(PIN_STAFF, NOW.plusMinutes(5));
+        when(settings.isDeactivated(SHOP, PIN_STAFF)).thenReturn(true);
+
+        assertThatThrownBy(() -> guard.extendPin(session)).isInstanceOf(ApiException.class);
+        assertThat(shopSession.pinExpiresAt(session)).isEqualTo(NOW.plusMinutes(5));
+    }
+
+    /** 시계를 at으로 옮긴 같은 세션에서 검사한다 */
+    private ErrorCode errorAt(LocalDateTime at, FeatureKey feature) {
+        FeatureGuard later =
+                new FeatureGuard(
+                        shopSession,
+                        settings,
+                        Clock.fixed(at.atZone(TimeConfig.ZONE).toInstant(), TimeConfig.ZONE));
+        try {
+            later.check(session, feature);
+            return null;
+        } catch (ApiException e) {
+            return e.errorCode();
+        }
     }
 
     @Test
