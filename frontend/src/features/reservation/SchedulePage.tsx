@@ -61,6 +61,8 @@ type WeekData = { from: DateStr; reservations: Reservation[]; dayOffs: DayOff[] 
 type View = 'week' | 'day';
 // col: 주간은 요일 열(0~6), 일간은 스탭 열
 type Block = { id: number; r: Reservation; tone: Tone; col: number; date: DateStr; start: number; end: number };
+// 주간 보기에서 「+N」을 누른 카드의 열 · 시작 · 끝(분). 이 시간과 겹치는 예약 목록을 띄운다
+type OverlapGroup = { col: number; start: number; end: number };
 
 const HH = 56; // 1시간 높이(px)
 const STATES: [Tone, MessageKey][] = [
@@ -99,6 +101,7 @@ export default function SchedulePage() {
   const [failed, setFailed] = useState<DateStr | null>(null);
   const [reload, setReload] = useState(0);
   const [creating, setCreating] = useState(false); // 예약 등록 창 (일정 변경은 예약 상세에서)
+  const [overlap, setOverlap] = useState<OverlapGroup | null>(null); // 「+N」로 연 겹친 예약 목록
   // 보기 단위: `?view=day`면 일간. 서버 렌더(정적 빌드)는 달력 본문을 그리지 않아 첫 값이 달라도 하이드레이션이 어긋나지 않는다
   const [view, setView] = useState<View>(() =>
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'day' ? 'day' : 'week',
@@ -195,10 +198,18 @@ export default function SchedulePage() {
   const axisHours = Array.from({ length: axis.end - axis.start }, (_, i) => axis.start + i);
   const gridHeight = (axis.end - axis.start) * HH;
   const gW = 100 / groups;
-  const { pos, more } = layout(blocks, (b) => b.col, groups, isDay ? 99 : 2);
-  // 주간 보기에서 겹쳐 숨긴 예약 수 (날짜 열마다). 칸 안 대신 열 아래 「더보기」로 알려 주고 그날 일간 보기로 보낸다 (#415)
-  const hiddenOf = (col: number) => more.filter((m) => m.group === col).reduce((n, m) => n + m.count, 0);
-  const anyHidden = !isDay && dates.some((_, i) => hiddenOf(i) > 0);
+  const { pos } = layout(blocks, (b) => b.col, groups, isDay ? 99 : 2);
+  // 주간 보기에서 보이는 카드마다, 그 카드 시간과 겹치는데 접혀 안 보이는 예약 수. 0보다 크면 카드 오른쪽에 「+N」
+  // (접힌 예약은 늘 보이는 첫 칸 카드 중 하나와 겹친다: 첫 칸이 비어 있었다면 그 칸에 들어갔을 것이므로)
+  const overlaps = (a: Block, b: Block) => a.col === b.col && a.start < b.end && a.end > b.start;
+  const hiddenBlocks = isDay ? [] : blocks.filter((b) => pos.get(b.id)?.hidden);
+  const hiddenNear = (b: Block) => hiddenBlocks.filter((h) => overlaps(h, b)).length;
+  // 그 시간과 겹치는 모든 예약 (누른 카드 포함), 시작 시각 · 스탭 순
+  const overlapRows = overlap
+    ? blocks
+        .filter((b) => b.col === overlap.col && b.start < overlap.end && b.end > overlap.start)
+        .sort((a, b) => a.start - b.start || a.r.staff.name.localeCompare(b.r.staff.name))
+    : [];
   const topOf = (minutes: number) => ((minutes - axis.start * 60) / 60) * HH;
   // 열마다의 날짜 · 요일 · (일간이면) 스탭. 음영과 열 배경이 같이 쓴다
   const colDefs = isDay
@@ -223,9 +234,10 @@ export default function SchedulePage() {
   })();
 
   // 줄 우선순위: 고객명(없으면 예약 경로) → 시간 → 시술명 → 상태. 카드 높이(=예약 시간)가 모자라면 아래 줄부터 잘린다.
-  const block = (b: Block, left: number, width: number, over = false) => {
+  const cardHeight = (b: Block) => Math.max(((b.end - b.start) / 60) * HH - 4, 24);
+  const block = (b: Block, left: number, width: number, over = false, stacked = false) => {
     const { r, tone } = b;
-    const h = Math.max(((b.end - b.start) / 60) * HH - 4, 24);
+    const h = cardHeight(b);
     const lines = Math.min(3, Math.max(0, Math.floor((h - 8 - 17.5) / 16.2)));
     const route = CHANNEL_LABEL[r.channel] ?? r.channel;
     const treat = r.services.map((s) => s.name).join(' + ');
@@ -237,7 +249,7 @@ export default function SchedulePage() {
     const range = `${formatMinutes(b.start)}–${formatMinutes(b.end)}`;
     // 모든 예약 카드는 예약 상세로 간다. 일정 변경 · 취소 · 노쇼 · 고객 연결은 거기서 한다 (#128)
     const props = {
-      className: `blk s-${tone} l${lines}${r.customer ? '' : ' nocust'}${h < 44 ? ' short' : ''}${over ? ' over' : ''}`,
+      className: `blk s-${tone} l${lines}${r.customer ? '' : ' nocust'}${h < 44 ? ' short' : ''}${over ? ' over' : ''}${stacked ? ' stacked' : ''}`,
       'aria-label': t('reservation.block.aria', { who: r.customer ? who : t('reservation.block.noCustomer', { route }), treat, range, label, staff: r.staff.name }),
       title: `${r.staff.name} · ${range}`,
       style: {
@@ -473,29 +485,36 @@ export default function SchedulePage() {
                         const p = pos.get(b.id);
                         if (!p || p.hidden) return null;
                         // 두 예약이 겹치면: 먼저 온 예약은 칸 전체, 나중 예약은 오른쪽으로 비켜 겹쳐 표시
-                        if (!isDay && p.n === 2) return p.lane === 0 ? block(b, b.col * gW, gW) : block(b, b.col * gW + gW * 0.4, gW * 0.6, true);
+                        if (!isDay && p.n === 2) {
+                          if (p.lane === 0 && hiddenNear(b) > 0) return block(b, b.col * gW, gW, false, true);
+                          return p.lane === 0 ? block(b, b.col * gW, gW) : block(b, b.col * gW + gW * 0.4, gW * 0.6, true);
+                        }
                         const w = gW / p.n;
                         return block(b, b.col * gW + p.lane * w, w);
                       })}
-                    </div>
-                  </div>
-                  {anyHidden ? (
-                    <div className="g-foot">
-                      <div className="axis-sp"></div>
-                      {dates.map((d, i) => {
-                        const n = hiddenOf(i);
+                      {/* 3건 이상 겹치면 보이는 카드의 이름 줄 맨 오른쪽에 「+N」(그 카드 시간에 접힌 예약 수). 누르면 그 시간과 겹치는 예약 목록 */}
+                      {blocks.map((b) => {
+                        const p = pos.get(b.id);
+                        if (isDay || !p || p.hidden || p.lane !== 0) return null;
+                        const n = hiddenNear(b);
+                        if (!n) return null;
                         return (
-                          <div key={d} className="gf-cell">
-                            {n > 0 ? (
-                              <button type="button" className="more-btn" onClick={() => changeView('day', d)} title={t('reservation.moreTitle', { n })}>
-                                {t('reservation.more', { n })}
-                              </button>
-                            ) : null}
-                          </div>
+                          <button
+                            key={`ov-${b.id}`}
+                            type="button"
+                            className="ov-tag num"
+                            title={t('reservation.overlap.badgeTitle', { n })}
+                            aria-label={t('reservation.overlap.badgeTitle', { n })}
+                            onClick={() => setOverlap({ col: b.col, start: b.start, end: b.end })}
+                            // 카드 첫 줄(이름 줄) 높이에 맞춰 카드 오른쪽 안쪽. 카드는 그만큼 오른쪽 여백을 둔다 (.blk.stacked)
+                            style={{ top: topOf(b.start) + 2 + (cardHeight(b) < 44 ? (cardHeight(b) - 20) / 2 : 4), left: `calc(${(b.col + 1) * gW}% - 3px - 6px)` }}
+                          >
+                            {t('reservation.overlap.tag', { n })}
+                          </button>
                         );
                       })}
                     </div>
-                  ) : null}
+                  </div>
                   {!data && !loadFailed ? <p className="empty-note">{t('common.loading')}</p> : null}
                   {loadFailed ? (
                     <p className="empty-note">
@@ -517,6 +536,69 @@ export default function SchedulePage() {
         ) : null}
       </div>
       {creating ? <ReservationForm editId={null} initialDate={anchor} staff={staff} onClose={closeForm} onSaved={saved} onStale={stale} /> : null}
+      {overlap && overlapRows.length ? (
+        <OverlapDialog
+          title={t('reservation.overlap.title', {
+            date: monthDay(dates[overlap.col]),
+            dow: dowLabel(overlap.col),
+            range: `${formatMinutes(overlap.start)}–${formatMinutes(overlap.end)}`,
+            n: overlapRows.length,
+          })}
+          onClose={() => setOverlap(null)}
+          onDayView={() => {
+            changeView('day', dates[overlap.col]);
+            setOverlap(null);
+          }}
+        >
+          {overlapRows.map((b) => {
+            const who = b.r.customer ? (b.r.customer.name ?? t('reservation.noName')) : (CHANNEL_LABEL[b.r.channel] ?? b.r.channel);
+            return (
+              <AppLink key={b.id} href={`/reservations/detail?id=${b.id}`} className="ov-row">
+                <span className={`ov-dot t-${b.tone}`} aria-hidden="true"></span>
+                <span className="ov-time num">
+                  {formatMinutes(b.start)}–{formatMinutes(b.end)}
+                </span>
+                <span className="ov-staff">{b.r.staff.name}</span>
+                <span className="ov-main">
+                  <b>{who}</b>
+                  <span className="meta">{b.r.services.map((x) => x.name).join(' + ')}</span>
+                </span>
+                <span className="ov-state meta">{toneLabel(b.tone)}</span>
+              </AppLink>
+            );
+          })}
+        </OverlapDialog>
+      ) : null}
     </>
+  );
+}
+
+/** 겹친 예약 목록 팝업. 바깥을 누르거나 Esc로 닫힌다. 행을 누르면 예약 상세로 */
+function OverlapDialog(props: { title: string; onClose: () => void; onDayView: () => void; children: React.ReactNode }) {
+  const { onClose } = props;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="ov-bg" onClick={onClose}>
+      <div className="ov-modal" role="dialog" aria-modal="true" aria-labelledby="ov-title" onClick={(e) => e.stopPropagation()}>
+        <div className="ov-head">
+          <h2 id="ov-title" className="h2">{props.title}</h2>
+          <button type="button" className="btn btn-sm" onClick={onClose} autoFocus>
+            {t('common.close')}
+          </button>
+        </div>
+        <div className="ov-list">{props.children}</div>
+        <div className="ov-foot">
+          <button type="button" className="lk" onClick={props.onDayView}>
+            {t('reservation.overlap.dayView')}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
