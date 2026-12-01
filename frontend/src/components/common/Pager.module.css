@@ -6,6 +6,15 @@
   flex: none;
 }
 
+/* 이전 · 다음은 번호 묶음과 떨어뜨려 번호 버튼처럼 보이지 않게 */
+.prev {
+  margin-right: 10px;
+}
+
+.next {
+  margin-left: 10px;
+}
+
 .num {
   min-width: 32px;
   height: 32px;
