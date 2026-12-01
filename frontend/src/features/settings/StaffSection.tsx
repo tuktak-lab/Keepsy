@@ -7,9 +7,9 @@ import { PushedReservations, type PushedReservation } from './PushedReservations
 import { t } from '@/lib/i18n';
 
 // 스탭 · PIN (FR-SET-05, FR-ACC-03 · 04). 모두 원장 PIN 기능이다 (OWNER_PIN, api.ts가 PIN 창을 띄움). docs CONTRACTS 4장 ACC
-// - 목록: GET /api/staff?includeInactive=true (비활성 포함, 활성 먼저)
+// - 목록: GET /api/staff?includeInactive=true (삭제한 스탭은 빠짐, #537)
 // - 등록 POST /api/staff · 이름 · 잠긴 기능 허용 PATCH /api/staff/{staffId} · PIN 재설정 PUT /api/staff/{staffId}/pin
-// - 비활성화 POST /api/staff/{staffId}/deactivate: 남은 확정 예약이 있으면 conflict 409와 예약 목록. 옮기거나 마감 · 취소한 뒤 다시 한다
+// - 삭제 DELETE /api/staff/{staffId} (#537): 남은 확정 예약이 있으면 conflict 409와 예약 목록. 옮기거나 마감 · 취소한 뒤 다시 한다
 // 원장 스탭은 비활성화 · PIN 재설정(여기서) · 잠긴 기능 끄기를 할 수 없다. 원장 PIN은 「원장 PIN 재설정」(PUT /api/owner-pin)으로만 바꾼다.
 
 type Staff = { id: number; name: string; owner: boolean; lockedFeatureAllowed: boolean; regularDaysOff: string[]; status: 'ACTIVE' | 'INACTIVE' };
@@ -142,7 +142,7 @@ function StaffRow(props: { staff: Staff; onChanged: (patch: Partial<Staff>) => v
 
   const deactivate = () =>
     run(async () => {
-      await api(`/api/staff/${s.id}/deactivate`, { method: 'POST', silent: true });
+      await api(`/api/staff/${s.id}`, { method: 'DELETE', silent: true });
       toast(t('settings.staff.deactivated', { name: s.name }));
       setMode('view');
       props.onDeactivated();

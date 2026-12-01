@@ -2,8 +2,10 @@ package com.tuktaklab.keepsy.account;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -145,6 +147,35 @@ class ShopUpdateTest {
         // 바꾼 영업시간은 바로 예약 가능 시간에 쓰인다 (FR-RSV-04)
         assertThat(reservations.availableTimes(shop, owner, MON, 60))
                 .doesNotContain(LocalTime.of(16, 30), LocalTime.of(17, 0));
+    }
+
+    @Test
+    void 월요일을_24시간_영업으로_바꾸면_00시_00시로_저장하고_하루_전체를_예약할_수_있다() throws Exception {
+        reservation(null, MON.atTime(23, 0), "CONFIRMED"); // 자정에 끝나는 예약은 밀리지 않는다
+        String allDayMonday =
+                body("19:00", false, null)
+                        .replace(
+                                "{\"dayOfWeek\":\"MONDAY\",\"open\":\"10:00\",\"close\":\"19:00\"}",
+                                "{\"dayOfWeek\":\"MONDAY\",\"allDay\":true}");
+
+        update(allDayMonday)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pushedReservations").value(empty()));
+
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT CONCAT(mon_open_time, '~', mon_close_time) FROM shop WHERE id = ?",
+                                String.class,
+                                shop))
+                .isEqualTo("00:00:00~00:00:00");
+        assertThat(reservations.availableTimes(shop, staff, MON, 60))
+                .contains(LocalTime.of(0, 0), LocalTime.of(22, 0))
+                .doesNotContain(LocalTime.of(23, 0));
+        mvc.perform(get("/api/shop").session(session(true)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openingHours[0].allDay").value(true))
+                .andExpect(jsonPath("$.openingHours[0].open").value(nullValue()))
+                .andExpect(jsonPath("$.openingHours[1].allDay").value(false));
     }
 
     @Test

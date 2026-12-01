@@ -112,13 +112,14 @@ public class Staff {
     }
 
     /**
-     * 비활성화 (FR-ACC-04). 작성한 기록은 ID로 남아 있으므로 지우지 않는다. 남은 예약 검사는 서비스가 한다 (F34).
+     * 삭제 (FR-ACC-04, #537). 행은 남기고 상태만 바꾼다. 작성한 기록 · 메모 · 방문이 ID로 이 행을 가리키고 이름을 계속 보여 주기 때문이다. 남은
+     * 예약 검사는 서비스가 한다 (F34).
      *
      * @throws ApiException 원장 스탭이면 {@code invalid} (FR-ACC-01)
      */
-    void deactivate() {
+    void delete() {
         if (owner) {
-            throw new ApiException(ErrorCode.INVALID, "원장 스탭은 비활성화할 수 없습니다");
+            throw new ApiException(ErrorCode.INVALID, "원장 스탭은 삭제할 수 없습니다");
         }
         this.status = StaffStatus.INACTIVE;
     }

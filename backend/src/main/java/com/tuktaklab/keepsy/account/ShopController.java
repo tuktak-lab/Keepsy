@@ -40,7 +40,8 @@ class ShopController {
     private final ShopInfoService infoService;
     private final ShopSession shopSession;
 
-    record OpeningHoursResponse(DayOfWeek dayOfWeek, String open, String close) {}
+    /** 24시간 영업이면 allDay true, open · close null (#537) */
+    record OpeningHoursResponse(DayOfWeek dayOfWeek, String open, String close, boolean allDay) {}
 
     record ShopResponse(
             String name,
@@ -63,8 +64,13 @@ class ShopController {
                 info.unsubscribeNumber(),
                 info.openingHours().stream()
                         .map(h ->
-                                new OpeningHoursResponse(
-                                        h.dayOfWeek(), hhmm(h.open()), hhmm(h.close())))
+                                h.allDay()
+                                        ? new OpeningHoursResponse(h.dayOfWeek(), null, null, true)
+                                        : new OpeningHoursResponse(
+                                                h.dayOfWeek(),
+                                                hhmm(h.open()),
+                                                hhmm(h.close()),
+                                                false))
                         .toList(),
                 info.retentionYears(),
                 info.industries());
@@ -82,7 +88,16 @@ class ShopController {
     record OpeningHoursRequest(
             @NotNull(message = "요일을 보내 주세요") DayOfWeek dayOfWeek,
             LocalTime open,
-            LocalTime close) {}
+            LocalTime close,
+            // true면 open · close는 보지 않고 24시간 영업으로 저장한다 (#537)
+            Boolean allDay) {
+
+        OpeningHours toDomain() {
+            return Boolean.TRUE.equals(allDay)
+                    ? new OpeningHours(dayOfWeek, LocalTime.MIDNIGHT, LocalTime.MIDNIGHT)
+                    : new OpeningHours(dayOfWeek, open, close);
+        }
+    }
 
     record UpdateRequest(
             @NotBlank(message = "매장명을 입력해 주세요") @Size(max = 100, message = "매장명은 100자 이하입니다")
@@ -109,9 +124,7 @@ class ShopController {
                         req.phone(),
                         req.senderNumber(),
                         req.unsubscribeNumber(),
-                        req.openingHours().stream()
-                                .map(h -> new OpeningHours(h.dayOfWeek(), h.open(), h.close()))
-                                .toList(),
+                        req.openingHours().stream().map(OpeningHoursRequest::toDomain).toList(),
                         req.industries());
         return new UpdateResponse(
                 infoService.update(shopSession.shopId(), in).stream()

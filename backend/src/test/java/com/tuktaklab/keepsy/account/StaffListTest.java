@@ -84,21 +84,18 @@ class StaffListTest {
     }
 
     @Test
-    void 관리용_목록은_원장_PIN이면_비활성까지_상태_정기_휴무와_함께_준다() throws Exception {
+    void 관리용_목록은_원장_PIN이면_상태_정기_휴무와_함께_주고_삭제한_스탭은_뺀다() throws Exception {
         mvc.perform(
                         get("/api/staff")
                                 .param("includeInactive", "true")
                                 .session(session(worker, owner)))
                 .andExpect(status().isOk())
-                .andExpect(
-                        jsonPath("$[*].id")
-                                .value(contains((int) owner, (int) worker, (int) inactive)))
+                .andExpect(jsonPath("$[*].id").value(contains((int) owner, (int) worker)))
                 .andExpect(jsonPath("$[0].owner").value(true))
                 .andExpect(jsonPath("$[0].regularDaysOff").value(empty()))
                 .andExpect(jsonPath("$[1].lockedFeatureAllowed").value(true))
                 .andExpect(jsonPath("$[1].regularDaysOff").value(contains("MONDAY", "FRIDAY")))
                 .andExpect(jsonPath("$[1].status").value("ACTIVE"))
-                .andExpect(jsonPath("$[2].status").value("INACTIVE"))
                 .andExpect(jsonPath("$[*].pinHash").value(empty()));
     }
 
