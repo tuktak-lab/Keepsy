@@ -13,7 +13,7 @@ export function Pager(props: { page: number; pages: number; onChange: (page: num
   if (pages <= 1) return null;
   return (
     <nav className={styles.pager} aria-label={t('common.pager.label')}>
-      <button type="button" className="btn btn-sm" disabled={page === 0} onClick={() => onChange(page - 1)}>
+      <button type="button" className={`btn btn-sm ${styles.prev}`} disabled={page === 0} onClick={() => onChange(page - 1)}>
         {t('common.pager.prev')}
       </button>
       {pageWindow(page, pages).map((n) => (
@@ -22,7 +22,7 @@ export function Pager(props: { page: number; pages: number; onChange: (page: num
         </button>
       ))}
       {pages > 5 && page + 3 < pages ? <span className={`${styles.last} num`}>… {pages}</span> : null}
-      <button type="button" className="btn btn-sm" disabled={page + 1 >= pages} onClick={() => onChange(page + 1)}>
+      <button type="button" className={`btn btn-sm ${styles.next}`} disabled={page + 1 >= pages} onClick={() => onChange(page + 1)}>
         {t('common.pager.next')}
       </button>
     </nav>
