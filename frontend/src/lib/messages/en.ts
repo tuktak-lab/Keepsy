@@ -177,7 +177,6 @@ export const en: Record<MessageKey, string> = {
   'dashboard.hero.line2': 'and every return into results for your shop.',
   'dashboard.hero.greetName': '{name},',
   'dashboard.hero.lead': 'May today bring you closer to your customers.',
-  'dashboard.hero.cta': 'View today\'s customers to manage',
   'dashboard.kpi.label': 'Customer overview',
   'dashboard.kpi.customers': 'All customers',
   'dashboard.kpi.today': 'Today\'s bookings',

@@ -226,7 +226,7 @@ function Body() {
         )}
       </section>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16 }} data-guide="analytics-campaigns">
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, marginTop: 12 }} data-guide="analytics-campaigns">
         <h2 style={{ fontSize: 19, fontWeight: 600 }}>{t('analytics.campaigns')}</h2>
         {camps && camps.length > 0 ? (
           // 캠페인이 많아도 한 줄로: 토글 대신 드롭다운 (#542). 항목 · 동작은 그대로
@@ -253,7 +253,7 @@ function Body() {
       ) : !camps || !campCur?.data ? (
         <p className="pf-note">{t('common.loading')}</p>
       ) : camps.length === 0 ? (
-        <p className="pf-note">{t('analytics.noCampaigns')}</p>
+        <p className="pf-note" style={{ marginTop: -10 }}>{t('analytics.noCampaigns')}</p>
       ) : (
         <>
           <div className="pf-two">

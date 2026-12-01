@@ -284,9 +284,6 @@ export default function DashboardPage() {
               {t('dashboard.hero.lead')}
             </p>
           </div>
-          <AppLink href="/insights" className="kp-cta">
-            {t('dashboard.hero.cta')}
-          </AppLink>
         </div>
 
         <section className="kp-kpis kp-card" aria-label={t('dashboard.kpi.label')} data-guide="dashboard-kpis">
@@ -470,7 +467,7 @@ export default function DashboardPage() {
               sub={ch ? t('dashboard.channels.sub', { from: ch.from, to: ch.to, total: ch.total }) : t('dashboard.channels.subEmpty')}
               className="kp-act"
               head={
-                <div className="kp-seg" role="group" aria-label={t('dashboard.channels.period')}>
+                <div className="kp-seg kp-seg-sm" role="group" aria-label={t('dashboard.channels.period')}>
                   {PERIODS.filter(([p]) => p !== 'CUSTOM').map(([p, label]) => (
                     <button type="button" key={p} aria-pressed={period === p} onClick={() => setPeriod(p)}>
                       {t(label)}
@@ -482,9 +479,9 @@ export default function DashboardPage() {
               {!ch ? (
                 <p className="kp-card-sub">{loadingText(`channels-${period}`)}</p>
               ) : (
-                <div className={'kp-chan' + (chStale ? ' stale' : '')} aria-busy={chStale}>
+                <div className={'kp-chan' + (chStale ? ' stale' : '')} aria-busy={chStale} style={{ marginTop: 14 }}>
                   {ch.channels.map((c) => (
-                  <div key={c.channel} style={{ display: 'grid', gridTemplateColumns: '84px 1fr 56px', gap: 10, alignItems: 'center', padding: '8px 0' }}>
+                  <div key={c.channel} style={{ display: 'grid', gridTemplateColumns: '84px 1fr 56px', gap: 10, alignItems: 'center', padding: '11px 0' }}>
                     <span style={{ fontSize: 13 }}>{CHANNEL_LABEL[c.channel] ?? c.channel}</span>
                     <span style={{ height: 8, borderRadius: 99, background: '#EFE8E2', overflow: 'hidden' }}>
                       <span style={{ display: 'block', height: '100%', width: `${c.ratio * 100}%`, background: '#7A4450' }} />

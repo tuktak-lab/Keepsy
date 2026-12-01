@@ -177,7 +177,6 @@ export const ko = {
   'dashboard.hero.line2': '재방문의 기회를 매장의 성과로.',
   'dashboard.hero.greetName': '{name}님,',
   'dashboard.hero.lead': '오늘도 고객과 더 가까워지는 하루가 되길 바라요.',
-  'dashboard.hero.cta': '오늘 관리할 고객 보기',
   'dashboard.kpi.label': '고객 현황 요약',
   'dashboard.kpi.customers': '전체 고객',
   'dashboard.kpi.today': '오늘 예약',
