@@ -1,3 +1,4 @@
+import { confirmDialog } from "@/components/common/ConfirmDialog";
 import { useEffect, useState } from "react";
 import { toast } from "@/components/common/Toast";
 import { useIndustries } from "@/hooks/useIndustries";
@@ -69,10 +70,13 @@ export function VisitEditor(props: {
     const m = menu(rows[i].serviceMenuId);
     // 「앞으로 이 메뉴를 모두 주기 계산에서 제외할까요?」 (FR-VIS-05). [예]면 메뉴 예측 속성을 바꾼다 (OWNER_PIN)
     if (!value || !m || !asksMenuExclusion(m.predictionAttribute)) return;
-    if (
-      !window.confirm(t("visit.edit.excludeConfirm", { name: m.name }))
-    )
-      return;
+    // 브라우저 기본 확인창 대신 Keepsy 팝업 (#547). [모두 제외]면 메뉴 속성을 바꾸고, [이번만 제외]면 이 방문만 제외 (FR-VIS-05)
+    const all = await confirmDialog({
+      message: t("visit.edit.excludeConfirm", { name: m.name }),
+      confirmLabel: t("visit.edit.excludeAll"),
+      cancelLabel: t("visit.edit.excludeOnlyThis"),
+    });
+    if (!all) return;
     try {
       await api(`/api/service-menus/${m.id}`, {
         method: "PATCH",

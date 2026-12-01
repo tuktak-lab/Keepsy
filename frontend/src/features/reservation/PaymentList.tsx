@@ -1,3 +1,4 @@
+import { confirmDialog } from "@/components/common/ConfirmDialog";
 import { useState, type CSSProperties } from "react";
 import { toast } from "@/components/common/Toast";
 import { api, ApiError } from "@/lib/api";
@@ -74,7 +75,9 @@ export function PaymentList(props: {
   }
 
   async function cancel(p: PaymentRecord) {
-    if (!window.confirm(cancelPaymentConfirm())) return;
+    // 브라우저 기본 확인창 대신 Keepsy 팝업 (#547). 두 버튼이 모두 「취소」가 되지 않게 닫기 · 결제 취소로
+    const ok = await confirmDialog({ message: cancelPaymentConfirm(), confirmLabel: t("payment.cancelBtn"), cancelLabel: t("common.close") });
+    if (!ok) return;
     setBusy(true);
     setError("");
     try {

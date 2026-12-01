@@ -1,0 +1,59 @@
+/* Keepsy 확인 팝업 (#547). 매장 정보 저장 확인 팝업(SettingsPage .st-dialog)과 같은 모양 */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(34, 29, 27, 0.34);
+  animation: fade 0.18s ease;
+}
+
+.dialog {
+  width: 100%;
+  max-width: 440px;
+  box-sizing: border-box;
+  padding: 26px 28px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 30px 70px -10px rgba(110, 60, 72, 0.35), inset 0 1px 0 #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-family: 'Noto Sans KR', sans-serif;
+}
+.dialog h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #221d1b;
+}
+.dialog p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: #4a3f3b;
+  white-space: pre-line; /* 문구의 줄바꿈(\n)을 그대로 */
+  word-break: keep-all;
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

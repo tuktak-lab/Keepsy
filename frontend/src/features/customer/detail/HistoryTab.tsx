@@ -1,3 +1,4 @@
+import { confirmDialog } from '@/components/common/ConfirmDialog';
 import { useRef, useState } from 'react';
 import { useLoad } from '@/hooks/useLoad';
 import { toast } from '@/components/common/Toast';
@@ -83,7 +84,9 @@ export function HistoryTab(props: { customerId: number; photoAgreed: boolean | n
   }
 
   async function removeVisit(v: HistoryVisit) {
-    if (!window.confirm(deleteVisitConfirm(v.imported))) return;
+    // 브라우저 기본 확인창 대신 Keepsy 팝업 (#547)
+    const ok = await confirmDialog({ message: deleteVisitConfirm(v.imported), confirmLabel: t('visit.delete.open'), cancelLabel: t('common.close') });
+    if (!ok) return;
     setDeleting(v.visitId);
     setActionError('');
     try {
