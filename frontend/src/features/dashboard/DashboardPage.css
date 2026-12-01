@@ -120,3 +120,21 @@ a{color:inherit;text-decoration:none}a:hover{text-decoration:none}
 .kp-arc{transition:stroke-dasharray 650ms cubic-bezier(.22,.61,.36,1)}
 .kp-chart-wrap{position:relative}
 .kp-pt{transition:r 150ms ease-out}
+
+/* #538: 오늘 예약 카드는 줄 높이에 맞춰 고정, 예약 목록만 안에서 스크롤. height:0 + flex:1로 목록이 줄 높이를 키우지 않게 */
+.kp-today-list{flex:1 1 auto;height:0;min-height:320px;overflow-y:auto;margin-top:6px;padding-right:6px;overscroll-behavior:contain}
+.kp-today-list .kp-care-row:first-child{border-top:0}
+/* 마감 안 된 예약: KPI 칸을 버튼으로 (팝업 열기) */
+.kp-kpi-btn{border:0;border-left:1px solid #EFE8E2;background:transparent;font:inherit;text-align:left;cursor:pointer}
+.kp-kpi-btn:disabled{cursor:default}
+.kp-kpi-btn:focus-visible{outline:2px solid #7A4450;outline-offset:-2px}
+/* 최근 캠페인 성과: PIN 입력 전 · 불러오는 중 · 3건 표시가 같은 높이 */
+.kp-recent{min-height:318px}
+/* 예약 경로: 기간을 바꾸는 동안 앞 값을 흐리게 */
+.kp-chan{transition:opacity .18s ease}
+.kp-chan.stale{opacity:.45}
+/* 마감 안 된 예약 전체 팝업 */
+.kp-modal-bg{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(34,29,27,.34)}
+.kp-modal{width:100%;max-width:560px;max-height:min(640px,86vh);box-sizing:border-box;padding:22px 24px;border-radius:18px;background:#fff;border:1px solid #F1E4E0;box-shadow:0 30px 70px -10px rgba(110,60,72,.35);display:flex;flex-direction:column;gap:12px}
+.kp-modal-list{overflow-y:auto;min-height:0}
+.kp-modal-list .kp-act-row:first-child{border-top:0}

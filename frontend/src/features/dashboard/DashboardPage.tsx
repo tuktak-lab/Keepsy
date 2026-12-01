@@ -37,8 +37,8 @@ type Recent = { id: number; name: string; category: Category; sentAt: string; re
 type Channels = { from: string; to: string; total: number; channels: { channel: Channel; count: number; ratio: number }[] };
 
 const SEG_COLOR: Record<string, string> = { SCHEDULED: '#F0DAD6', DUE: '#7A4450', CHURN_SIGNAL: '#CC9A9E', LONG_ABSENT: '#C9BDB9' };
-/** 오늘 예약은 처음에 이만큼만 보이고 [모두 보기]로 펼친다 */
-const TODAY_FOLD = 6;
+/** 마감 안 된 예약 카드에는 이만큼만 보이고, 나머지는 [전체 n건 보기] 팝업에서 본다 (#538) */
+const UNCLOSED_PREVIEW = 3;
 /** 이번 주 예약 그래프 세로 눈금의 기본 최대 건수 */
 const WEEK_SCALE = 40;
 
@@ -59,6 +59,32 @@ function Locked(props: { what: string }) {
       <button type="button" className="kp-btn p" onClick={() => void openPinDialog({ owner: false, message: '' })}>
         {t('dashboard.locked.button')}
       </button>
+    </div>
+  );
+}
+
+/** 마감 안 된 예약 전체 목록 팝업 (#538). Esc · 바깥 클릭 · [닫기]로 닫는다 */
+function UnclosedDialog(props: { count: number; onClose: () => void; children: ReactNode }) {
+  const { onClose } = props;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="kp-modal-bg" onClick={onClose}>
+      <div className="kp-modal" role="dialog" aria-modal="true" aria-labelledby="unclosed-title" onClick={(e) => e.stopPropagation()}>
+        <div className="kp-card-head">
+          <div>
+            <h2 id="unclosed-title" className="kp-card-title">{t('dashboard.unclosed.dialog', { n: props.count })}</h2>
+            <p className="kp-card-sub">{t('dashboard.unclosed.dialogSub')}</p>
+          </div>
+          <button type="button" className="btn btn-sm" onClick={onClose} autoFocus>
+            {t('common.close')}
+          </button>
+        </div>
+        <div className="kp-modal-list">{props.count === 0 ? <p className="kp-card-sub">{t('dashboard.unclosed.empty')}</p> : props.children}</div>
+      </div>
     </div>
   );
 }
@@ -92,7 +118,8 @@ export default function DashboardPage() {
   const [segCounts, setSegCounts] = useState<Record<string, number> | null>(null);
   const [recent, setRecent] = useState<Recent[] | null>(null);
   const [period, setPeriod] = useState<Period>('THIS_MONTH');
-  const [todayOpen, setTodayOpen] = useState(false);
+  // 마감 안 된 예약 전체 목록 팝업 (#538)
+  const [unclosedOpen, setUnclosedOpen] = useState(false);
   // 이번 주 휴무일 (정기 휴무 · 매장 임시 휴무). 못 읽으면 null로 두고 모든 날을 보여 준다
   const [weekClosed, setWeekClosed] = useState<boolean[] | null>(null);
   const [channels, setChannels] = useState<{ period: Period; value: Channels } | null>(null);
@@ -188,7 +215,9 @@ export default function DashboardPage() {
   }, [period, reload]);
 
   const todayList = today?.today.filter((r) => isActive(r.status)) ?? null;
-  const ch = channels?.period === period ? channels.value : null;
+  // 기간을 바꾸는 동안에도 앞 기간 값을 흐리게 남겨 카드가 깜빡이지 않게 (#538). 처음 한 번만 「불러오는 중」
+  const ch = channels?.value ?? null;
+  const chStale = channels !== null && channels.period !== period;
   const weekOpen = (today?.week ?? []).filter((_, i) => !weekClosed?.[i]);
   // 세로 눈금은 0~40건 고정 (10건 간격). 40건을 넘는 날이 있으면 그 위 10단위까지 늘린다
   const weekScale = Math.max(WEEK_SCALE, Math.ceil(Math.max(0, ...weekOpen.map((d) => bookedCount(d.counts))) / 10) * 10);
@@ -221,6 +250,18 @@ export default function DashboardPage() {
     </AppLink>
   );
   const num = (n: number | null | undefined) => (n === null || n === undefined ? '-' : <CountUp value={n} />);
+  // 마감 안 된 예약 한 줄: 누르면 그 예약의 시술 마감 카드 (FR-DSH-05). 카드와 팝업이 같이 쓴다
+  const unclosedRow = (r: Resv) => (
+    <AppLink href={`/reservations/closing?id=${r.id}`} className="kp-act-row" key={r.id} style={{ color: 'inherit' }}>
+      <span className="num" style={{ fontWeight: 600, color: '#8A6F66', fontSize: '13px' }}>{md(r.startAt)}</span>
+      <span style={{ display: 'flex', flexDirection: 'column' }}>
+        <strong style={{ fontSize: '14px' }}>{resvName(r)}</strong>
+        <span style={{ fontSize: '13px', color: '#4A3F3B' }}>
+          {r.services.map((x) => x.name).join(' · ')} · {hmOf(r.startAt)} · {t('dashboard.kpi.unclosedNote')}
+        </span>
+      </span>
+    </AppLink>
+  );
 
   return (
     <>
@@ -251,7 +292,11 @@ export default function DashboardPage() {
         <section className="kp-kpis kp-card" aria-label={t('dashboard.kpi.label')} data-guide="dashboard-kpis">
           {kpi('/customers', t('dashboard.kpi.customers'), num(customers), !customerOpen ? t('dashboard.kpi.pinNote') : failed.customers ? t('dashboard.kpi.failedNote') : t('dashboard.kpi.customersNote'))}
           {kpi('/reservations', t('dashboard.kpi.today'), num(todayList?.length), todayList ? t('dashboard.kpi.todayNote', { confirmed: todayList.filter((r) => r.status === 'CONFIRMED').length, consult: todayList.filter((r) => r.consultFirst).length }) : failed.today ? t('dashboard.kpi.failedNote') : '')}
-          {kpi('/reservations', t('dashboard.kpi.unclosed'), num(today?.unclosed.length), failed.today ? t('dashboard.kpi.failedNote') : t('dashboard.kpi.unclosedNote'))}
+          <button type="button" className="kp-kpi kp-kpi-btn" onClick={() => setUnclosedOpen(true)} disabled={!today}>
+            <div className="kp-kpi-head">{t('dashboard.kpi.unclosed')}</div>
+            <div className="kp-kpi-val num">{num(today?.unclosed.length)}</div>
+            <div className="kp-kpi-note">{failed.today ? t('dashboard.kpi.failedNote') : t('dashboard.kpi.unclosedNote')}</div>
+          </button>
           {kpi('/insights', t('dashboard.kpi.due'), num(insightOpen ? segCounts?.DUE : null), !insightOpen ? t('dashboard.kpi.pinNote') : failed.segments ? t('dashboard.kpi.failedNote') : t('dashboard.kpi.dueNote'))}
           {kpi(
             latest ? `/campaigns/detail?id=${latest.id}` : '/analytics',
@@ -337,14 +382,15 @@ export default function DashboardPage() {
             )}
           </section>
 
-          <Card title={t('dashboard.kpi.today')} sub={t('dashboard.today.sub')} guide="dashboard-today">
+          <Card title={t('dashboard.kpi.today')} sub={t('dashboard.today.sub')} className="kp-care kp-today" guide="dashboard-today">
             {!todayList ? (
               <p className="kp-card-sub">{loadingText('today')}</p>
             ) : todayList.length === 0 ? (
               <p className="kp-card-sub kp-today-empty">{t('dashboard.today.empty')}</p>
             ) : (
-              <>
-                {(todayOpen ? todayList : todayList.slice(0, TODAY_FOLD)).map((r) => (
+              // 카드 바깥 크기는 줄 높이에 맞춰 고정하고, 예약 목록만 안에서 스크롤 (#538)
+              <div className="kp-today-list">
+                {todayList.map((r) => (
                   <div className="kp-care-row" key={r.id}>
                     <span className="num" style={{ fontWeight: 600, color: '#8A6F66', fontSize: '13px', width: 44 }}>{hmOf(r.startAt)}</span>
                     <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
@@ -374,12 +420,7 @@ export default function DashboardPage() {
                     ) : null}
                   </div>
                 ))}
-                {todayList.length > TODAY_FOLD ? (
-                  <button type="button" className="kp-fold" aria-expanded={todayOpen} onClick={() => setTodayOpen((o) => !o)}>
-                    {todayOpen ? t('dashboard.today.collapse') : t('dashboard.today.expand', { n: todayList.length })}
-                  </button>
-                ) : null}
-              </>
+              </div>
             )}
           </Card>
 
@@ -390,21 +431,19 @@ export default function DashboardPage() {
               ) : today.unclosed.length === 0 ? (
                 <p className="kp-card-sub">{t('dashboard.unclosed.empty')}</p>
               ) : (
-                today.unclosed.map((r) => (
-                  <AppLink href={`/reservations/closing?id=${r.id}`} className="kp-act-row" key={r.id} style={{ color: 'inherit' }}>
-                    <span className="num" style={{ fontWeight: 600, color: '#8A6F66', fontSize: '13px' }}>{md(r.startAt)}</span>
-                    <span style={{ display: 'flex', flexDirection: 'column' }}>
-                      <strong style={{ fontSize: '14px' }}>{resvName(r)}</strong>
-                      <span style={{ fontSize: '13px', color: '#4A3F3B' }}>
-                        {r.services.map((s) => s.name).join(' · ')} · {hmOf(r.startAt)} · {t('dashboard.kpi.unclosedNote')}
-                      </span>
-                    </span>
-                  </AppLink>
-                ))
+                <>
+                  {today.unclosed.slice(0, UNCLOSED_PREVIEW).map((r) => unclosedRow(r))}
+                  {today.unclosed.length > UNCLOSED_PREVIEW ? (
+                    <button type="button" className="kp-fold" onClick={() => setUnclosedOpen(true)}>
+                      {t('dashboard.unclosed.all', { n: today.unclosed.length })}
+                    </button>
+                  ) : null}
+                </>
               )}
             </Card>
 
-            <Card title={t('dashboard.recent.title')} sub={t('dashboard.recent.sub')} className="kp-act">
+            {/* PIN 입력 전후 · 불러오는 중에도 카드 크기가 바뀌지 않게 3건 자리를 잡아 둔다 (#538) */}
+            <Card title={t('dashboard.recent.title')} sub={t('dashboard.recent.sub')} className="kp-act kp-recent">
               {!campaignOpen ? (
                 <Locked what={t('dashboard.locked.campaigns')} />
               ) : !recent ? (
@@ -443,7 +482,8 @@ export default function DashboardPage() {
               {!ch ? (
                 <p className="kp-card-sub">{loadingText(`channels-${period}`)}</p>
               ) : (
-                ch.channels.map((c) => (
+                <div className={'kp-chan' + (chStale ? ' stale' : '')} aria-busy={chStale}>
+                  {ch.channels.map((c) => (
                   <div key={c.channel} style={{ display: 'grid', gridTemplateColumns: '84px 1fr 56px', gap: 10, alignItems: 'center', padding: '8px 0' }}>
                     <span style={{ fontSize: 13 }}>{CHANNEL_LABEL[c.channel] ?? c.channel}</span>
                     <span style={{ height: 8, borderRadius: 99, background: '#EFE8E2', overflow: 'hidden' }}>
@@ -451,7 +491,8 @@ export default function DashboardPage() {
                     </span>
                     <span className="num" style={{ fontSize: 13, textAlign: 'right' }}>{ratioText(c.ratio)}</span>
                   </div>
-                ))
+                  ))}
+                </div>
               )}
             </Card>
           </div>
@@ -501,6 +542,8 @@ export default function DashboardPage() {
 
         <p className="kp-foot">{t('dashboard.foot')}</p>
       </div>
+
+      {unclosedOpen && today ? <UnclosedDialog count={today.unclosed.length} onClose={() => setUnclosedOpen(false)}>{today.unclosed.map((r) => unclosedRow(r))}</UnclosedDialog> : null}
     </>
   );
 }
