@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { ConfirmDialogHost } from '@/components/common/ConfirmDialog';
 import { PinDialogHost, openPinDialog } from '@/components/common/PinDialog';
 import { ScrollTopButton } from '@/components/common/ScrollTopButton';
 import { ToastHost, toast } from '@/components/common/Toast';
@@ -18,6 +19,7 @@ export function ClientEffects() {
     <>
       <ToastHost />
       <PinDialogHost />
+      <ConfirmDialogHost />
       <ScrollTopButton />
     </>
   );
