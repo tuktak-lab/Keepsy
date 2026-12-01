@@ -7,6 +7,7 @@ import { t } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/messages/ko';
 import { api } from '@/lib/api';
 import { useNowMs } from '@/lib/clock';
+import { useSession } from '@/lib/session';
 import {
   addDays,
   axisRange,
@@ -14,6 +15,7 @@ import {
   closedRanges,
   dayIndex,
   dayOfMonth,
+  defaultStaffFilter,
   dayOffOn,
   dowLabel,
   dowLabels,
@@ -42,7 +44,7 @@ import {
 // 주간은 요일이 열, 일간(`?view=day`)은 스탭이 열이다. 예약 상세는 #128, 시술 마감은 #129.
 // API: GET /api/reservations · /api/staff · /api/shop · /api/day-offs (docs CONTRACTS 4장 · 6장). 등록 · 수정 · 취소 · 노쇼는 ReservationForm
 
-type StaffRef = { id: number; name: string };
+type StaffRef = { id: number; name: string; owner: boolean };
 type Reservation = {
   id: number;
   status: ReservationStatus;
@@ -86,8 +88,11 @@ export default function SchedulePage() {
   const [picked, setPicked] = useState<DateStr | null>(null); // 사용자가 고른 기준 날짜. 없으면 주소의 date, 그것도 없으면 오늘
   const anchor = picked ?? urlDate ?? today;
   const [miniPick, setMiniPick] = useState<{ y: number; m: number } | null>(null); // 미니 달력에서 넘겨 본 달. 없으면 기준 날짜의 달
-  const [staffId, setStaffId] = useState<number | null>(null); // null = 전체
   const [staff, setStaff] = useState<StaffRef[]>([]);
+  // 스탭 필터 (null = 전체). 사용자가 고르기 전에는 defaultStaffFilter (#539)
+  const currentStaffId = useSession()?.currentStaff?.id;
+  const [pickedStaff, setStaffId] = useState<number | null | undefined>(undefined);
+  const staffId = pickedStaff !== undefined ? pickedStaff : defaultStaffFilter(staff, currentStaffId);
   const [hours, setHours] = useState<OpeningHour[]>([]);
   const [week, setWeek] = useState<WeekData | null>(null);
   const [failed, setFailed] = useState<DateStr | null>(null);

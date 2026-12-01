@@ -129,7 +129,8 @@ class StaffController {
                         .toList());
     }
 
-    record StaffItem(long id, String name) {}
+    /** {@code owner}: 예약 관리 기본 필터가 원장이면 전체를 고르도록 (#539) */
+    record StaffItem(long id, String name, boolean owner) {}
 
     record StaffDetail(
             long id,
@@ -144,7 +145,7 @@ class StaffController {
     @GetMapping("/api/staff")
     List<StaffItem> activeStaff() {
         return queryService.activeStaff(shopSession.shopId()).stream()
-                .map(s -> new StaffItem(s.getId(), s.getName()))
+                .map(s -> new StaffItem(s.getId(), s.getName(), s.isOwner()))
                 .toList();
     }
 

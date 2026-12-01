@@ -221,6 +221,15 @@ export const hoursOfDay = (hours: OpeningHour[], index: number): OpeningHour[] =
 export type StaffCol = { id: number; name: string };
 
 /**
+ * 예약 관리에 처음 들어왔을 때의 스탭 필터 (#539). 현재 근무자의 예약만, 원장이면 전체(null).
+ * 근무자가 활성 목록에 없거나 아직 모르면 전체. 조회 권한이 아니라 화면 기본값이다.
+ */
+export function defaultStaffFilter(staff: { id: number; owner: boolean }[], currentStaffId: number | undefined): number | null {
+  const me = staff.find((s) => s.id === currentStaffId);
+  return me && !me.owner ? me.id : null;
+}
+
+/**
  * 일간 보기의 스탭 열. 스탭 필터가 없으면 활성 스탭 전체, 있으면 그 스탭만.
  * 비활성이 되었지만 그 날 예약이 남아 있는 스탭도 열로 만들어, 예약이 화면에서 사라지지 않게 한다 (목록 뒤에 붙임).
  */
