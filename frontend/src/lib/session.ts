@@ -2,6 +2,7 @@
 // 근무자 · PIN 인증을 바꾸는 화면(예: /shift)은 성공한 뒤 refreshSession()을 불러 상단 표시를 맞춘다.
 import { useEffect, useSyncExternalStore } from 'react';
 import { api, navigate } from './api.ts';
+import { expiryDelay } from './pinTimer.ts';
 
 export type StaffRef = { id: number; name: string };
 /** 기능 키별 설정 (CONTRACTS 3장 「기능 키」) */
@@ -35,13 +36,12 @@ function set(next: Session | null): void {
   notify();
 }
 
-// PIN 인증은 서버에서 5분 무입력이면 풀리고, 잠긴 기능을 쓸 때마다 서버가 연장한다 (FR-ACC-08, C23).
-// 만료 시각이 되면 다시 읽어서, 그 사이 연장됐으면 표시를 유지하고 아니면 내린다. 조회는 만료를 연장하지 않는다.
+// PIN 인증은 인증 · 연장한 때부터 10분 뒤 풀리고, 잠긴 기능을 써도 늘어나지 않는다. 늘리려면 extendPin() (FR-ACC-08, F82).
+// 만료 시각이 되면 다시 읽어서, 그 사이 (다른 탭에서) 연장됐으면 표시를 유지하고 아니면 내린다. 조회는 만료를 연장하지 않는다.
 function scheduleExpiryCheck(s: Session | null): void {
   clearTimeout(expiryTimer);
   if (!s?.pinExpiresAt) return;
-  const wait = new Date(s.pinExpiresAt).getTime() - Date.now() + 500;
-  expiryTimer = setTimeout(() => void refreshSession(), Math.max(wait, 0));
+  expiryTimer = setTimeout(() => void refreshSession(), expiryDelay(s.pinExpiresAt, Date.now()));
 }
 
 /** 서버에서 세션을 다시 읽는다. 로그인이 안 됐으면 api.ts 규칙대로 /login으로 가고 null */
@@ -66,6 +66,17 @@ export function refreshSession(): Promise<Session | null> {
 /** 잠긴 기능 PIN 인증 (POST /api/session/pin). 실패하면 ApiError를 던진다 (pin_invalid · pin_locked · invalid) */
 export async function authenticatePin(pin: string): Promise<void> {
   await api('/api/session/pin', { method: 'POST', body: { pin }, silent: true });
+  await refreshSession();
+}
+
+/** [연장]: PIN 재입력 없이 지금부터 10분으로 (PUT /api/session/pin, F82).
+ *  이미 만료됐으면 서버가 pin_required로 거절하고, api.ts가 PIN 입력 창을 띄워 다시 인증하면 연장을 다시 보낸다 */
+export async function extendPin(): Promise<void> {
+  try {
+    await api('/api/session/pin', { method: 'PUT' });
+  } catch {
+    // 오류 안내 · PIN 입력 창은 api.ts가 했다. 취소했으면 만료된 표시를 내리려고 아래에서 다시 읽는다
+  }
   await refreshSession();
 }
 
