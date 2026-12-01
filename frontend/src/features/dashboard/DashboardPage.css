@@ -15,8 +15,6 @@ a{color:inherit;text-decoration:none}a:hover{text-decoration:none}
 .kp-spark-star{color:#D9AFA6;margin-left:10px;vertical-align:middle}
 .kp-lead{margin-top:14px;font-size:15px;color:#6B605B}
 .kp-greet-name{font-weight:600;color:#7A4450}
-.kp-cta{display:inline-flex;align-items:center;gap:12px;height:52px;padding:0 24px;border-radius:14px;background:#7A4450;color:#fff!important;font-size:14px;font-weight:500;box-shadow:0 6px 16px rgba(91,76,70,.25);margin-top:6px}
-.kp-cta:hover{background:#683945}
 
 .kp-card{background:#FFFFFF;border:1px solid #F1E4E0;border-radius:10px;box-shadow:0 6px 22px rgba(160,90,90,.08);box-sizing:border-box}
 .kp-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:0;padding:6px 0}
@@ -39,6 +37,8 @@ a{color:inherit;text-decoration:none}a:hover{text-decoration:none}
 .kp-seg{display:inline-flex;padding:4px;border-radius:999px;background:#F8EDEA}
 .kp-seg button{border:0;background:transparent;height:38px;padding:0 20px;border-radius:999px;font:400 13px 'Noto Sans KR',sans-serif;color:#4A3F3B;cursor:pointer}
 .kp-seg button[aria-pressed="true"]{background:#7A4450;color:#fff;font-weight:500}
+/* 예약 경로 기간 토글: 카드 제목 줄에 맞게 조금 낮게 */
+:root .kp-seg-sm button{height:32px;padding:0 16px}
 .kp-rel-body{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:20px;margin-top:18px}
 .kp-donut{position:relative;width:184px;height:184px;flex:none}
 .kp-donut svg{width:100%;height:100%}
