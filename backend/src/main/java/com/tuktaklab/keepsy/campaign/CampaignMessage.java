@@ -34,7 +34,7 @@ public class CampaignMessage {
 
     private Long customerId;
 
-    /** 캠페인 카테고리 NAIL | LASH | WAXING | SEMI_PERMANENT | ETC. 동의 재확인 · 수신 거부 안내면 null (E7) */
+    /** 캠페인 카테고리 코드 (service_category.code). 동의 재확인 · 수신 거부 안내면 null (E7) */
     private String category;
 
     private boolean controlGroup;

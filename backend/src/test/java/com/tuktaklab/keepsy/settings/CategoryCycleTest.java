@@ -1,4 +1,4 @@
-package com.tuktaklab.keepsy.account;
+package com.tuktaklab.keepsy.settings;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -105,10 +105,11 @@ class CategoryCycleTest {
 
         assertThat(
                         jdbc.queryForMap(
-                                "SELECT lash_cycle_min_days, lash_cycle_max_days FROM shop WHERE id = ?",
+                                "SELECT cycle_min_days, cycle_max_days FROM service_category"
+                                        + " WHERE shop_id = ? AND code = 'LASH'",
                                 shop))
-                .containsEntry("lash_cycle_min_days", 35)
-                .containsEntry("lash_cycle_max_days", 70);
+                .containsEntry("cycle_min_days", 35)
+                .containsEntry("cycle_max_days", 70);
         // 가져온 방문 1회: 카테고리 기본 주기 범위 그대로 (FR-PRD-01, E5)
         Map<String, Object> p =
                 jdbc.queryForMap(
@@ -120,10 +121,10 @@ class CategoryCycleTest {
     }
 
     @Test
-    void 카테고리가_빠지거나_겹치거나_최소가_최대보다_크면_invalid_400이고_바뀌지_않는다() throws Exception {
+    void 모르는_카테고리거나_겹치거나_최소가_최대보다_크면_invalid_400이고_바뀌지_않는다() throws Exception {
         for (String body :
                 List.of(
-                        "[{\"category\":\"NAIL\",\"minDays\":21,\"maxDays\":28}]",
+                        "[{\"category\":\"HAIR\",\"minDays\":21,\"maxDays\":28}]",
                         DEFAULTS.formatted(30, 60).replace("\"ETC\"", "\"NAIL\""),
                         DEFAULTS.formatted(70, 35),
                         DEFAULTS.formatted(0, 10),
@@ -134,7 +135,7 @@ class CategoryCycleTest {
         }
         assertThat(
                         jdbc.queryForObject(
-                                "SELECT lash_cycle_min_days FROM shop WHERE id = ?",
+                                "SELECT cycle_min_days FROM service_category WHERE shop_id = ? AND code = 'LASH'",
                                 Integer.class,
                                 shop))
                 .isEqualTo(30);

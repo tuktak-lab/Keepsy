@@ -15,4 +15,9 @@ class PredictionRecalculationAdapter implements PredictionRecalculation {
     public void menuChanged(long shopId, long menuId) {
         predictions.recalculateForMenu(shopId, menuId);
     }
+
+    @Override
+    public void categoryDefaultChanged(long shopId, String category) {
+        predictions.recalculateForCategoryDefault(shopId, category);
+    }
 }

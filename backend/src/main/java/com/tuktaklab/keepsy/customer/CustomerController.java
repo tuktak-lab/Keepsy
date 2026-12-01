@@ -43,7 +43,7 @@ import org.springframework.web.multipart.MultipartFile;
 class CustomerController {
 
     /** CONTRACTS 3장 「시술 카테고리」 */
-    private static final String CATEGORY = "NAIL|LASH|WAXING|SEMI_PERMANENT|ETC";
+    private static final String CATEGORY = "NAIL|LASH|WAXING|SEMI_PERMANENT|ETC|C[0-9]{1,9}";
 
     private final CustomerService customerService;
     private final ShopSession shopSession;

@@ -42,7 +42,7 @@ class PredictionController {
             @RequestParam(required = false) PredictionStatus status,
             @RequestParam(required = false)
                     @Pattern(
-                            regexp = "NAIL|LASH|WAXING|SEMI_PERMANENT|ETC",
+                            regexp = "NAIL|LASH|WAXING|SEMI_PERMANENT|ETC|C[0-9]{1,9}",
                             message = "시술 카테고리 값이 아닙니다")
                     String category,
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -68,7 +68,7 @@ class PredictionController {
             @PathVariable long customerId,
             @PathVariable
                     @Pattern(
-                            regexp = "NAIL|LASH|WAXING|SEMI_PERMANENT|ETC",
+                            regexp = "NAIL|LASH|WAXING|SEMI_PERMANENT|ETC|C[0-9]{1,9}",
                             message = "시술 카테고리 값이 아닙니다")
                     String category,
             @RequestBody HandlingRequest r) {

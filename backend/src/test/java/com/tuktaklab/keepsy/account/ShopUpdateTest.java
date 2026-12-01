@@ -185,7 +185,11 @@ class ShopUpdateTest {
     }
 
     private String industries() {
-        return jdbc.queryForObject("SELECT industries FROM shop WHERE id = ?", String.class, shop);
+        return jdbc.queryForObject(
+                "SELECT GROUP_CONCAT(code ORDER BY id) FROM service_category"
+                        + " WHERE shop_id = ? AND deleted_at IS NULL",
+                String.class,
+                shop);
     }
 
     @Test
@@ -197,7 +201,9 @@ class ShopUpdateTest {
 
     @Test
     void 업종을_빼면_바꾸지_않는다() throws Exception {
-        jdbc.update("UPDATE shop SET industries = 'WAXING' WHERE id = ?", shop);
+        jdbc.update(
+                "UPDATE service_category SET deleted_at = IF(code = 'WAXING', NULL, NOW()) WHERE shop_id = ?",
+                shop);
 
         update(body("17:00", false, null)).andExpect(status().isOk());
 

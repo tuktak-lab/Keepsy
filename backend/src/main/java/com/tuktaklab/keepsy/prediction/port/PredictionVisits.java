@@ -30,7 +30,7 @@ public interface PredictionVisits {
     /** 고객들의 방문 시술. 삭제된 고객과 고객 없는 방문은 빼고 준다 (FR-CUS-10, E3) */
     List<VisitedService> visitedServices(long shopId, Collection<Long> customerIds);
 
-    /** 카테고리(NAIL · LASH · ...) → 매장의 카테고리 기본 주기 (FR-SET-02, C16) */
+    /** 카테고리 코드 → 매장의 카테고리 기본 주기 (FR-SET-02, C16). 지운 카테고리 포함, 화면 순서 */
     Map<String, CycleRange> categoryDefaults(long shopId);
 
     /** 이 메뉴를 받은 적 있는 고객 (메뉴 기본 주기 · 예측 속성 변경 시 재계산 대상, FR-SET-02) */

@@ -3,6 +3,7 @@ package com.tuktaklab.keepsy.settings;
 import com.tuktaklab.keepsy.common.error.ApiException;
 import com.tuktaklab.keepsy.common.security.ShopScope;
 import com.tuktaklab.keepsy.settings.port.PredictionRecalculation;
+import java.util.Comparator;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -14,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class ServiceMenuService {
 
     private final ServiceMenuRepository menuRepository;
+    private final ServiceCategoryRepository categoryRepository;
+    private final ServiceCategoryService categories;
     private final PredictionRecalculation predictions;
 
     public record NewMenu(
@@ -34,9 +37,16 @@ public class ServiceMenuService {
             Integer cycleMaxDays,
             String predictionAttribute) {}
 
+    /** 매장 메뉴 전부. 카테고리 순서(화면 순서), 그 안에서 등록 순 (CONTRACTS 6장 GET /api/service-menus) */
     @Transactional(readOnly = true)
     public List<ServiceMenu> menus(long shopId) {
-        return menuRepository.findAllInDisplayOrder(shopId);
+        List<String> order =
+                categoryRepository.findByShopIdOrderById(shopId).stream()
+                        .map(ServiceCategory::getCode)
+                        .toList();
+        return menuRepository.findByShopIdOrderById(shopId).stream()
+                .sorted(Comparator.comparingInt(m -> order.indexOf(m.getCategory())))
+                .toList();
     }
 
     /**
@@ -47,6 +57,7 @@ public class ServiceMenuService {
      */
     @Transactional
     public long create(long shopId, NewMenu in) {
+        categories.requireExists(shopId, in.category());
         ServiceMenu menu =
                 ServiceMenu.create(
                         shopId,

@@ -109,7 +109,10 @@ class ShopSignupServiceTest {
 
     private String industriesOf(long shopId) {
         return jdbc.queryForObject(
-                "SELECT industries FROM shop WHERE id = ?", String.class, shopId);
+                "SELECT GROUP_CONCAT(code ORDER BY id) FROM service_category"
+                        + " WHERE shop_id = ? AND deleted_at IS NULL",
+                String.class,
+                shopId);
     }
 
     @Test
@@ -128,8 +131,18 @@ class ShopSignupServiceTest {
         assertThat(shop.get("resend_block_days")).isEqualTo(7);
         assertThat(shop.get("retention_years")).isEqualTo(3);
         assertThat(shop.get("virtual_unit_price")).isEqualTo(0);
-        assertThat(shop.get("nail_cycle_min_days")).isEqualTo(21);
-        assertThat(shop.get("semi_permanent_cycle_max_days")).isEqualTo(730);
+        Map<String, Object> nail =
+                jdbc.queryForMap(
+                        "SELECT name, cycle_min_days FROM service_category WHERE shop_id = ? AND code = 'NAIL'",
+                        shopId);
+        assertThat(nail.get("name")).isNull();
+        assertThat(nail.get("cycle_min_days")).isEqualTo(21);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT cycle_max_days FROM service_category WHERE shop_id = ? AND code = 'SEMI_PERMANENT'",
+                                Integer.class,
+                                shopId))
+                .isEqualTo(730);
     }
 
     @Test

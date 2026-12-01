@@ -28,7 +28,7 @@ public class ServiceMenu {
 
     private Long shopId;
 
-    /** 시술 카테고리 NAIL | LASH | WAXING | SEMI_PERMANENT | ETC (CONTRACTS 3장) */
+    /** 시술 카테고리 코드 ({@link ServiceCategory#getCode()}) */
     private String category;
 
     private String name;
@@ -100,6 +100,11 @@ public class ServiceMenu {
         this.cycleMaxDays = newMax;
         this.predictionAttribute = newAttribute;
         return predictionChanged;
+    }
+
+    /** 카테고리를 지울 때 메뉴를 다른 카테고리로 옮긴다 (#536). 과거 방문 시술은 받은 당시 카테고리를 따로 기록해 그대로다 (F31) */
+    void moveTo(String category) {
+        this.category = category;
     }
 
     private static void requireValid(int durationMinutes, int cycleMinDays, int cycleMaxDays) {

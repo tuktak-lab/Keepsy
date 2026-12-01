@@ -1,6 +1,7 @@
 package com.tuktaklab.keepsy.account;
 
 import com.tuktaklab.keepsy.account.Shop.OpeningHours;
+import com.tuktaklab.keepsy.account.port.ShopCategories;
 import com.tuktaklab.keepsy.account.port.StaffReservations;
 import com.tuktaklab.keepsy.account.port.StaffReservations.Timed;
 import com.tuktaklab.keepsy.common.security.ShopScope;
@@ -21,6 +22,7 @@ public class ShopInfoService {
 
     private final ShopRepository shopRepository;
     private final StaffReservations reservations;
+    private final ShopCategories categories;
     private final Clock clock;
 
     /**
@@ -72,7 +74,7 @@ public class ShopInfoService {
                 shop.getUnsubscribeNumber(),
                 shop.openingHours(),
                 shop.getRetentionYears(),
-                shop.industries());
+                categories.enabled(shopId));
     }
 
     /**
@@ -92,7 +94,7 @@ public class ShopInfoService {
                 in.unsubscribeNumber(),
                 in.openingHours());
         if (in.industries() != null) {
-            shop.changeIndustries(in.industries());
+            categories.setEnabled(shopId, in.industries());
         }
         // ponytail: 예약 등록은 매장 행을 잠그지 않고 영업시간을 읽어, 이 저장과 동시에 들어온 예약은 목록에서 빠질 수 있다. 원장이 영업시간을
         // 바꾸는 일은 드물어 미루고, 문제가 되면 매장 행 잠금(F14 방식)을 양쪽에 건다

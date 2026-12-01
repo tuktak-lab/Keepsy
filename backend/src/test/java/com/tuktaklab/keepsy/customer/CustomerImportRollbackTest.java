@@ -49,6 +49,7 @@ class CustomerImportRollbackTest {
         data = new TestShopData(jdbc);
         long shop = data.shop();
         long staff = data.staff(shop, "ACTIVE", false);
+        when(refs.categoryCodesByName(anyLong())).thenReturn(java.util.Map.of("네일", "NAIL"));
         when(refs.importVisits(anyLong(), anyList())).thenThrow(new IllegalStateException("모의 오류"));
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(

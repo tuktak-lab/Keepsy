@@ -1,6 +1,7 @@
 package com.tuktaklab.keepsy.analytics.query;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,10 +22,6 @@ public class ShopSummaryQuery {
 
     /** 주기 내 재방문 (FR-ANL-05, F58). 비율은 화면이 {@code revisitedCount ÷ endedCount}로 나눈다 */
     public record CycleRevisit(String category, long endedCount, long revisitedCount) {}
-
-    /** CONTRACTS 3절 「시술 카테고리」 순서 */
-    private static final List<String> CATEGORIES =
-            List.of("NAIL", "LASH", "WAXING", "SEMI_PERMANENT", "ETC");
 
     /** 이탈 신호 기간 끝날: 예측 종료일 + 스냅샷에 남긴 이탈 신호 기간 (F57) */
     private static final String CHURN_END = "DATE_ADD(end_date, INTERVAL churn_signal_days DAY)";
@@ -97,8 +94,21 @@ public class ShopSummaryQuery {
                             new CycleRevisit(
                                     category, rs.getLong("ended"), rs.getLong("revisited")));
                 });
-        return CATEGORIES.stream()
-                .map(c -> byCategory.getOrDefault(c, new CycleRevisit(c, 0, 0)))
-                .toList();
+        // 사용 중인 카테고리는 0건이어도, 지운 카테고리는 대상이 있을 때만 준다 (#536)
+        List<CycleRevisit> result = new ArrayList<>();
+        jdbc.query(
+                "SELECT code, deleted_at IS NOT NULL AS deleted FROM service_category"
+                        + " WHERE shop_id = :shopId ORDER BY id",
+                Map.of("shopId", shopId),
+                rs -> {
+                    String code = rs.getString("code");
+                    CycleRevisit r = byCategory.get(code);
+                    if (r != null) {
+                        result.add(r);
+                    } else if (!rs.getBoolean("deleted")) {
+                        result.add(new CycleRevisit(code, 0, 0));
+                    }
+                });
+        return result;
     }
 }
