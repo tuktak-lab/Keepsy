@@ -13,6 +13,7 @@ import {
   monthCells,
   seoulParts,
   staffColumns,
+  defaultStaffFilter,
   toneOf,
   weekDates,
   weekStart,
@@ -154,6 +155,18 @@ test('일간 보기 스탭 열: 필터가 없으면 전체, 있으면 그 스탭
   assert.deepEqual(staffColumns(staff, withInactive, null).map((s) => s.id), [1, 2, 3]);
   assert.deepEqual(staffColumns(staff, withInactive, 3).map((s) => s.id), [3]);
   assert.deepEqual(staffColumns([], [], null), []);
+});
+
+test('예약 관리 기본 스탭 필터: 근무자 본인, 원장이면 전체, 모르면 전체', () => {
+  const staff = [
+    { id: 1, owner: true },
+    { id: 2, owner: false },
+  ];
+  assert.equal(defaultStaffFilter(staff, 2), 2);
+  assert.equal(defaultStaffFilter(staff, 1), null);
+  assert.equal(defaultStaffFilter(staff, 9), null); // 목록에 없는 근무자
+  assert.equal(defaultStaffFilter(staff, undefined), null); // 세션을 아직 못 읽음
+  assert.equal(defaultStaffFilter([], 2), null); // 스탭 목록을 아직 못 받음
 });
 
 test('휴무일: 매장 휴무는 항상, 스탭 휴무는 그 스탭을 볼 때만', () => {

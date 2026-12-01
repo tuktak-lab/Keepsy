@@ -73,11 +73,12 @@ class StaffListTest {
     }
 
     @Test
-    void 담당_스탭_목록은_활성만_원장_먼저_등록_순이고_id와_이름만_준다() throws Exception {
+    void 담당_스탭_목록은_활성만_원장_먼저_등록_순이고_id_이름_원장_여부만_준다() throws Exception {
         mvc.perform(get("/api/staff").session(session(worker, null)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id").value(contains((int) owner, (int) worker)))
                 .andExpect(jsonPath("$[0].name").value("스탭"))
+                .andExpect(jsonPath("$[*].owner").value(contains(true, false)))
                 .andExpect(jsonPath("$[0].status").doesNotExist())
                 .andExpect(jsonPath("$[0].pinHash").doesNotExist());
     }
