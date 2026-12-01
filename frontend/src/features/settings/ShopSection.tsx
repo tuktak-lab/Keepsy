@@ -4,7 +4,8 @@ import { ApiError, api } from '@/lib/api';
 import type { OpeningHour } from '@/lib/calendar';
 import { detailsText } from '@/lib/reservationForm';
 import { CATEGORIES, CATEGORY_LABEL } from '@/lib/menus';
-import { DEFAULT_CLOSE, DEFAULT_OPEN, toRows, industryChange, toShopRequest, toggleIndustry, validateShop, type ShopValues } from '@/lib/settings';
+import { DEFAULT_CLOSE, DEFAULT_OPEN, toRows, industryChange, industriesToSend, toShopRequest, toggleIndustry, validateShop, type ShopValues } from '@/lib/settings';
+import { enabledCustomCodes, reloadCategories } from '@/lib/categories';
 import { PushedReservations, type PushedReservation } from './PushedReservations';
 import { t } from '@/lib/i18n';
 import { formatPhone } from '@/lib/phone';
@@ -110,7 +111,7 @@ export function ShopSection({ onIndustries }: { onIndustries?: (list: string[] |
   const editRow = (i: number, patch: Partial<ShopValues['hours'][number]>) => edit({ hours: values.hours.map((h, j) => (j === i ? { ...h, ...patch } : h)) });
 
   async function save() {
-    if (!values) return;
+    if (!values || !saved) return;
     const problem = validateShop(values);
     if (problem) return setError(problem);
     // 처음 누를 때는 확인 팝업을 띄우고, 팝업에서 「저장」을 눌러야 저장한다
@@ -121,9 +122,14 @@ export function ShopSection({ onIndustries }: { onIndustries?: (list: string[] |
     setBusy(true);
     setError('');
     try {
-      const res = await api<{ pushedReservations: PushedReservation[] }>('/api/shop', { method: 'PUT', body: toShopRequest(values), silent: true });
+      const industries = industriesToSend(CATEGORIES, saved.industries, values.industries, enabledCustomCodes());
+      const body = { ...toShopRequest(values), industries };
+      const res = await api<{ pushedReservations: PushedReservation[] }>('/api/shop', { method: 'PUT', body, silent: true });
       setSaved(values);
-      onIndustries?.(values.industries);
+      if (industries) {
+        onIndustries?.(industries);
+        void reloadCategories(); // 업종을 끄고 켜면 카테고리 사용 여부가 바뀐다
+      }
       setPushed(res?.pushedReservations ?? []);
       toast(t('settings.shop.saved'));
     } catch (err) {

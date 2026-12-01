@@ -41,7 +41,19 @@ export function toggleIndustry(order: readonly string[], current: string[], valu
   const on = current.includes(value);
   if (on && current.length === 1) return current;
   const next = on ? current.filter((x) => x !== value) : [...current, value];
-  return order.filter((x) => next.includes(x));
+  // 매장이 더한 카테고리(C{n}, order 밖)는 그대로 뒤에 둔다. 빠뜨려 보내면 서버가 그 카테고리를 지운다 (#536)
+  return [...order.filter((x) => next.includes(x)), ...next.filter((x) => !order.includes(x))];
+}
+
+/**
+ * PUT /api/shop의 `industries`: 기본 업종 체크를 바꿨을 때만 보낸다 (null이면 서버가 그대로 둔다).
+ * 보낼 때는 매장이 더한 카테고리를 화면이 처음 받은 목록이 아니라 지금 목록(`customNow`)으로 채운다.
+ * 설정 화면에서 카테고리를 더한 뒤 매장 정보를 저장해도 새 카테고리가 지워지지 않게 한다.
+ */
+export function industriesToSend(order: readonly string[], saved: string[], next: string[], customNow: string[]): string[] | null {
+  const change = industryChange(order, saved, next);
+  if (change.off.length === 0 && change.on.length === 0) return null;
+  return [...order.filter((x) => next.includes(x)), ...customNow];
 }
 
 /** 국내 전화번호: 0으로 시작하는 번호 · 15xx/16xx/18xx 대표번호, 하이픈은 있어도 없어도 된다. 비어 있는 값은 따로 통과시킨다 (서버와 같은 규칙) */

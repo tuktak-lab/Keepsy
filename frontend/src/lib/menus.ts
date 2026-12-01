@@ -4,36 +4,44 @@
 import { t } from './i18n.ts';
 import type { MessageKey } from './messages/ko.ts';
 
-/** CONTRACTS 3장 「시술 카테고리」 (표시 순서) */
+/** 기본 카테고리 5개 (CONTRACTS 3장, 매장 업종 F72). 매장이 더한 카테고리는 `C{n}` 코드다 (F84, #536) */
 export const CATEGORIES = ['NAIL', 'LASH', 'WAXING', 'SEMI_PERMANENT', 'ETC'] as const;
-export type Category = (typeof CATEGORIES)[number];
+/** 카테고리 코드: 기본 5개 또는 매장이 더한 `C{n}` */
+export type Category = string;
 
-// 문구는 읽을 때 정한다 (언어가 모듈을 불러온 뒤에 정해지므로 값 대신 getter를 둔다)
-export const CATEGORY_LABEL: Record<Category, string> = {
-  get NAIL() {
-    return t('category.nail');
-  },
-  get LASH() {
-    return t('category.lash');
-  },
-  get WAXING() {
-    return t('category.waxing');
-  },
-  get SEMI_PERMANENT() {
-    return t('category.semi');
-  },
-  get ETC() {
-    return t('category.etc');
-  },
+const DEFAULT_LABEL: Record<string, MessageKey> = {
+  NAIL: 'category.nail',
+  LASH: 'category.lash',
+  WAXING: 'category.waxing',
+  SEMI_PERMANENT: 'category.semi',
+  ETC: 'category.etc',
 };
 
-// ── 켜 둔 매장 업종 (CONTRACTS 3절 「매장 업종」) ──
-// `industries`: GET /api/shop의 켜 둔 업종. undefined는 아직 모름(불러오는 중), null은 불러오지 못해 모름.
+/** 서버가 준 카테고리 이름 (매장이 더한 카테고리 · 이름을 바꾼 기본 카테고리). 기본 이름이면 서버는 name을 비워 준다 */
+const names = new Map<string, string>();
 
-/** 선택지에 보일 카테고리. 모르면(null) 모두, 불러오는 중(undefined)에는 아직 아무것도 보이지 않는다 */
+/** GET /api/service-categories 결과로 이름표를 채운다 (lib/categories가 부른다) */
+export function setCategoryNames(items: readonly { code: string; name: string | null }[]): void {
+  names.clear();
+  for (const c of items) if (c.name) names.set(c.code, c.name);
+}
+
+/**
+ * 카테고리 표시 이름: 서버 이름 → 기본 5개의 화면 언어 문구 → 코드 그대로.
+ * 기존 화면이 `CATEGORY_LABEL[code]`로 읽으므로 객체 모양을 유지한다 (문구는 읽을 때 정한다)
+ */
+export const CATEGORY_LABEL: Record<string, string> = new Proxy({} as Record<string, string>, {
+  get: (_, code) => (typeof code !== 'string' ? undefined : (names.get(code) ?? (DEFAULT_LABEL[code] ? t(DEFAULT_LABEL[code]) : code))),
+});
+
+// ── 켜 둔 매장 업종 (CONTRACTS 3절 「매장 업종」) ──
+// `industries`: GET /api/shop의 켜 둔 업종 = 사용 중인 카테고리 코드(매장이 더한 것 포함, 서버 순서).
+// undefined는 아직 모름(불러오는 중), null은 불러오지 못해 모름.
+
+/** 선택지에 보일 카테고리. 모르면(null) 기본 5개, 불러오는 중(undefined)에는 아직 아무것도 보이지 않는다 */
 export function enabledCategories(industries: readonly string[] | null | undefined): Category[] {
   if (industries === undefined) return [];
-  return CATEGORIES.filter((c) => industries === null || industries.includes(c));
+  return industries === null ? [...CATEGORIES] : [...industries];
 }
 
 /**
@@ -169,16 +177,12 @@ export type CategoryCycle = { category: Category; minDays: number; maxDays: numb
 /** 입력 칸 (문자열) */
 export type CycleValues = Record<Category, { minDays: string; maxDays: string }>;
 
+/** 사용 중인 카테고리의 기본 주기 (서버 순서 그대로) */
 export const toCycleValues = (cycles: CategoryCycle[]): CycleValues =>
-  Object.fromEntries(
-    CATEGORIES.map((c) => {
-      const found = cycles.find((x) => x.category === c);
-      return [c, { minDays: String(found?.minDays ?? ''), maxDays: String(found?.maxDays ?? '') }];
-    }),
-  ) as CycleValues;
+  Object.fromEntries(cycles.map((c) => [c.category, { minDays: String(c.minDays), maxDays: String(c.maxDays) }]));
 
 export function validateCycles(v: CycleValues): string | null {
-  for (const c of CATEGORIES) {
+  for (const c of Object.keys(v)) {
     const min = intOrNull(v[c].minDays);
     const max = intOrNull(v[c].maxDays);
     if (min === null || max === null) return t('settings.menu.vCatNumber', { category: CATEGORY_LABEL[c] });
@@ -188,6 +192,26 @@ export function validateCycles(v: CycleValues): string | null {
   return null;
 }
 
-/** 카테고리 5개를 한 번씩, 3절 순서로 통째로 보낸다 */
+/** 화면에 있는 카테고리를 모두 보낸다 (서버는 보낸 카테고리만 바꾼다) */
 export const toCyclesRequest = (v: CycleValues): CategoryCycle[] =>
-  CATEGORIES.map((c) => ({ category: c, minDays: intOrNull(v[c].minDays) as number, maxDays: intOrNull(v[c].maxDays) as number }));
+  Object.entries(v).map(([c, x]) => ({ category: c, minDays: intOrNull(x.minDays) as number, maxDays: intOrNull(x.maxDays) as number }));
+
+// ── 매장이 정하는 카테고리 (F84, #536) ──
+export type NewCategoryValues = { name: string; minDays: string; maxDays: string };
+
+/** 카테고리 더하기 · 이름 바꾸기 입력 검사 (서버와 같은 규칙: 이름 1~30자, 기본 주기 1일 이상 · 최소 ≤ 최대). 이름만 바꿀 때는 주기를 보지 않는다 */
+export function validateNewCategory(v: NewCategoryValues, nameOnly = false): string | null {
+  const name = v.name.trim();
+  if (!name) return t('settings.cat.vName');
+  if (name.length > 30) return t('settings.cat.vNameMax');
+  if (nameOnly) return null;
+  const min = intOrNull(v.minDays);
+  const max = intOrNull(v.maxDays);
+  const category = name;
+  if (min === null || max === null) return t('settings.menu.vCatNumber', { category });
+  if (min < 1) return t('settings.menu.vCatMin1', { category });
+  if (min > max) return t('settings.menu.vCatOrder', { category });
+  return null;
+}
+
+export const toCategoryRequest = (v: NewCategoryValues) => ({ name: v.name.trim(), cycleMinDays: intOrNull(v.minDays) as number, cycleMaxDays: intOrNull(v.maxDays) as number });

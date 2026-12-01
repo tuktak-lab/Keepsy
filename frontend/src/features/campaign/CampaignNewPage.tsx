@@ -22,7 +22,7 @@ import {
   type TargetsResult,
 } from '@/lib/campaignNew';
 import { formatWon } from '@/lib/format';
-import { CATEGORIES, CATEGORY_LABEL, enabledCategories, type Category } from '@/lib/menus';
+import { CATEGORY_LABEL, enabledCategories, type Category } from '@/lib/menus';
 import { purposeLabel, type TemplatePurpose } from '@/lib/messageTemplate';
 import styleText from './CampaignsPage.css?inline';
 import { useIndustries } from '@/hooks/useIndustries';
@@ -78,7 +78,7 @@ function SetupStep(props: { presetIds: number[]; presetCategory: string | null; 
   const [industriesTry, setIndustriesTry] = useState(0);
   const industries = useIndustries(industriesTry);
   // 주소로 받은 카테고리(인사이트 등)는 꺼 둔 업종이어도 다른 업종으로 바꾸지 않는다 (F72). 직접 들어오면 기본 네일
-  const explicitCategory = (CATEGORIES as readonly string[]).includes(props.presetCategory ?? '');
+  const explicitCategory = /^(NAIL|LASH|WAXING|SEMI_PERMANENT|ETC|C\d{1,9})$/.test(props.presetCategory ?? ''); // 기본 5개 또는 매장이 더한 C{n} (F84)
   const [wantedCategory, setCategory] = useState<Category>(explicitCategory ? (props.presetCategory as Category) : 'NAIL');
   // block이 있으면 만들 수 없다: 업종을 불러오는 중 · 불러오지 못함 · 꺼 둔 업종
   const { category, block } = resolveCategory(wantedCategory, explicitCategory, industries);

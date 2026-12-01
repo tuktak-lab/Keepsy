@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { toast } from '@/components/common/Toast';
 import { api } from '@/lib/api';
-import { CATEGORIES, CATEGORY_LABEL } from '@/lib/customerDetail';
+import { CATEGORY_LABEL } from '@/lib/customerDetail';
+import { useActiveCategories } from '@/lib/categories';
 import type { Category, CustomerDetail, PreferenceTag } from '../types';
 import { AreaError, errorText } from './common';
 import { t as tr } from '@/lib/i18n';
@@ -13,7 +14,8 @@ export function PreferenceCard(props: { customerId: number; detail: CustomerDeta
   const [editing, setEditing] = useState(false);
   const [tags, setTags] = useState<PreferenceTag[]>(props.detail.preferenceTags);
   const [memo, setMemo] = useState(props.detail.preferenceMemo ?? '');
-  const [category, setCategory] = useState<Category>('NAIL');
+  const active = useActiveCategories();
+  const [category, setCategory] = useState<Category>(() => active[0] ?? 'NAIL');
   const [tag, setTag] = useState('');
   const [suggest, setSuggest] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -56,7 +58,9 @@ export function PreferenceCard(props: { customerId: number; detail: CustomerDeta
   }
 
   const shown = editing ? tags : props.detail.preferenceTags;
-  const byCategory = CATEGORIES.map((c) => [c, shown.filter((t) => t.category === c)] as const).filter(([, list]) => list.length);
+  // 지금 쓰는 카테고리 순서로, 그 밖(지운 카테고리)에 달린 태그는 뒤에 (F84)
+  const order = [...active, ...shown.map((x) => x.category).filter((c) => !active.includes(c))];
+  const byCategory = [...new Set(order)].map((c) => [c, shown.filter((t) => t.category === c)] as const).filter(([, list]) => list.length);
 
   return (
     <section className="card col" style={{ gap: '12px' }}>
@@ -96,7 +100,7 @@ export function PreferenceCard(props: { customerId: number; detail: CustomerDeta
         <>
           <div className="row" style={{ gap: 8 }}>
             <select className="sel" value={category} onChange={(e) => setCategory(e.target.value as Category)} aria-label={tr('customer.profile.tagCategory')}>
-              {CATEGORIES.map((c) => (
+              {active.map((c) => (
                 <option key={c} value={c}>
                   {CATEGORY_LABEL[c]}
                 </option>

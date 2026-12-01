@@ -8,27 +8,13 @@ import type {
   ReservationStatus,
 } from '../features/customer/types';
 import { t } from './i18n.ts';
+import { CATEGORIES as MENU_CATEGORIES } from './menus.ts';
 import type { MessageKey } from './messages/ko.ts';
 
-// 문구는 읽을 때 정한다 (언어가 모듈을 불러온 뒤에 정해지므로 값 대신 getter를 둔다)
-export const CATEGORY_LABEL: Record<Category, string> = {
-  get NAIL() {
-    return t('category.nail');
-  },
-  get LASH() {
-    return t('category.lash');
-  },
-  get WAXING() {
-    return t('category.waxing');
-  },
-  get SEMI_PERMANENT() {
-    return t('category.semi');
-  },
-  get ETC() {
-    return t('category.etc');
-  },
-};
-export const CATEGORIES = Object.keys(CATEGORY_LABEL) as Category[];
+// 카테고리 이름은 매장 설정의 카테고리를 따른다 (lib/menus의 이름표 하나를 같이 쓴다, F84)
+export { CATEGORY_LABEL } from './menus.ts';
+/** 기본 카테고리 5개. 매장이 더한 카테고리까지 고를 때는 lib/categories의 useActiveCategories */
+export const CATEGORIES: Category[] = [...MENU_CATEGORIES];
 
 /** 예측 상태 칩: [이름, 배경, 글자색] */
 export const STATUS_CHIP: Record<PredictionStatus, [MessageKey, string, string]> = {

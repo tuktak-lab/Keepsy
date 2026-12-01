@@ -11,19 +11,14 @@ import { useLoad } from '@/hooks/useLoad';
 import { t } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/messages/ko';
 import { AreaError, errorText } from './detail/common';
+import { CATEGORY_LABEL } from '@/lib/menus';
+import { useActiveCategories } from '@/lib/categories';
 
 // 고객 목록 · 검색 · 필터 (FR-CUS-02). GET /api/customers, 7건씩 (F86, #540).
 // 데모의 누적 결제액 · 시술 카테고리 · 예측 상태 칸은 목록 API 응답에 없어 뺐다 (필터로는 쓴다).
 
 const PAGE_SIZE = 7;
 
-const CATEGORIES: [Category, MessageKey][] = [
-  ['NAIL', 'category.nail'],
-  ['LASH', 'category.lash'],
-  ['WAXING', 'category.waxing'],
-  ['SEMI_PERMANENT', 'category.semi'],
-  ['ETC', 'category.etc'],
-];
 
 const STATUSES: [PredictionStatus, MessageKey][] = [
   ['SCHEDULED', 'dashboard.seg.scheduled'],
@@ -58,6 +53,7 @@ export default function CustomersPage() {
   const [q, setQ] = useState('');
   const [query, setQuery] = useState(''); // 입력이 멈춘 뒤의 검색어
   const [cat, setCat] = useState<Category | ''>('');
+  const categories = useActiveCategories();
   const [status, setStatus] = useState<PredictionStatus | ''>('');
   const [vis, setVis] = useState('');
   const [staffId, setStaffId] = useState('');
@@ -158,8 +154,8 @@ export default function CustomersPage() {
           />
           <select className="sel" aria-label={t('customer.list.catLabel')} value={cat} onChange={(e) => pick(setCat)(e.target.value as Category | '')}>
             <option value="">{t('customer.list.catAll')}</option>
-            {CATEGORIES.map(([value, label]) => (
-              <option key={value} value={value}>{t(label)}</option>
+            {categories.map((value) => (
+              <option key={value} value={value}>{CATEGORY_LABEL[value]}</option>
             ))}
           </select>
           <select className="sel" aria-label={t('customer.list.statusLabel')} value={status} onChange={(e) => pick(setStatus)(e.target.value as PredictionStatus | '')}>
