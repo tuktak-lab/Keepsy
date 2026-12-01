@@ -58,6 +58,8 @@ a{color:#7A4450;text-decoration:none}
 .rank{font-size:12px;font-weight:600;color:#6B605B;min-width:12px}
 .cell{display:flex;flex-direction:column;gap:1px;min-width:0}
 .cell b{font-size:14px;font-weight:600;color:#221D1B}
+/* 다음 액션 버튼: 칸보다 긴 문구(영어 등)는 잘리지 않고 줄을 바꾼다 (#546) */
+.cell > .btn.btn-sm{max-width:100%;height:auto;white-space:normal;text-align:center;line-height:1.35;padding-top:5px;padding-bottom:5px}
 .lbl-m{display:none;font-size:12px;color:#6B605B}
 .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .list-foot{padding:12px 20px;border-top:1px solid #EFE8E2}
