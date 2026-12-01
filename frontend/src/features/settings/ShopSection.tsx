@@ -205,8 +205,8 @@ export function ShopSection({ onIndustries }: { onIndustries?: (list: string[] |
                     type="time"
                     step={1800}
                     className="st-time num"
-                    value={h.off ? '' : h.open}
-                    disabled={h.off}
+                    value={h.off || h.allDay ? '' : h.open}
+                    disabled={h.off || h.allDay}
                     aria-label={t('settings.shop.openAria', { day: dowLabel(i) })}
                     onChange={(e) => editRow(i, { open: e.target.value })}
                   />
@@ -215,16 +215,22 @@ export function ShopSection({ onIndustries }: { onIndustries?: (list: string[] |
                     type="time"
                     step={1800}
                     className="st-time num"
-                    value={h.off ? '' : h.close}
-                    disabled={h.off}
+                    value={h.off || h.allDay ? '' : h.close}
+                    disabled={h.off || h.allDay}
                     aria-label={t('settings.shop.closeAria', { day: dowLabel(i) })}
                     onChange={(e) => editRow(i, { close: e.target.value })}
                   />
                   <label className="st-chk">
+                    <input type="checkbox" checked={h.allDay} onChange={(e) => editRow(i, e.target.checked ? { allDay: true, off: false } : { allDay: false })} />
+                    {t('settings.shop.allDay')}
+                  </label>
+                  <label className="st-chk">
                     <input
                       type="checkbox"
                       checked={h.off}
-                      onChange={(e) => editRow(i, e.target.checked ? { off: true } : { off: false, open: h.open || DEFAULT_OPEN, close: h.close || DEFAULT_CLOSE })}
+                      onChange={(e) =>
+                        editRow(i, e.target.checked ? { off: true, allDay: false } : { off: false, open: h.open || DEFAULT_OPEN, close: h.close || DEFAULT_CLOSE })
+                      }
                     />
                     {t('settings.shop.regularOff')}
                   </label>

@@ -32,6 +32,7 @@ import {
   todayInSeoul,
   weekDates,
   weekStart,
+  withAllDay,
   type Channel,
   type DateStr,
   type DayOff,
@@ -114,7 +115,7 @@ export default function SchedulePage() {
     ]).then(([list, shop]) => {
       if (cancelled) return;
       if (list.status === 'fulfilled') setStaff(list.value);
-      if (shop.status === 'fulfilled') setHours(shop.value.openingHours);
+      if (shop.status === 'fulfilled') setHours(withAllDay(shop.value.openingHours));
       setChoicesFailed(list.status === 'rejected' || shop.status === 'rejected');
     });
     return () => {

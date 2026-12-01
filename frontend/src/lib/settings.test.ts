@@ -60,8 +60,17 @@ test('매장 저장 본문: 이름 공백 제거, 빈 번호는 null, 정기 휴
   assert.equal(body.senderNumber, null);
   assert.equal(body.unsubscribeNumber, '080-000-0000');
   assert.equal(body.openingHours.length, 7);
-  assert.deepEqual(body.openingHours[0], { dayOfWeek: 'MONDAY', open: '10:00', close: '19:00' });
-  assert.deepEqual(body.openingHours[6], { dayOfWeek: 'SUNDAY', open: null, close: null });
+  assert.deepEqual(body.openingHours[0], { dayOfWeek: 'MONDAY', open: '10:00', close: '19:00', allDay: false });
+  assert.deepEqual(body.openingHours[6], { dayOfWeek: 'SUNDAY', open: null, close: null, allDay: false });
+});
+
+test('24시간 영업 (F85): 휴무와 구분하고, 시각은 보지 않고 null로 보낸다', () => {
+  const read = toRows([{ dayOfWeek: 'MONDAY', open: null, close: null, allDay: true }]);
+  assert.deepEqual([read[0].allDay, read[0].off], [true, false]);
+  assert.deepEqual([read[1].allDay, read[1].off], [false, true]); // 빠진 요일은 그대로 휴무
+  const allDay: ShopValues = { ...shop, hours: rows.map((r, j) => (j === 0 ? { ...r, allDay: true, open: '', close: '' } : r)) };
+  assert.equal(validateShop(allDay), null); // 빈 시각이어도 통과
+  assert.deepEqual(toShopRequest(allDay).openingHours[0], { dayOfWeek: 'MONDAY', open: null, close: null, allDay: true });
 });
 
 const settings = settingsToValues({
