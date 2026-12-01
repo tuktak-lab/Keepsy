@@ -215,6 +215,43 @@ class SessionControllerTest {
     }
 
     @Test
+    void 다른_스탭으로_근무자를_바꾸면_PIN_인증이_풀린다_560() throws Exception {
+        MockHttpSession session = loggedIn();
+        session.setAttribute("keepsy.currentStaffId", 20L);
+        session.setAttribute("keepsy.pinStaffId", 20L);
+        session.setAttribute(
+                "keepsy.pinExpiresAt", LocalDateTime.now(TimeConfig.ZONE).plusMinutes(5));
+        Staff next = org.mockito.Mockito.mock(Staff.class);
+        when(next.getId()).thenReturn(10L);
+        when(next.getName()).thenReturn("스탭");
+        when(pinVerifier.verify(3L, "5678", false)).thenReturn(next);
+
+        mvc.perform(putWorker(session, "5678")).andExpect(status().isOk());
+
+        assertThat(session.getAttribute("keepsy.currentStaffId")).isEqualTo(10L);
+        assertThat(session.getAttribute("keepsy.pinStaffId")).isNull();
+        assertThat(session.getAttribute("keepsy.pinExpiresAt")).isNull();
+    }
+
+    @Test
+    void 같은_스탭이_근무자_PIN을_다시_넣으면_PIN_인증은_그대로_560() throws Exception {
+        MockHttpSession session = loggedIn();
+        session.setAttribute("keepsy.currentStaffId", 10L);
+        session.setAttribute("keepsy.pinStaffId", 20L);
+        LocalDateTime expiresAt = LocalDateTime.now(TimeConfig.ZONE).plusMinutes(5);
+        session.setAttribute("keepsy.pinExpiresAt", expiresAt);
+        Staff same = org.mockito.Mockito.mock(Staff.class);
+        when(same.getId()).thenReturn(10L);
+        when(same.getName()).thenReturn("스탭");
+        when(pinVerifier.verify(3L, "5678", false)).thenReturn(same);
+
+        mvc.perform(putWorker(session, "5678")).andExpect(status().isOk());
+
+        assertThat(session.getAttribute("keepsy.pinStaffId")).isEqualTo(20L);
+        assertThat(session.getAttribute("keepsy.pinExpiresAt")).isEqualTo(expiresAt);
+    }
+
+    @Test
     void 근무자_PIN이_틀리면_pin_invalid_400이고_근무자는_그대로() throws Exception {
         MockHttpSession session = loggedIn();
         session.setAttribute("keepsy.currentStaffId", 10L);

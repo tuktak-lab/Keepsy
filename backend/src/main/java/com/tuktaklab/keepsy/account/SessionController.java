@@ -51,11 +51,16 @@ class SessionController {
                     String pin) {}
 
     /**
-     * 근무자 PIN 입력 · 근무자 전환 (FR-ACC-10). 매장 세션. 잠긴 기능 PIN 인증은 그대로 둔다 (현재 근무자와 PIN 인증 스탭은 다를 수 있다, D6)
+     * 근무자 PIN 입력 · 근무자 전환 (FR-ACC-10). 매장 세션. 근무자가 다른 스탭으로 바뀌면 잠긴 기능 PIN 인증을 해제한다. 교대한 스탭이 앞 사람의
+     * PIN 인증으로 잠긴 기능을 쓰지 않게 하려는 것이다 (Keepsy #560). 같은 스탭이 다시 넣으면 그대로 둔다. 근무 중에는 현재 근무자와 PIN 인증 스탭이
+     * 다를 수 있다 (D6)
      */
     @PutMapping("/api/session/worker")
     StaffRef switchWorker(@Valid @RequestBody PinRequest request, HttpSession session) {
         Staff staff = pinVerifier.verify(shopSession.shopId(), request.pin(), false);
+        if (!staff.getId().equals(shopSession.currentStaffId(session))) {
+            shopSession.setPin(session, null, null);
+        }
         shopSession.setCurrentStaffId(session, staff.getId());
         return new StaffRef(staff.getId(), staff.getName());
     }
