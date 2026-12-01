@@ -20,7 +20,7 @@ import { DAYS } from '@/lib/settings';
 import { PushedReservations, type PushedReservation } from './PushedReservations';
 import { t } from '@/lib/i18n';
 
-// 휴무일 (FR-SET-07, C7). 매장 · 스탭 임시 휴무일과 스탭 정기 휴무 요일. 변경은 원장 PIN이 필요하다 (api.ts가 PIN 창을 띄움).
+// 휴무일 (FR-SET-07, C7). 매장 · 스탭 임시 휴무일(매장 운영 탭)과 스탭 정기 휴무 요일(스탭 관리 탭, StaffRegularOffSection). 변경은 원장 PIN이 필요하다 (api.ts가 PIN 창을 띄움).
 // - 임시 휴무일: GET · POST /api/day-offs, DELETE /api/day-offs/{dayOffId} (docs CONTRACTS 4장). 조회는 최대 31일이라 달 단위로 본다
 // - 스탭 정기 휴무 요일: GET /api/staff?includeInactive=true의 regularDaysOff, 바꾸기는 PATCH /api/staff/{staffId}
 // 휴무와 겹치는 확정 예약은 자동 취소하지 않고 목록으로 보여 준다 (F12). 매장 정기 휴무(요일)는 영업시간 구역에서 정한다 (FR-SET-01).
@@ -35,8 +35,6 @@ export function DayOffSection() {
   const today = now ? todayInSeoul(now) : null;
 
   const [staff, setStaff] = useState<Staff[] | null>(null);
-  const [staffFailed, setStaffFailed] = useState(false);
-  const [staffReload, setStaffReload] = useState(0);
   // 고른 달. 고르기 전에는 이번 달
   const [picked, setPicked] = useState<{ year: number; month0: number } | null>(null);
   const month = picked ?? (today ? { year: Number(today.slice(0, 4)), month0: Number(today.slice(5, 7)) - 1 } : null);
@@ -51,11 +49,11 @@ export function DayOffSection() {
     let cancelled = false;
     api<Staff[]>('/api/staff?includeInactive=true', { silent: true })
       .then((list) => !cancelled && setStaff(list))
-      .catch(() => !cancelled && setStaffFailed(true));
+      .catch(() => !cancelled && setStaff([])); // 스탭을 못 받으면 매장 휴무만 등록할 수 있다
     return () => {
       cancelled = true;
     };
-  }, [staffReload]);
+  }, []);
 
   useEffect(() => {
     if (!rangeKey) return;
@@ -77,10 +75,6 @@ export function DayOffSection() {
   const retryList = () => {
     setResult(null);
     setReload((n) => n + 1);
-  };
-  const loadStaff = () => {
-    setStaffFailed(false);
-    setStaffReload((n) => n + 1);
   };
 
   const active = (staff ?? []).filter((s) => s.status === 'ACTIVE');
@@ -109,10 +103,11 @@ export function DayOffSection() {
       <PushedReservations title={pushed.title} items={pushed.items} onDismiss={() => setPushed({ title: '', items: [] })} />
 
       <div>
-        <div className="st-row" style={{ borderTop: 0, paddingTop: 0 }}>
+        <div className="st-row" style={{ borderTop: 0, paddingTop: 10 }}>
           <span className="st-lbl grow">{t('settings.dayoff.temp')}</span>
           {month ? (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            // 오른쪽 아래에 떠 있는 [맨 위로] 버튼과 겹치지 않게 오른쪽을 띄운다
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginRight: 56 }}>
               <button type="button" className="st-btn" aria-label={t('settings.dayoff.prevMonth')} onClick={() => setMonth(shiftMonth(month.year, month.month0, -1))}>
                 ‹
               </button>
@@ -137,20 +132,65 @@ export function DayOffSection() {
         ) : dayOffs.length === 0 ? (
           <p className="st-meta">{t('settings.dayoff.emptyMonth')}</p>
         ) : (
-          dayOffs.map((d) => (
-            <DayOffRow
-              key={d.id}
-              dayOff={d}
-              staffName={staffName(d.staffId)}
-              past={today !== null && d.date < today}
-              onDeleted={() => setDayOffs((list) => list.filter((x) => x.id !== d.id))}
-            />
+          // 매장 임시 휴무(사정상 매장 휴무)와 스탭 개인 휴무를 나눠 보인다 (#543)
+          ([
+            ['settings.dayoff.shopGroup', dayOffs.filter((d) => d.staffId === null)],
+            ['settings.dayoff.staffGroup', dayOffs.filter((d) => d.staffId !== null)],
+          ] as const).map(([title, list]) => (
+            <div key={title} style={{ marginTop: 12 }}>
+              <div className="st-meta" style={{ fontWeight: 600, paddingBottom: 6 }}>
+                {t(title)} <span className="num">{list.length}</span>
+              </div>
+              {list.length === 0 ? (
+                <p className="st-meta">{t('settings.dayoff.noneInGroup')}</p>
+              ) : (
+                list.map((d) => (
+                  <DayOffRow
+                    key={d.id}
+                    dayOff={d}
+                    staffName={staffName(d.staffId)}
+                    past={today !== null && d.date < today}
+                    onDeleted={() => setDayOffs((list) => list.filter((x) => x.id !== d.id))}
+                  />
+                ))
+              )}
+            </div>
           ))
         )}
       </div>
 
+    </section>
+  );
+}
+
+/** 스탭 정기 휴무 요일 (FR-SET-07). 매장 설정 「스탭 관리」 탭 (#543) */
+export function StaffRegularOffSection() {
+  const [staff, setStaff] = useState<Staff[] | null>(null);
+  const [staffFailed, setStaffFailed] = useState(false);
+  const [staffReload, setStaffReload] = useState(0);
+  const [pushed, setPushed] = useState<{ title: string; items: PushedReservation[] }>({ title: '', items: [] });
+
+  useEffect(() => {
+    let cancelled = false;
+    api<Staff[]>('/api/staff?includeInactive=true', { silent: true })
+      .then((list) => !cancelled && setStaff(list))
+      .catch(() => !cancelled && setStaffFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [staffReload]);
+
+  const loadStaff = () => {
+    setStaffFailed(false);
+    setStaffReload((n) => n + 1);
+  };
+  const active = (staff ?? []).filter((s) => s.status === 'ACTIVE');
+
+  return (
+    <section id="st-regular" className="st-card">
+      <h2>{t('settings.dayoff.staffRegular')}</h2>
+      <PushedReservations title={pushed.title} items={pushed.items} onDismiss={() => setPushed({ title: '', items: [] })} />
       <div>
-        <div className="st-lbl">{t('settings.dayoff.staffRegular')}</div>
         <p className="st-meta">{t('settings.dayoff.staffNote')}</p>
         {staffFailed ? (
           <p className="st-meta">
@@ -237,7 +277,7 @@ function DayOffForm(props: { today: string; staff: Staff[]; onAdded: (pushed: Pu
           <input id="dayoff-reason" className="st-fld" maxLength={REASON_MAX} placeholder={t('settings.dayoff.reasonPlaceholder')} value={values.reason} onChange={(e) => edit({ reason: e.target.value })} />
         </div>
         <div className="st-field" style={{ flex: '0 0 auto', justifyContent: 'flex-end' }}>
-          <button type="button" className="st-btn p" disabled={busy} onClick={() => void add()}>
+          <button type="button" className="st-btn p" style={{ height: 44, minHeight: 44, padding: "0 20px" }} disabled={busy} onClick={() => void add()}>
             {busy ? t('settings.dayoff.registering') : t('settings.dayoff.registerBtn')}
           </button>
         </div>

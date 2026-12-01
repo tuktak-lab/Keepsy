@@ -16,7 +16,11 @@ function placeIndicators() {
       g.appendChild(ind);
       g.classList.add('kp-has-ind');
     }
-    const on = g.querySelector<HTMLElement>(ACTIVE);
+    const pressed = g.querySelectorAll<HTMLElement>(ACTIVE);
+    // 여러 개를 고르는 그룹(스탭 정기 휴무 요일 등)은 배경 하나로 나타낼 수 없다. 이동 배경을 끄고
+    // 버튼마다 base.css의 선택 배경을 쓰게 한다 (kp-has-ind가 있으면 선택 버튼 배경이 투명해져 흰 글씨만 남는다, #543)
+    g.classList.toggle('kp-has-ind', pressed.length <= 1);
+    const on = pressed.length === 1 ? pressed[0] : null;
     if (!on) {
       ind.style.opacity = '0';
       return;

@@ -31,6 +31,8 @@ html {
    ───────────────────────────────────────────────────────────── */
 :root {
   --ink: #221d1b;
+  /* 화면 제목 글꼴: 대시보드 인사말(.kp-hello)과 같은 세리프 (#546) */
+  --title-font: 'Noto Serif KR', 'Playfair Display', serif;
   --body: #3b302c;
   --muted: #6b605b;
   --line: #e6ddd5;
@@ -82,8 +84,9 @@ html {
 :root .st-h1,
 :root .cp-h1,
 :root .pf-h1 {
+  font-family: var(--title-font);
   font-size: 26px;
-  font-weight: 700;
+  font-weight: 600; /* 인사말(500)보다 조금 두껍게. 세리프는 600까지 불러온다 (app/layout.tsx) */
   line-height: 1.3;
   letter-spacing: -0.03em;
   color: var(--ink);

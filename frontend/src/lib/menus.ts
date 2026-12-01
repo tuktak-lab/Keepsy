@@ -195,23 +195,3 @@ export function validateCycles(v: CycleValues): string | null {
 /** 화면에 있는 카테고리를 모두 보낸다 (서버는 보낸 카테고리만 바꾼다) */
 export const toCyclesRequest = (v: CycleValues): CategoryCycle[] =>
   Object.entries(v).map(([c, x]) => ({ category: c, minDays: intOrNull(x.minDays) as number, maxDays: intOrNull(x.maxDays) as number }));
-
-// ── 매장이 정하는 카테고리 (F84, #536) ──
-export type NewCategoryValues = { name: string; minDays: string; maxDays: string };
-
-/** 카테고리 더하기 · 이름 바꾸기 입력 검사 (서버와 같은 규칙: 이름 1~30자, 기본 주기 1일 이상 · 최소 ≤ 최대). 이름만 바꿀 때는 주기를 보지 않는다 */
-export function validateNewCategory(v: NewCategoryValues, nameOnly = false): string | null {
-  const name = v.name.trim();
-  if (!name) return t('settings.cat.vName');
-  if (name.length > 30) return t('settings.cat.vNameMax');
-  if (nameOnly) return null;
-  const min = intOrNull(v.minDays);
-  const max = intOrNull(v.maxDays);
-  const category = name;
-  if (min === null || max === null) return t('settings.menu.vCatNumber', { category });
-  if (min < 1) return t('settings.menu.vCatMin1', { category });
-  if (min > max) return t('settings.menu.vCatOrder', { category });
-  return null;
-}
-
-export const toCategoryRequest = (v: NewCategoryValues) => ({ name: v.name.trim(), cycleMinDays: intOrNull(v.minDays) as number, cycleMaxDays: intOrNull(v.maxDays) as number });
