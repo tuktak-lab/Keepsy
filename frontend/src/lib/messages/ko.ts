@@ -1060,6 +1060,8 @@ export const ko = {
   'campaign.reconf.targets': '대상',
   'campaign.reconf.sortNote': '재확인 기한이 이른 순 · 기한 30일 전부터 보여요',
   'campaign.reconf.empty': '지금 재확인할 고객이 없어요. 동의일(또는 마지막 재확인)부터 2년이 되기 30일 전에 여기에 나타나요.',
+  'campaign.reconf.searchPh': '이름 또는 번호 뒷자리로 검색',
+  'campaign.reconf.noMatch': '검색과 맞는 고객이 없어요.',
   'campaign.reconf.pickAll': '불러온 고객 모두 고르기',
   'campaign.reconf.colConsentDate': '마케팅 동의일',
   'campaign.reconf.colLast': '마지막 재확인',

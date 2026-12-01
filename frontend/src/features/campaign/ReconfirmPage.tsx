@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AppLink } from '@/components/common/AppLink';
+import { Pager } from '@/components/common/Pager';
 import { PinGate } from '@/components/common/PinGate';
 import { toast } from '@/components/common/Toast';
 import { ApiError, api, apiFirst, type Page } from '@/lib/api';
-import { dueText } from '@/lib/consentReconfirm';
+import { dueText, matchRow } from '@/lib/consentReconfirm';
 import { intlLocale } from '@/lib/i18n';
 import { dotDate, seoulToday } from '@/lib/customerDetail';
 import { formatDateTime } from '@/lib/format';
@@ -28,8 +29,9 @@ type Row = {
 };
 type Template = { id: number; name: string; body: string; purpose: TemplatePurpose };
 
-const SIZE = 50;
 const MAX_TARGETS = 3000;
+const PAGE = 10; // 한 페이지 (#541)
+
 const errorText = (err: unknown) => (err instanceof ApiError ? err.message : tr('common.pin.tryLater'));
 
 function Body() {
@@ -37,7 +39,8 @@ function Body() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [query, setQuery] = useState('');
+  const [listPage, setListPage] = useState(0);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [templates, setTemplates] = useState<Template[] | null>(null);
   const [templateError, setTemplateError] = useState('');
@@ -50,22 +53,9 @@ function Body() {
   const [templatesTry, setTemplatesTry] = useState(0);
   const today = seoulToday();
 
-  async function load(count: number) {
-    setLoading(true);
-    try {
-      const page = await apiFirst<Row>('/api/consent-reconfirm-targets', count);
-      setRows(page.items);
-      setTotal(page.totalElements);
-      setError('');
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-    }
-  }
-
+  // shortcut: 검색 파라미터가 서버에 없어 대상 전체(발송 상한까지)를 받아 화면에서 거른다. 서버 검색이 생기면 바꾼다
   useEffect(() => {
-    api<Page<Row>>(`/api/consent-reconfirm-targets?page=0&size=${SIZE}`, { silent: true })
+    apiFirst<Row>('/api/consent-reconfirm-targets', MAX_TARGETS)
       .then((page) => {
         setRows(page.items);
         setTotal(page.totalElements);
@@ -84,7 +74,12 @@ function Body() {
   }, [templatesTry]);
 
   const template = templates?.find((t) => t.id === templateId) ?? templates?.[0] ?? null;
-  const allPicked = Boolean(rows?.length) && rows!.every((r) => picked.has(r.customerId));
+  const shown = rows?.filter((r) => matchRow(r, query)) ?? [];
+  const pages = Math.ceil(shown.length / PAGE);
+  const curPage = Math.min(listPage, Math.max(pages - 1, 0));
+  const pageRows = shown.slice(curPage * PAGE, (curPage + 1) * PAGE);
+  // 전체 선택은 지금 검색에 맞는 고객 모두 (다른 페이지 포함)
+  const allPicked = shown.length > 0 && shown.every((r) => picked.has(r.customerId));
   const defaultName = tr('campaign.reconf.defaultName', { date: today });
 
   function toggle(id: number) {
@@ -97,7 +92,14 @@ function Body() {
   }
 
   function toggleAll() {
-    setPicked(allPicked ? new Set() : new Set(rows?.map((r) => r.customerId)));
+    setPicked((cur) => {
+      const next = new Set(cur);
+      for (const r of shown) {
+        if (allPicked) next.delete(r.customerId);
+        else next.add(r.customerId);
+      }
+      return next;
+    });
   }
 
   async function create() {
@@ -131,7 +133,6 @@ function Body() {
         {error && (
           <div className="cp-warn" role="alert">
             {error}
-            {/* 더 보기 실패는 남은 「더 보기」 버튼으로 다시 받는다 */}
             {rows === null && (
               <>
                 {' '}
@@ -142,8 +143,23 @@ function Body() {
         )}
         {rows === null && !error && <p className="cp-note">{tr('common.loading')}</p>}
         {rows?.length === 0 && <div className="cp-ok">{tr('campaign.reconf.empty')}</div>}
-
         {rows && rows.length > 0 && (
+          <input
+            className="cp-fld"
+            type="search"
+            value={query}
+            placeholder={tr('campaign.reconf.searchPh')}
+            aria-label={tr('campaign.reconf.searchPh')}
+            style={{ maxWidth: 320 }}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setListPage(0);
+            }}
+          />
+        )}
+        {rows && rows.length > 0 && shown.length === 0 && <p className="cp-note">{tr('campaign.reconf.noMatch')}</p>}
+
+        {pageRows.length > 0 && (
           <div style={{ overflowX: 'auto' }}>
             <table className="cp-tbl">
               <thead>
@@ -159,7 +175,7 @@ function Body() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => {
+                {pageRows.map((r) => {
                   const due = dueText(r.dueDate, today);
                   return (
                     <tr key={r.customerId}>
@@ -189,11 +205,7 @@ function Body() {
           </div>
         )}
 
-        {rows && rows.length < total && (
-          <button type="button" className="cp-btn" style={{ alignSelf: 'center' }} disabled={loading} onClick={() => load(rows.length + SIZE)}>
-            {loading ? tr('common.loading') : tr('customer.moreBtn')}
-          </button>
-        )}
+        <Pager page={curPage} pages={pages} onChange={setListPage} />
         <span className="cp-note">
           {tr('campaign.reconf.afterSend')}
         </span>
