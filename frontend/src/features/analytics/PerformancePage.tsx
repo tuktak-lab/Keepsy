@@ -200,7 +200,10 @@ function Body() {
           <h2>{t('analytics.cycleTitle')}</h2>
           <span className="pf-note">{t('analytics.cycleNote')}</span>
         </div>
-        {sum?.error ? (
+        {!query ? (
+          // 직접 지정에서 날짜를 아직 고르지 않으면 요청을 보내지 않는다. 「불러오는 중」 대신 날짜 안내 (#542)
+          <p className="pf-note">{t('analytics.pickDates')}</p>
+        ) : sum?.error ? (
           <p className="pf-note">{t('prediction.loadFailed', { reason: sum.error })} {retryBtn(retry)}</p>
         ) : !sum?.value ? (
           <p className="pf-note">{t('common.loading')}</p>
@@ -226,12 +229,20 @@ function Body() {
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16 }} data-guide="analytics-campaigns">
         <h2 style={{ fontSize: 19, fontWeight: 600 }}>{t('analytics.campaigns')}</h2>
         {camps && camps.length > 0 ? (
-          <div className="pf-seg" role="group" aria-label={t('analytics.pickCampaign')}>
-            <button type="button" aria-pressed={selId === 'all'} onClick={() => setSel('all')}>{t('reservation.all')}</button>
+          // 캠페인이 많아도 한 줄로: 토글 대신 드롭다운 (#542). 항목 · 동작은 그대로
+          <select
+            className="sel pf-camp-sel"
+            aria-label={t('analytics.pickCampaign')}
+            value={selId === 'all' ? 'all' : String(selId)}
+            onChange={(e) => setSel(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+          >
+            <option value="all">{t('reservation.all')}</option>
             {camps.map((x) => (
-              <button type="button" key={x.id} aria-pressed={selId === x.id} onClick={() => setSel(x.id)}>{x.name}</button>
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
             ))}
-          </div>
+          </select>
         ) : null}
       </div>
 

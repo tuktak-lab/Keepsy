@@ -26,6 +26,8 @@ a{color:#7A4450;text-decoration:none}
 .pf-seg{display:inline-flex;flex-wrap:wrap;padding:4px;border-radius:999px;background:#F8EDEA;gap:2px;align-self:flex-start}
 .pf-seg button{border:0;background:transparent;height:34px;padding:0 16px;border-radius:999px;font:400 13px 'Noto Sans KR',sans-serif;color:#4A3F3B;cursor:pointer}
 .pf-seg button[aria-pressed="true"]{background:#7A4450;color:#fff;font-weight:500}
+/* 캠페인 고르기 드롭다운 (#542). 공통 .sel 모양에 크기만 */
+.pf-camp-sel{height:40px;min-width:220px;max-width:min(420px,100%);padding:0 36px 0 14px;box-sizing:border-box;font:400 13.5px 'Noto Sans KR',sans-serif;color:#3B302C;cursor:pointer}
 .pf-frow{display:grid;grid-template-columns:90px 1fr 54px 60px;gap:12px;align-items:center;min-height:44px;border-top:1px solid #F1E4E0}
 .pf-frow:first-of-type{border-top:0}
 .pf-bar{display:block;height:14px;border-radius:999px;background:#F8EDEA;overflow:hidden}
