@@ -15,6 +15,10 @@ import {
   toPatchRequest,
   validateCycles,
   validateMenu,
+  validateNewCategory,
+  toCategoryRequest,
+  setCategoryNames,
+  CATEGORY_LABEL,
   type Menu,
 } from './menus.ts';
 
@@ -83,14 +87,17 @@ test('예측 재계산 안내: 주기나 예측 속성이 바뀔 때만 (이름 
   assert.equal(changesPrediction({}), false);
 });
 
-test('카테고리 기본 주기: 5개를 3절 순서로, 빠진 카테고리는 빈 칸', () => {
+test('카테고리 기본 주기: 서버가 준 사용 중 카테고리만, 서버 순서 그대로 (매장이 더한 C{n} 포함, F84)', () => {
   const values = toCycleValues([
     { category: 'LASH', minDays: 30, maxDays: 60 },
-    { category: 'NAIL', minDays: 21, maxDays: 28 },
+    { category: 'C1', minDays: 14, maxDays: 21 },
   ]);
-  assert.deepEqual(Object.keys(values), [...CATEGORIES]);
-  assert.deepEqual(values.NAIL, { minDays: '21', maxDays: '28' });
-  assert.deepEqual(values.ETC, { minDays: '', maxDays: '' });
+  assert.deepEqual(Object.keys(values), ['LASH', 'C1']);
+  assert.deepEqual(values.C1, { minDays: '14', maxDays: '21' });
+  assert.deepEqual(toCyclesRequest(values), [
+    { category: 'LASH', minDays: 30, maxDays: 60 },
+    { category: 'C1', minDays: 14, maxDays: 21 },
+  ]);
 });
 
 test('카테고리 기본 주기 검증과 요청 본문', () => {
@@ -107,8 +114,8 @@ test('카테고리 기본 주기 검증과 요청 본문', () => {
 
 const menuOf = (id: number, category: Menu['category']): Menu => ({ id, category, name: '메뉴' + id, price: 0, durationMinutes: 60, cycleMinDays: 10, cycleMaxDays: 20, predictionAttribute: 'NORMAL' });
 
-test('enabledCategories: 켜 둔 업종만 시술 카테고리 순서로, 모르면 모두, 불러오는 중에는 없음', () => {
-  assert.deepEqual(enabledCategories(['ETC', 'NAIL']), ['NAIL', 'ETC']);
+test('enabledCategories: 사용 중 카테고리를 서버 순서 그대로(매장이 더한 것 포함), 모르면 기본 5개, 불러오는 중에는 없음', () => {
+  assert.deepEqual(enabledCategories(['NAIL', 'ETC', 'C3']), ['NAIL', 'ETC', 'C3']);
   assert.deepEqual(enabledCategories(null), [...CATEGORIES]);
   assert.deepEqual(enabledCategories(undefined), []);
 });
@@ -119,4 +126,31 @@ test('pickableMenus: 켜 둔 업종의 메뉴와 이미 고른 메뉴만 보인�
   assert.deepEqual(pickableMenus(menus, ['NAIL'], [3]).map((m) => m.id), [1, 3]); // 끈 업종이어도 이미 고른 것은 남는다
   assert.deepEqual(pickableMenus(menus, null).map((m) => m.id), [1, 2, 3]);
   assert.deepEqual(pickableMenus(menus, undefined, [1]), []);
+});
+
+test('카테고리 이름표 (F84): 서버 이름 → 기본 5개 문구 → 코드', () => {
+  setCategoryNames([
+    { code: 'NAIL', name: null },
+    { code: 'C1', name: '두피 케어' },
+    { code: 'LASH', name: '속눈썹 펌' }, // 이름을 바꾼 기본 카테고리
+  ]);
+  assert.equal(CATEGORY_LABEL.NAIL, '네일');
+  assert.equal(CATEGORY_LABEL.C1, '두피 케어');
+  assert.equal(CATEGORY_LABEL.LASH, '속눈썹 펌');
+  assert.equal(CATEGORY_LABEL.C9, 'C9'); // 모르는 코드는 그대로
+  setCategoryNames([]);
+  assert.equal(CATEGORY_LABEL.C1, 'C1');
+  assert.equal(CATEGORY_LABEL.LASH, '속눈썹');
+});
+
+test('카테고리 추가 · 이름 바꾸기 검사와 본문', () => {
+  const ok = { name: ' 두피 케어 ', minDays: '14', maxDays: '28' };
+  assert.equal(validateNewCategory(ok), null);
+  assert.match(validateNewCategory({ ...ok, name: '  ' })!, /이름을 입력/);
+  assert.match(validateNewCategory({ ...ok, name: 'a'.repeat(31) })!, /30자/);
+  assert.match(validateNewCategory({ ...ok, minDays: 'x' })!, /숫자/);
+  assert.match(validateNewCategory({ ...ok, minDays: '0' })!, /1일 이상/);
+  assert.match(validateNewCategory({ ...ok, minDays: '40', maxDays: '30' })!, /최소는 최대보다/);
+  assert.equal(validateNewCategory({ ...ok, minDays: '' }, true), null); // 이름만 바꿀 때는 주기를 보지 않는다
+  assert.deepEqual(toCategoryRequest(ok), { name: '두피 케어', cycleMinDays: 14, cycleMaxDays: 28 });
 });

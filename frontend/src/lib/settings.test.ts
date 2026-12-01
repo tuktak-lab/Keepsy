@@ -9,6 +9,7 @@ import {
   toSettingsRequest,
   toShopRequest,
   industryChange,
+  industriesToSend,
   toggleIndustry,
   validateSettings,
   validateShop,
@@ -140,4 +141,12 @@ test('매장 검증 · 저장 본문: 업종은 1개 이상이고 그대로 보�
   assert.match(validateShop({ ...shop, industries: [] })!, /업종을 하나 이상/);
   assert.equal(validateShop({ ...shop, industries: ['ETC'] }), null);
   assert.deepEqual(toShopRequest({ ...shop, industries: ['NAIL', 'ETC'] }).industries, ['NAIL', 'ETC']);
+});
+
+test('업종 체크와 매장이 더한 카테고리 (#536): 끄고 켜도 C{n}은 남고, 업종을 안 바꾸면 보내지 않는다', () => {
+  assert.deepEqual(toggleIndustry(ORDER, ['NAIL', 'C1', 'LASH'], 'LASH'), ['NAIL', 'C1']);
+  assert.deepEqual(toggleIndustry(ORDER, ['NAIL', 'C1'], 'ETC'), ['NAIL', 'ETC', 'C1']);
+  assert.equal(industriesToSend(ORDER, ['NAIL', 'C1'], ['NAIL', 'C1'], ['C1', 'C2']), null); // 안 바꿨으면 null (서버가 그대로 둠)
+  // 화면을 연 뒤 C2를 더했어도 지금 목록으로 채워 보낸다
+  assert.deepEqual(industriesToSend(ORDER, ['NAIL', 'C1'], ['NAIL', 'LASH', 'C1'], ['C1', 'C2']), ['NAIL', 'LASH', 'C1', 'C2']);
 });

@@ -1,7 +1,8 @@
 // 고객(CUS) API 타입. 이름 · enum 값은 docs CONTRACTS 3장 · 6장 그대로.
 
 /** 시술 카테고리 (CONTRACTS 3장) */
-export type Category = 'NAIL' | 'LASH' | 'WAXING' | 'SEMI_PERMANENT' | 'ETC';
+/** 시술 카테고리 코드: 기본 5개(NAIL · LASH · WAXING · SEMI_PERMANENT · ETC) 또는 매장이 더한 C{n} (F84, #536) */
+export type Category = string;
 
 /** 예측 상태 (CONTRACTS 3장) */
 export type PredictionStatus = 'SCHEDULED' | 'DUE' | 'CHURN_SIGNAL' | 'LONG_ABSENT' | 'NO_PREDICTION';
