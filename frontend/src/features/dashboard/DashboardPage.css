@@ -50,6 +50,8 @@ a{color:inherit;text-decoration:none}a:hover{text-decoration:none}
 .kp-segrow:first-child{border-top:0}
 .kp-dot{width:10px;height:10px;border-radius:50%}
 .kp-segrow .name{white-space:nowrap;font-size:15px;font-weight:600;letter-spacing:-0.02em}
+/* 영어 상태 이름(Due for revisit 등)은 길어서 이름 칸을 넓힌다. 행마다 칸 너비가 같아야 설명 줄이 맞으므로 고정 폭 (#546) */
+html[lang=en] .kp-segrow{grid-template-columns:10px 112px 1fr auto}
 .kp-segrow .rule{font-size:12.5px;line-height:1.45;color:#6B605B}
 .kp-segrow .n{font-size:20px;font-weight:700;color:#221D1B}
 

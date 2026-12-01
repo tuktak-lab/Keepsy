@@ -25,8 +25,9 @@
 
 .title {
   margin: 0;
+  font-family: var(--title-font); /* 화면 제목은 대시보드 인사말과 같은 글꼴 (#546) */
   font-size: 26px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.03em;
   color: var(--ink);
   line-height: 1.3;
