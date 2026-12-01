@@ -50,6 +50,11 @@ function toQuery(filter: CustomerListFilter, page: number): string {
 
 export default function CustomersPage() {
   useStyleSheet('CustomersPage', styleText);
+  // 목록이 한 화면에 다 들어오므로 넓은 화면에서는 페이지 스크롤을 막는다 (CustomersPage.css `html.cl-lock`). 화면을 떠나면 푼다
+  useEffect(() => {
+    document.documentElement.classList.add('cl-lock');
+    return () => document.documentElement.classList.remove('cl-lock');
+  }, []);
   const [q, setQ] = useState('');
   const [query, setQuery] = useState(''); // 입력이 멈춘 뒤의 검색어
   const [cat, setCat] = useState<Category | ''>('');
@@ -122,10 +127,12 @@ export default function CustomersPage() {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const cur = rows.find((r) => r.customerId === sel) ?? rows[0];
 
-  // 페이지를 넘기면 목록 맨 위로 (상단바 아래에 표 머리가 보이게)
+  // 페이지를 넘기면 목록 맨 위로 (상단바 아래에 표 머리가 보이게). 표 머리가 상단바 아래에 이미 보이면 움직이지 않는다
+  // (넓은 화면은 페이지 스크롤을 막아 두어, 여기서 밀면 되돌릴 수 없다)
   function goPage(next: number) {
     setPage(next);
-    document.querySelector('.crow.head')?.closest('section')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    const section = document.querySelector('.crow.head')?.closest('section');
+    if (section && section.getBoundingClientRect().top < 100) section.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   return (
@@ -152,34 +159,36 @@ export default function CustomersPage() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          <select className="sel" aria-label={t('customer.list.catLabel')} value={cat} onChange={(e) => pick(setCat)(e.target.value as Category | '')}>
-            <option value="">{t('customer.list.catAll')}</option>
-            {categories.map((value) => (
-              <option key={value} value={value}>{CATEGORY_LABEL[value]}</option>
-            ))}
-          </select>
-          <select className="sel" aria-label={t('customer.list.statusLabel')} value={status} onChange={(e) => pick(setStatus)(e.target.value as PredictionStatus | '')}>
-            <option value="">{t('customer.list.statusAll')}</option>
-            {STATUSES.map(([value, label]) => (
-              <option key={value} value={value}>{t(label)}</option>
-            ))}
-          </select>
-          <select className="sel" aria-label={t('customer.list.visitsLabel')} value={vis} onChange={(e) => pick(setVis)(e.target.value)}>
-            {VISITS.map(([value, label]) => (
-              <option key={value} value={value}>{t(label)}</option>
-            ))}
-          </select>
-          <select className="sel" aria-label={t('common.staff')} value={staffId} onChange={(e) => pick(setStaffId)(e.target.value)}>
-            <option value="">{t('customer.list.staffAll')}</option>
-            {staff.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
-            ))}
-          </select>
-          <select className="sel" aria-label={t('customer.list.consentLabel')} value={consent} onChange={(e) => pick(setConsent)(e.target.value)}>
-            <option value="">{t('customer.list.consentAll')}</option>
-            <option value="true">{t('common.consent')}</option>
-            <option value="false">{t('common.noConsent')}</option>
-          </select>
+          <div className="cl-filters">
+            <select className="sel" aria-label={t('customer.list.catLabel')} value={cat} onChange={(e) => pick(setCat)(e.target.value as Category | '')}>
+              <option value="">{t('customer.list.catAll')}</option>
+              {categories.map((value) => (
+                <option key={value} value={value}>{CATEGORY_LABEL[value]}</option>
+              ))}
+            </select>
+            <select className="sel" aria-label={t('customer.list.statusLabel')} value={status} onChange={(e) => pick(setStatus)(e.target.value as PredictionStatus | '')}>
+              <option value="">{t('customer.list.statusAll')}</option>
+              {STATUSES.map(([value, label]) => (
+                <option key={value} value={value}>{t(label)}</option>
+              ))}
+            </select>
+            <select className="sel" aria-label={t('customer.list.visitsLabel')} value={vis} onChange={(e) => pick(setVis)(e.target.value)}>
+              {VISITS.map(([value, label]) => (
+                <option key={value} value={value}>{t(label)}</option>
+              ))}
+            </select>
+            <select className="sel" aria-label={t('common.staff')} value={staffId} onChange={(e) => pick(setStaffId)(e.target.value)}>
+              <option value="">{t('customer.list.staffAll')}</option>
+              {staff.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+            <select className="sel" aria-label={t('customer.list.consentLabel')} value={consent} onChange={(e) => pick(setConsent)(e.target.value)}>
+              <option value="">{t('customer.list.consentAll')}</option>
+              <option value="true">{t('common.consent')}</option>
+              <option value="false">{t('common.noConsent')}</option>
+            </select>
+          </div>
         </div>
 
         {/* 목록도 실패했으면 목록의 「다시 시도」가 함께 받으므로 하나만 보인다 */}
@@ -208,7 +217,7 @@ export default function CustomersPage() {
               </button>
               <span className="num" style={{ fontWeight: 600 }}>{t('customer.visits', { n: r.visitCount })}</span>
               <span className="num">{r.lastVisitDate ? dot(r.lastVisitDate) : <span className="meta">{t('customer.list.beforeVisit')}</span>}</span>
-              <span className={r.marketingConsent ? '' : 'meta'}>{r.marketingConsent ? t('customer.agreed') : t('customer.notAgreed')}</span>
+              <span className={r.marketingConsent ? 'cl-consent on' : 'cl-consent'}>{r.marketingConsent ? t('customer.agreed') : t('customer.notAgreed')}</span>
             </div>
           ))}
           {result && rows.length === 0 ? (

@@ -47,6 +47,12 @@ section:has(> .crow.head){scroll-margin-top:108px}
 .cl-facts{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.42);font-size:14px}
 .cl-facts dt{color:#6B605B;font-size:13px}
 .cl-facts dd{margin:0;text-align:right;font-weight:600;color:#221D1B}
-/* 검색창은 줄이고 필터는 오른쪽에 이어서. 필터 글자('예측 상태 전체' 등)가 잘리지 않게 줄어들지 않는다 (#540) */
-.cl-search .fld{flex:0 1 300px;width:auto;min-width:200px}
-.cl-search .sel{flex:none;max-width:none}
+/* 검색창은 왼쪽, 필터 드롭다운은 오른쪽 끝으로 모은다. 필터는 줄어들지 않고 화살표 자리만큼 넉넉히 둬 글자가 잘리지 않게 (#540) */
+.cl-search .fld{flex:0 1 480px;width:auto;min-width:220px;min-height:44px}
+.cl-search .sel{flex:none;max-width:none;padding-right:34px}
+.cl-filters{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-left:auto}
+/* 마케팅 수신: 동의 · 미동의 같은 크기, 동의만 굵게 와인색 */
+.cl-consent{font-size:13.5px;color:#6B605B}
+.cl-consent.on{font-weight:700;color:#7E4856}
+/* 고객 목록은 7명씩이라 넓은 화면에서는 한 화면에 다 들어온다: 페이지 스크롤을 막는다. 목록 · 미리보기가 위아래로 쌓이는 좁은 화면은 스크롤 그대로 */
+@media (min-width:1101px){html.cl-lock,html.cl-lock body{overflow:hidden}}
