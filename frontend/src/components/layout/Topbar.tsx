@@ -5,13 +5,37 @@ import { usePathname, useRouter } from 'next/navigation';
 import { isSearchShortcut, KEYWORDS_URL, matchFeature, type FeatureEntry } from '@/lib/featureSearch';
 import { LocaleSelect } from '@/components/common/LocaleSelect';
 import { t } from '@/lib/i18n';
-import { lockPin, logout, refreshSession, useSession, useSessionFailed, useWorkerRequired } from '@/lib/session';
+import { extendPin, lockPin, logout, refreshSession, useSession, useSessionFailed, useWorkerRequired } from '@/lib/session';
+import { formatRemaining, remainingSeconds } from '@/lib/pinTimer';
 import { UsageGuideButton } from './UsageGuideButton';
 
 // 모든 화면 공통 상단 (docs ARCHITECTURE 4장 「모든 화면에 공통」)
 // - 기능 검색 (FR-SCH-01 · 02): 키워드 사전 public/search-keywords.json, `/` · Ctrl+K로 포커스
 // - 현재 근무자 크게 표시 · [근무자 전환] · [로그아웃] (FR-ACC-10)
-// - PIN 인증 중이면 인증 스탭 이름과 [잠금] (FR-ACC-08)
+// - PIN 인증 중이면 인증 스탭 이름 · 남은 시간 · [연장] · [잠금] (FR-ACC-08, F82 · #545)
+
+/** PIN 인증 남은 시간 (1초마다). 만료되면 lib/session의 타이머가 세션을 다시 읽어 표시를 내린다 */
+function PinCountdown(props: { expiresAt: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const left = remainingSeconds(props.expiresAt, now);
+  const time = formatRemaining(left);
+  return (
+    <span
+      className="num"
+      role="timer"
+      aria-label={t('shell.topbar.pinRemaining', { time })}
+      title={t('shell.topbar.pinRemaining', { time })}
+      // 1분 남으면 붉게
+      style={{ minWidth: '34px', textAlign: 'right', color: left <= 60 ? '#B0475A' : '#6B605B', fontWeight: left <= 60 ? 600 : 500 }}
+    >
+      {time}
+    </span>
+  );
+}
 
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -167,6 +191,24 @@ export function Topbar() {
           <span className="kp-top-name" title={session.pinStaff.name}>
             {t('shell.topbar.pinActive', { name: session.pinStaff.name })}
           </span>
+          {session.pinExpiresAt ? <PinCountdown expiresAt={session.pinExpiresAt} /> : null}
+          <button
+            type="button"
+            onClick={() => void extendPin()}
+            title={t('shell.topbar.extendHint')}
+            style={{
+              height: '24px',
+              padding: '0 10px',
+              border: '1px solid #EBD9D5',
+              borderRadius: '999px',
+              background: '#fff',
+              color: '#7A4450',
+              font: "500 12px 'Noto Sans KR', sans-serif",
+              cursor: 'pointer',
+            }}
+          >
+            {t('shell.topbar.extend')}
+          </button>
           <button
             type="button"
             onClick={() => void lockPin()}
