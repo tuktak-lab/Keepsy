@@ -1060,6 +1060,8 @@ export const en: Record<MessageKey, string> = {
   'campaign.reconf.targets': 'Targets',
   'campaign.reconf.sortNote': 'Earliest deadline first · shown from 30 days before the deadline',
   'campaign.reconf.empty': 'There are no customers to reconfirm right now. They appear here 30 days before 2 years have passed since consent (or the last reconfirmation).',
+  'campaign.reconf.searchPh': 'Search by name or last digits',
+  'campaign.reconf.noMatch': 'No customers match the search.',
   'campaign.reconf.pickAll': 'Select all loaded customers',
   'campaign.reconf.colConsentDate': 'Marketing consent date',
   'campaign.reconf.colLast': 'Last reconfirmation',

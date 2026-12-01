@@ -15,3 +15,10 @@ export function dueText(dueDate: string, today: string): { text: string; overdue
   if (left === 0) return { text: t('campaign.reconf.dueToday'), overdue: true };
   return { text: t('campaign.reconf.overdue', { n: -left }), overdue: true };
 }
+
+/** 검색: 숫자만 넣으면 전화번호(가려진 번호의 보이는 숫자), 아니면 이름 */
+export function matchRow(r: { name: string; phone: string }, query: string): boolean {
+  const q = query.trim();
+  if (!q) return true;
+  return /^\d+$/.test(q) ? r.phone.replace(/\D/g, '').includes(q) : r.name.includes(q);
+}

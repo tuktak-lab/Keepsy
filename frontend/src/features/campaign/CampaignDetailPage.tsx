@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AppLink } from '@/components/common/AppLink';
+import { Pager } from '@/components/common/Pager';
 import { useStyleSheet } from '@/hooks/useStyleSheet';
 import { ApiError, api, type Page } from '@/lib/api';
 import { CAMPAIGN_STATUS_LABEL, SEND_STATUS_LABEL, rateText, revenuePath } from '@/lib/campaignResult';
@@ -59,6 +60,7 @@ type Loaded = { id: number; campaign?: Campaign; error?: string };
 /** funnel · 대조군 비교처럼 따로 받는 칸. 하나가 실패해도 나머지는 보인다 */
 type Part<T> = { id: number; value?: T; error?: string };
 
+const RESULT_PAGE = 10; // 고객별 결과 한 페이지 (#541)
 const errorText = (err: unknown) => (err instanceof ApiError ? err.message : t('campaign.tryReopen'));
 
 export default function CampaignDetailPage() {
@@ -68,6 +70,8 @@ export default function CampaignDetailPage() {
 
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [msgPage, setMsgPage] = useState(0);
+  const wantedPage = useRef(0); // 빠르게 여러 번 눌렀을 때 마지막에 고른 페이지 응답만 쓴다
   const [moreBusy, setMoreBusy] = useState(false);
   const [moreError, setMoreError] = useState('');
   // 연결 매출은 「매출 · 성과 분석」 기능 키라 따로 읽는다. PIN을 취소하면 이 칸만 비운다
@@ -82,11 +86,12 @@ export default function CampaignDetailPage() {
   useEffect(() => {
     if (!validId) return;
     let cancelled = false;
-    api<Campaign>(`/api/campaigns/${id}?page=0&size=20`, { silent: true })
+    api<Campaign>(`/api/campaigns/${id}?page=0&size=${RESULT_PAGE}`, { silent: true })
       .then((campaign) => {
         if (cancelled) return;
         setLoaded({ id, campaign });
         setMessages(campaign.messages.items);
+        setMsgPage(0);
         // 연결 매출은 첫 페이지 고객의 값과 함께 받는다
         return api<Revenue>(revenuePath(id, campaign.messages.items.map((m) => m.customerId)), { silent: true })
           .then((r) => {
@@ -148,13 +153,17 @@ export default function CampaignDetailPage() {
   const rev = revenue?.id === id ? revenue : null;
   const won = byCustomer?.id === id ? byCustomer.won : null;
 
-  async function loadMore() {
+  // 고객별 결과 페이지 이동 (#541, 10명씩)
+  async function goPage(n: number) {
     if (!c) return;
+    wantedPage.current = n;
     setMoreBusy(true);
     setMoreError('');
     try {
-      const next = await api<Campaign>(`/api/campaigns/${id}?page=${Math.ceil(messages.length / 20)}&size=20`, { silent: true });
-      setMessages((cur) => [...cur, ...next.messages.items]);
+      const next = await api<Campaign>(`/api/campaigns/${id}?page=${n}&size=${RESULT_PAGE}`, { silent: true });
+      if (wantedPage.current !== n) return;
+      setMessages(next.messages.items);
+      setMsgPage(n);
       // 매출을 볼 수 있을 때만 새 페이지 고객의 연결 매출을 더 받는다. 실패하면 그 칸만 '-'로 둔다
       if (rev?.value != null && next.messages.items.length) {
         api<Revenue>(revenuePath(id, next.messages.items.map((m) => m.customerId)), { silent: true })
@@ -305,11 +314,8 @@ export default function CampaignDetailPage() {
                     </tbody>
                   </table>
                 )}
-                {messages.length < c.messages.totalElements ? (
-                  <button type="button" className="btn btn-sm" style={{ marginTop: 8 }} disabled={moreBusy} onClick={() => void loadMore()}>
-                    {moreBusy ? t('common.loading') : t('customer.moreBtn')}
-                  </button>
-                ) : null}
+                <Pager page={msgPage} pages={Math.ceil(c.messages.totalElements / RESULT_PAGE)} onChange={(n) => void goPage(n)} />
+                {moreBusy ? <p className="meta">{t('common.loading')}</p> : null}
                 {moreError && (
                   <p className="meta" role="alert" style={{ color: '#8A2F3F', marginTop: 6 }}>
                     {moreError}

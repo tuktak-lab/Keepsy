@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppLink } from '@/components/common/AppLink';
 import { PinGate } from '@/components/common/PinGate';
+import { Pager } from '@/components/common/Pager';
 import { CountUp } from '@/components/common/CountUp';
 import { toast } from '@/components/common/Toast';
 import { ApiError, api, type Page } from '@/lib/api';
@@ -45,6 +46,7 @@ type Detail = Campaign & {
 };
 
 const LIST_SIZE = 100;
+const LIST_PAGE = 5; // 목록 한 페이지 (#541)
 const RESULT_SIZE = 100;
 const FAILURES_SHOWN = 5;
 const POLL_MS = 3000;
@@ -101,6 +103,7 @@ function Chip(props: { status: string }) {
 function Body() {
   const [items, setItems] = useState<Campaign[] | null>(null);
   const [total, setTotal] = useState(0);
+  const [listPage, setListPage] = useState(0);
   const [listError, setListError] = useState('');
   const [sel, setSel] = useState<number | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -152,6 +155,10 @@ function Body() {
   const shown = detail && detail.id === sel ? detail : null;
   const shownError = detailError && detailError.id === sel ? detailError.message : '';
   const retry = () => setVersion((v) => v + 1);
+  // 받은 최근 목록(KPI 계산에도 씀)을 화면에서 LIST_PAGE개씩 나눈다. 다시 받아 줄어들면 마지막 페이지로
+  const listPages = Math.ceil((items?.length ?? 0) / LIST_PAGE);
+  const curPage = Math.min(listPage, Math.max(listPages - 1, 0));
+  const pageItems = items?.slice(curPage * LIST_PAGE, (curPage + 1) * LIST_PAGE);
   // 목록을 아직 못 받았으면 0건 대신 「-」
   const kpi = (n: number) => (items === null ? '-' : <CountUp value={n} format={unit(t('campaign.unit.cases'))} />);
 
@@ -190,7 +197,7 @@ function Body() {
             <h2>{t('campaign.list.listTitle')}</h2>
             {items === null && <p className="cp-note" style={{ padding: '0 10px' }}>{t('common.loading')}</p>}
             {items?.length === 0 && <p className="cp-note" style={{ padding: '0 10px' }}>{t('campaign.list.empty')}</p>}
-            {items?.map((x) => (
+            {pageItems?.map((x) => (
               <button type="button" className="cp-item" key={x.id} aria-pressed={sel === x.id} onClick={() => setSel(x.id)}>
                 <b>{x.name}</b>
                 <span className="cp-meta num">
@@ -202,9 +209,11 @@ function Body() {
                 </span>
               </button>
             ))}
+            <Pager page={curPage} pages={listPages} onChange={setListPage} />
             {items && items.length < total && <p className="cp-note" style={{ padding: '6px 10px 0' }}>{t('campaign.list.onlyRecent', { n: items.length })}</p>}
           </section>
 
+          <div className="cp-side">
           <section className="cp-card cp-main" aria-label={t('campaign.list.detailLabel')} data-guide="campaigns-detail">
             {items?.length === 0 ? (
               <div className="cp-ok">
@@ -224,9 +233,10 @@ function Body() {
               items && items.length > 0 && <p className="cp-note">{t('common.loading')}</p>
             )}
           </section>
+          <p className="cp-foot">{t('campaign.list.foot')}</p>
+          </div>
         </div>
       )}
-      <p className="cp-foot">{t('campaign.list.foot')}</p>
     </div>
   );
 }

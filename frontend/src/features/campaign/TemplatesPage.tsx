@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AppLink } from '@/components/common/AppLink';
+import { Pager } from '@/components/common/Pager';
 import { toast } from '@/components/common/Toast';
 import { api, ApiError, type Page } from '@/lib/api';
 import {
@@ -31,9 +32,11 @@ const KIND_LABEL: Record<MessageKind, string> = {
   },
 };
 const EMPTY = { name: '', body: '', purpose: 'REVISIT' as TemplatePurpose };
+const LIST_PAGE = 5; // 왼쪽 목록 한 페이지 (#541)
 
 export default function TemplatesPage() {
   const [items, setItems] = useState<Template[] | null>(null);
+  const [listPage, setListPage] = useState(0);
   const [loadError, setLoadError] = useState('');
   const [selected, setSelected] = useState<number | 'new' | null>(null);
   const [form, setForm] = useState(EMPTY);
@@ -50,6 +53,8 @@ export default function TemplatesPage() {
       setItems(page.items);
       setLoadError('');
       const next = page.items.find((t) => t.id === select) ?? page.items[0];
+      // 연 템플릿이 보이는 페이지로 (저장 · 삭제 뒤 재조회 포함)
+      setListPage(next ? Math.floor(page.items.indexOf(next) / LIST_PAGE) : 0);
       if (next) open(next);
       else startNew();
     } catch (err) {
@@ -180,7 +185,7 @@ export default function TemplatesPage() {
               ) : items.length === 0 ? (
                 <p className={styles.empty}>{tr('campaign.tpl.empty')}</p>
               ) : (
-                items.map((t) => (
+                items.slice(listPage * LIST_PAGE, (listPage + 1) * LIST_PAGE).map((t) => (
                   <button
                     key={t.id}
                     type="button"
@@ -199,6 +204,7 @@ export default function TemplatesPage() {
                   </button>
                 ))
               )}
+              {items ? <Pager page={listPage} pages={Math.ceil(items.length / LIST_PAGE)} onChange={setListPage} /> : null}
             </section>
 
             {selected !== null && (
