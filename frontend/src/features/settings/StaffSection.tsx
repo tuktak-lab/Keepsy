@@ -10,7 +10,7 @@ import { t } from '@/lib/i18n';
 // - 목록: GET /api/staff?includeInactive=true (삭제한 스탭은 빠짐, #537)
 // - 등록 POST /api/staff · 이름 · 잠긴 기능 허용 PATCH /api/staff/{staffId} · PIN 재설정 PUT /api/staff/{staffId}/pin
 // - 삭제 DELETE /api/staff/{staffId} (#537): 남은 확정 예약이 있으면 conflict 409와 예약 목록. 옮기거나 마감 · 취소한 뒤 다시 한다
-// 원장 스탭은 비활성화 · PIN 재설정(여기서) · 잠긴 기능 끄기를 할 수 없다. 원장 PIN은 「원장 PIN 재설정」(PUT /api/owner-pin)으로만 바꾼다.
+// 원장 스탭은 삭제 · PIN 재설정(여기서) · 잠긴 기능 끄기를 할 수 없다. 원장 PIN은 「원장 PIN 재설정」(PUT /api/owner-pin)으로만 바꾼다.
 
 type Staff = { id: number; name: string; owner: boolean; lockedFeatureAllowed: boolean; regularDaysOff: string[]; status: 'ACTIVE' | 'INACTIVE' };
 
@@ -85,7 +85,7 @@ export function StaffSection() {
   );
 }
 
-/** 스탭 한 줄: 이름 · 잠긴 기능 허용 · PIN 재설정 · 비활성화 */
+/** 스탭 한 줄: 이름 · 잠긴 기능 허용 · PIN 재설정 · 삭제 */
 function StaffRow(props: { staff: Staff; onChanged: (patch: Partial<Staff>) => void; onBlocked: (items: PushedReservation[]) => void; onDeactivated: () => void }) {
   const { staff: s } = props;
   const active = s.status === 'ACTIVE';
