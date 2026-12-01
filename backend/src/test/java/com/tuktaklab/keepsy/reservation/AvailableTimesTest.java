@@ -49,6 +49,22 @@ class AvailableTimesTest {
     }
 
     @Test
+    void 영업_24시간이면_00시부터_자정에_끝나는_시각까지_나오고_자정에_끝나는_예약과도_겹침을_본다() {
+        Optional<OpeningHours> allDay =
+                Optional.of(new OpeningHours(LocalTime.MIDNIGHT, LocalTime.MIDNIGHT));
+        List<Booking> bookings =
+                List.of(booking(t(23, 0), LocalTime.MIDNIGHT, ReservationStatus.CONFIRMED));
+
+        assertThat(AvailableTimes.startTimes(allDay, false, List.of(), 60))
+                .hasSize(47)
+                .startsWith(t(0, 0))
+                .endsWith(t(23, 0));
+        assertThat(AvailableTimes.startTimes(allDay, false, bookings, 60))
+                .contains(t(22, 0))
+                .doesNotContain(t(22, 30), t(23, 0));
+    }
+
+    @Test
     void 끝나는_시각에_바로_다음_예약은_가능하다() {
         List<Booking> bookings = List.of(booking(t(12, 0), t(13, 0), ReservationStatus.CONFIRMED));
 

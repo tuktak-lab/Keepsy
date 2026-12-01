@@ -18,10 +18,4 @@ public class StaffQueryService {
         return staffRepository.findByShopIdAndStatusOrderByOwnerDescIdAsc(
                 shopId, StaffStatus.ACTIVE);
     }
-
-    /** 비활성 포함 (스탭 관리 화면용) */
-    @Transactional(readOnly = true)
-    public List<Staff> allStaff(long shopId) {
-        return staffRepository.findByShopIdOrderByStatusAscOwnerDescIdAsc(shopId);
-    }
 }

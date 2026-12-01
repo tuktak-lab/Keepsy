@@ -19,10 +19,13 @@ public final class AvailableTimes {
 
     private AvailableTimes() {}
 
-    /** 그날 영업시간. 정기 휴무 요일이면 호출하는 쪽이 {@code Optional.empty()}를 넘긴다 (FR-SET-01). */
+    /**
+     * 그날 영업시간. 정기 휴무 요일이면 호출하는 쪽이 {@code Optional.empty()}를 넘긴다 (FR-SET-01). 종료 00:00은 자정(24:00)이다.
+     * 24시간 영업은 00:00 · 00:00 (#537)
+     */
     public record OpeningHours(LocalTime open, LocalTime close) {
         public OpeningHours {
-            if (!open.isBefore(close)) {
+            if (toMinutes(open) >= endMinutes(close)) {
                 throw new IllegalArgumentException("영업 시작은 종료보다 빨라야 한다: " + open + "~" + close);
             }
         }
@@ -48,7 +51,7 @@ public final class AvailableTimes {
             return result;
         }
         int open = toMinutes(hours.get().open());
-        int close = toMinutes(hours.get().close());
+        int close = endMinutes(hours.get().close());
         // 영업 시작이 30분 단위가 아니면 다음 30분 칸부터 연다
         int first = (open + SLOT_MINUTES - 1) / SLOT_MINUTES * SLOT_MINUTES;
         for (int start = first; start + minutes <= close; start += SLOT_MINUTES) {
@@ -73,7 +76,7 @@ public final class AvailableTimes {
     private static boolean overlaps(int start, int end, List<Booking> bookings) {
         for (Booking b : bookings) {
             if (b.status().occupiesTime()
-                    && start < toMinutes(b.end())
+                    && start < endMinutes(b.end())
                     && toMinutes(b.start()) < end) {
                 return true;
             }
@@ -83,5 +86,11 @@ public final class AvailableTimes {
 
     private static int toMinutes(LocalTime time) {
         return time.getHour() * 60 + time.getMinute();
+    }
+
+    /** 끝나는 시각. 00:00은 그날 자정(24:00)으로 본다. 길이가 0인 예약 · 영업시간은 없으므로 시작 00:00과 헷갈리지 않는다 */
+    private static int endMinutes(LocalTime time) {
+        int m = toMinutes(time);
+        return m == 0 ? 24 * 60 : m;
     }
 }

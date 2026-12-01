@@ -91,4 +91,18 @@ class ShopInfoChangeTest {
         assertThat(shop.withinOpeningHours(MON.atTime(17, 0), MON.plusDays(1).atTime(0, 0)))
                 .isFalse();
     }
+
+    @Test
+    void 영업_24시간은_00시_00시로_저장하고_자정까지_안으로_본다() {
+        List<OpeningHours> hours = week();
+        hours.set(0, new OpeningHours(MONDAY, LocalTime.MIDNIGHT, LocalTime.MIDNIGHT));
+        shop.changeInfo("모의 네일", null, null, null, hours);
+
+        assertThat(shop.openingHours().get(0).allDay()).isTrue();
+        assertThat(shop.withinOpeningHours(MON.atTime(0, 0), MON.atTime(1, 0))).isTrue();
+        assertThat(shop.withinOpeningHours(MON.atTime(23, 0), MON.plusDays(1).atTime(0, 0)))
+                .isTrue();
+        assertThat(shop.withinOpeningHours(MON.atTime(23, 30), MON.plusDays(1).atTime(0, 30)))
+                .isFalse();
+    }
 }

@@ -17,6 +17,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -101,12 +102,12 @@ class StaffController {
         commandService.resetOwnerPin(shopSession.shopId(), req.password(), req.pin());
     }
 
-    /** 스탭 비활성화 (FR-ACC-04, F34). 원장 PIN. 남은 확정 예약이 있으면 conflict와 그 목록 */
+    /** 스탭 삭제 (FR-ACC-04, F34, #537). 원장 PIN. 남은 확정 예약이 있으면 conflict와 그 목록 */
     @RequireFeature(FeatureKey.OWNER_PIN)
-    @PostMapping("/api/staff/{staffId}/deactivate")
+    @DeleteMapping("/api/staff/{staffId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void deactivate(@PathVariable long staffId) {
-        commandService.deactivate(shopSession.shopId(), staffId);
+    void delete(@PathVariable long staffId) {
+        commandService.delete(shopSession.shopId(), staffId);
     }
 
     /** 스탭 수정 (FR-ACC-03, FR-SET-07). 원장 PIN. 정기 휴무로 밀리는 확정 예약을 돌려주고 자동 취소하지 않는다 (F12) */
@@ -149,11 +150,11 @@ class StaffController {
                 .toList();
     }
 
-    /** 스탭 관리 화면용, 비활성 포함 (FR-ACC-04, FR-SET-05). 원장 PIN */
+    /** 스탭 관리 화면용 (FR-ACC-04, FR-SET-05). 원장 PIN. 삭제한 스탭은 빠진다 (#537). 파라미터는 화면 호환으로 남겨 둔다 */
     @RequireFeature(FeatureKey.OWNER_PIN)
     @GetMapping(value = "/api/staff", params = "includeInactive=true")
     List<StaffDetail> allStaff() {
-        return queryService.allStaff(shopSession.shopId()).stream()
+        return queryService.activeStaff(shopSession.shopId()).stream()
                 .map(s ->
                         new StaffDetail(
                                 s.getId(),

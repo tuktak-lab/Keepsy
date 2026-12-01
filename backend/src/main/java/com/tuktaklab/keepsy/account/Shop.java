@@ -11,6 +11,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import java.time.DayOfWeek;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Arrays;
@@ -225,8 +226,12 @@ public class Shop {
         return changed;
     }
 
-    /** 한 요일의 영업시간. 정기 휴무면 open · close가 null */
-    public record OpeningHours(DayOfWeek dayOfWeek, LocalTime open, LocalTime close) {}
+    /** 한 요일의 영업시간. 정기 휴무면 open · close가 null, 24시간 영업이면 00:00 · 00:00 (#537) */
+    public record OpeningHours(DayOfWeek dayOfWeek, LocalTime open, LocalTime close) {
+        public boolean allDay() {
+            return LocalTime.MIDNIGHT.equals(open) && LocalTime.MIDNIGHT.equals(close);
+        }
+    }
 
     /** 월요일부터 일요일까지 7개 (CONTRACTS 6장 GET /api/shop, F20). 시작 · 종료 중 하나만 있으면 휴무로 본다 */
     public List<OpeningHours> openingHours() {
@@ -257,7 +262,8 @@ public class Shop {
      *
      * @param phone 비었으면 null로 저장 (senderNumber · unsubscribeNumber도 같음)
      * @param hours 요일 7개를 한 번씩. open · close 둘 다 null이면 정기 휴무
-     * @throws ApiException 요일이 빠지거나 겹침, 하나만 null, 30분 단위가 아님, open ≥ close이면 {@code invalid}
+     * @throws ApiException 요일이 빠지거나 겹침, 하나만 null, 30분 단위가 아님, open ≥ close(24시간 영업 00:00 · 00:00은
+     *     제외)이면 {@code invalid}
      */
     void changeInfo(
             String name,
@@ -282,7 +288,7 @@ public class Shop {
             if (!onUnit(h.open()) || !onUnit(h.close())) {
                 throw fieldInvalid(field, "영업시간은 30분 단위입니다");
             }
-            if (!h.open().isBefore(h.close())) {
+            if (!h.allDay() && !h.open().isBefore(h.close())) {
                 throw fieldInvalid(field, "영업 시작은 종료보다 빨라야 합니다");
             }
         }
@@ -298,14 +304,16 @@ public class Shop {
     /**
      * 예약이 지금 영업시간 안에 시작부터 종료까지 드는지. 예약 가능 시간 계산과 같은 기준이다 (FR-RSV-04, F39)
      *
-     * @return 정기 휴무 요일이거나, 날을 넘기거나, 영업시간 밖으로 나가면 false
+     * @return 정기 휴무 요일이거나, 날을 넘기거나, 영업시간 밖으로 나가면 false. 24시간 영업이면 자정(다음 날 00:00)까지 든다
      */
     boolean withinOpeningHours(LocalDateTime start, LocalDateTime end) {
         OpeningHours h = openingHours().get(start.getDayOfWeek().ordinal());
-        return h.open() != null
-                && start.toLocalDate().equals(end.toLocalDate())
-                && !start.toLocalTime().isBefore(h.open())
-                && !end.toLocalTime().isAfter(h.close());
+        if (h.open() == null) {
+            return false;
+        }
+        LocalDate day = start.toLocalDate();
+        LocalDateTime close = h.allDay() ? day.plusDays(1).atStartOfDay() : day.atTime(h.close());
+        return !start.isBefore(day.atTime(h.open())) && !end.isAfter(close);
     }
 
     private void setHours(DayOfWeek day, LocalTime open, LocalTime close) {

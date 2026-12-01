@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -27,12 +27,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * POST /api/staff/{staffId}/deactivate 스탭 비활성화 (Keepsy #23, CONTRACTS 6장 ACC, FR-ACC-04, F34). 실제
+ * DELETE /api/staff/{staffId} 스탭 삭제 (Keepsy #23 · #537, CONTRACTS 6장 ACC, FR-ACC-04, F34). 실제
  * MySQL에서 돈다. 모의 데이터만 쓴다.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-class StaffDeactivateTest {
+class StaffDeleteTest {
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
@@ -69,9 +69,8 @@ class StaffDeactivateTest {
         return session;
     }
 
-    private ResultActions deactivate(long staffId) throws Exception {
-        return mvc.perform(
-                post("/api/staff/{id}/deactivate", staffId).session(session(true)).with(csrf()));
+    private ResultActions remove(long staffId) throws Exception {
+        return mvc.perform(delete("/api/staff/{id}", staffId).session(session(true)).with(csrf()));
     }
 
     private String staffStatus(long staffId) {
@@ -79,14 +78,14 @@ class StaffDeactivateTest {
     }
 
     @Test
-    void 확정_예약이_없으면_204이고_비활성이_된다_다시_불러도_204() throws Exception {
+    void 확정_예약이_없으면_204이고_삭제_상태가_된다_다시_불러도_204() throws Exception {
         long note = data.customer(shop, false, null);
         // 취소 · 노쇼 · 완료 예약만 있으면 막지 않는다
         reservation(staff, note, LocalDateTime.now().plusDays(1), "CANCELED");
         reservation(staff, note, LocalDateTime.now().minusDays(1), "NO_SHOW");
         reservation(staff, note, LocalDateTime.now().minusDays(2), "COMPLETED");
 
-        deactivate(staff).andExpect(status().isNoContent());
+        remove(staff).andExpect(status().isNoContent());
         assertThat(staffStatus(staff)).isEqualTo("INACTIVE");
         // 기록은 그대로 남는다
         assertThat(
@@ -96,7 +95,7 @@ class StaffDeactivateTest {
                                 staff))
                 .isEqualTo(3);
 
-        deactivate(staff).andExpect(status().isNoContent());
+        remove(staff).andExpect(status().isNoContent());
     }
 
     @Test
@@ -108,7 +107,7 @@ class StaffDeactivateTest {
         long noCustomer = reservation(staff, null, future, "CONFIRMED");
         reservation(owner, null, future, "CONFIRMED");
 
-        deactivate(staff)
+        remove(staff)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("conflict"))
                 .andExpect(
@@ -123,13 +122,13 @@ class StaffDeactivateTest {
     void 원장은_invalid_다른_매장_스탭은_not_found_원장_PIN이_없으면_owner_pin_required() throws Exception {
         long otherShopStaff = data.staff(data.shop(), "ACTIVE", false);
 
-        deactivate(owner)
+        remove(owner)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("invalid"));
-        deactivate(otherShopStaff)
+        remove(otherShopStaff)
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("not_found"));
-        mvc.perform(post("/api/staff/{id}/deactivate", staff).session(session(false)).with(csrf()))
+        mvc.perform(delete("/api/staff/{id}", staff).session(session(false)).with(csrf()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("owner_pin_required"));
 
