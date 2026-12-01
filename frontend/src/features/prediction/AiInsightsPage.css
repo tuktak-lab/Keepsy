@@ -47,6 +47,9 @@ a{color:#7A4450;text-decoration:none}
 .ihead{padding:10px 20px;cursor:default;border-top:0;font-size:12px;font-weight:600;color:#6B605B}
 .ihead:hover{background:transparent}
 .ihead + .irow{border-top:1px solid #E6DDD5}
+/* 5명보다 적은 페이지의 빈칸: 행 하나(사진 56px + 위아래 14px + 윗줄 1px)만큼 높이를 차지한다 (#540) */
+.irow-empty{min-height:85px;box-sizing:border-box;cursor:default}
+.irow-empty:hover{background:transparent}
 .thumb{width:56px;height:56px;border-radius:8px;overflow:hidden;background:#EFE8E2;display:flex;align-items:center;justify-content:center;font-size:12px;color:#4A3F3B}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .c-name{display:flex;flex-direction:column;gap:3px;min-width:0}

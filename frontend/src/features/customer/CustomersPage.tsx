@@ -12,10 +12,10 @@ import { t } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/messages/ko';
 import { AreaError, errorText } from './detail/common';
 
-// 고객 목록 · 검색 · 필터 (FR-CUS-02). GET /api/customers, 20건씩.
+// 고객 목록 · 검색 · 필터 (FR-CUS-02). GET /api/customers, 7건씩 (F86, #540).
 // 데모의 누적 결제액 · 시술 카테고리 · 예측 상태 칸은 목록 API 응답에 없어 뺐다 (필터로는 쓴다).
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 7;
 
 const CATEGORIES: [Category, MessageKey][] = [
   ['NAIL', 'category.nail'],
@@ -147,11 +147,10 @@ export default function CustomersPage() {
           </div>
         </div>
 
-        <div className="row" style={{ gap: '8px' }} data-guide="customers-search">
+        <div className="row cl-search" style={{ gap: '8px' }} data-guide="customers-search">
           <input
             type="search"
             className="fld"
-            style={{ flex: '1 1 260px', width: 'auto' }}
             placeholder={t('customer.list.searchPlaceholder')}
             aria-label={t('customer.list.searchLabel')}
             value={q}
