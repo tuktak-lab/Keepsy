@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.tuktaklab.keepsy.common.security.ShopSession;
+import com.tuktaklab.keepsy.common.time.TimeConfig;
 import com.tuktaklab.keepsy.support.TestShopData;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -285,5 +286,103 @@ class StaffAnalyticsTest {
         mvc.perform(get("/api/analytics/staff").param("period", "THIS_MONTH").session(staffPin))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("owner_pin_required"));
+    }
+
+    /** 방문 하나와 담당 스탭별 시술 하나씩 (예약 없이) */
+    private void served(Long customer, LocalDate date, String source, long... staffIds) {
+        long v = visit(customer, date.toString(), source);
+        for (long s : staffIds) {
+            service(v, null, s);
+        }
+    }
+
+    private static LocalDate d(String date) {
+        return LocalDate.parse(date);
+    }
+
+    /**
+     * 60일 재방문 (#576). 6월(30일)을 지정하면 관찰 종료일이 6월인 기준 방문(4/2 ~ 5/1)을 평가하고, 직전 기간은 5/2 ~ 5/31(기준 방문 3/3
+     * ~ 4/1)이다.
+     */
+    @Test
+    void 육십일_재방문은_스탭_고객마다_가장_이른_기준_방문으로_센다() throws Exception {
+        long k1 = data.customer(shop, false, null);
+        served(k1, d("2026-04-10"), "NORMAL", a); // 기준
+        served(k1, d("2026-04-20"), "NORMAL", a); // 같은 조합의 두 번째 기준 방문 → 한 번만 평가
+        served(k1, d("2026-05-20"), "NORMAL", a); // 40일째 같은 스탭 → 매장 · 같은 스탭 재방문
+        long k2 = data.customer(shop, false, null);
+        served(k2, d("2026-04-10"), "NORMAL", a);
+        served(k2, d("2026-06-09"), "NORMAL", b); // 60일째 다른 스탭 → 매장 재방문만
+        long k3 = data.customer(shop, false, null);
+        served(k3, d("2026-04-10"), "NORMAL", a);
+        served(k3, d("2026-06-10"), "NORMAL", a); // 61일째 → 재방문 아님
+        long k4 = data.customer(shop, false, null);
+        served(k4, d("2026-04-15"), "NORMAL", a, b); // 공동 시술: A · B 각각 기준 방문
+        served(k4, d("2026-05-01"), "NORMAL", b); // A에게는 매장 재방문, B에게는 같은 스탭 재방문
+        long k5 = data.customer(shop, false, null);
+        served(k5, d("2026-04-10"), "NORMAL", a);
+        served(k5, d("2026-05-01"), "IMPORT", a); // 가져온 방문은 재방문이 아니다
+        served(data.customer(shop, false, null), d("2026-04-10"), "IMPORT", a); // 기준도 아니다
+        served(null, d("2026-04-10"), "NORMAL", a); // 고객 없는 방문은 평가하지 않는다
+        long k6 = data.customer(shop, false, null);
+        served(k6, d("2026-03-15"), "NORMAL", a); // 직전 기간 기준
+        served(k6, d("2026-04-01"), "NORMAL", a); // 직전 기간 재방문. 4/1은 이번 기준 범위 밖
+
+        mvc.perform(
+                        get("/api/analytics/staff")
+                                .param("period", "CUSTOM")
+                                .param("from", "2026-06-01")
+                                .param("to", "2026-06-30")
+                                .session(session(true)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.observationDays").value(60))
+                .andExpect(jsonPath("$.previousFrom").value("2026-05-02"))
+                .andExpect(jsonPath("$.previousTo").value("2026-05-31"))
+                .andExpect(jsonPath("$.staff.length()").value(4)) // 실적 없는 삭제 스탭은 빠진다
+                .andExpect(jsonPath("$.staff[0].revisit.evaluatedCount").value(0))
+                .andExpect(jsonPath("$.staff[1].id").value(a))
+                .andExpect(jsonPath("$.staff[1].revisit.evaluatedCount").value(5))
+                .andExpect(jsonPath("$.staff[1].revisit.shopRevisitCount").value(3))
+                .andExpect(jsonPath("$.staff[1].revisit.sameStaffRevisitCount").value(1))
+                .andExpect(jsonPath("$.staff[1].previousRevisit.evaluatedCount").value(1))
+                .andExpect(jsonPath("$.staff[1].previousRevisit.shopRevisitCount").value(1))
+                .andExpect(jsonPath("$.staff[1].previousRevisit.sameStaffRevisitCount").value(1))
+                .andExpect(jsonPath("$.staff[2].id").value(b))
+                .andExpect(jsonPath("$.staff[2].revisit.evaluatedCount").value(1))
+                .andExpect(jsonPath("$.staff[2].revisit.shopRevisitCount").value(1))
+                .andExpect(jsonPath("$.staff[2].revisit.sameStaffRevisitCount").value(1))
+                .andExpect(jsonPath("$.staff[2].previousRevisit.evaluatedCount").value(0));
+    }
+
+    /** 관찰이 끝나지 않은 기준 방문은 빼고, 진행 중인 기간은 어제까지의 길이로 직전 기간을 잡는다. 날짜가 오늘 기준이라 다른 시드와 섞이지 않게 새 매장을 쓴다 */
+    @Test
+    void 진행_중인_기간은_어제까지만_평가하고_같은_길이로_비교한다() throws Exception {
+        shop = data.shop();
+        owner = data.staff(shop, "ACTIVE", true);
+        LocalDate today = LocalDate.now(TimeConfig.ZONE);
+        served(data.customer(shop, false, null), today.minusDays(61), "NORMAL", owner); // 관찰 종료 어제
+        served(
+                data.customer(shop, false, null),
+                today.minusDays(60),
+                "NORMAL",
+                owner); // 관찰 종료 오늘 → 빼기
+
+        mvc.perform(
+                        get("/api/analytics/staff")
+                                .param("period", "CUSTOM")
+                                .param("from", today.minusDays(9).toString())
+                                .param("to", today.plusDays(5).toString())
+                                .session(session(true)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.previousFrom").value(today.minusDays(18).toString()))
+                .andExpect(jsonPath("$.previousTo").value(today.minusDays(10).toString()))
+                .andExpect(jsonPath("$.staff[0].revisit.evaluatedCount").value(1))
+                .andExpect(jsonPath("$.staff[0].revisit.shopRevisitCount").value(0));
+
+        // 평가할 날이 없는 오늘: 직전 기간은 어제 하루, 평가 대상 0
+        mvc.perform(get("/api/analytics/staff").param("period", "TODAY").session(session(true)))
+                .andExpect(jsonPath("$.previousFrom").value(today.minusDays(1).toString()))
+                .andExpect(jsonPath("$.previousTo").value(today.minusDays(1).toString()))
+                .andExpect(jsonPath("$.staff[0].revisit.evaluatedCount").value(0));
     }
 }
