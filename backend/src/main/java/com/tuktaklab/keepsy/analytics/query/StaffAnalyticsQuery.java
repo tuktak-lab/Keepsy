@@ -33,6 +33,8 @@ public class StaffAnalyticsQuery {
 
     /**
      * @param revenue 이 스탭 혼자 담당한 결제의 합 (공동 시술 매출은 나누지 않는다)
+     * @param jointRevenue 이 스탭이 참여한 공동 시술 결제의 합 (나누지 않은 전액. 참여 스탭마다 같은 결제가 들어가므로 스탭끼리 더하지 않는다)
+     * @param jointPaymentCount 이 스탭이 참여한 공동 시술 결제 수
      * @param customerCount 고객 없는 방문은 빠진다 (E3)
      * @param previousRevisit 직전 기간의 60일 재방문
      */
@@ -42,6 +44,8 @@ public class StaffAnalyticsQuery {
             boolean owner,
             String status,
             long revenue,
+            long jointRevenue,
+            long jointPaymentCount,
             long serviceCount,
             long visitCount,
             long customerCount,
@@ -85,7 +89,7 @@ public class StaffAnalyticsQuery {
      * 시술의 예약이 바뀐 경우) 그 방문 전체 시술의 스탭으로 다시 찾는다. 결제 단위로 먼저 센 뒤 더해 한 결제를 두 번 더하지 않는다. 매출 조건은 매장 기본 지표와
      * 같다 (F24, {@link ShopSummaryQuery}).
      */
-    private static final String REVENUE_SQL =
+    private static final String OWNERS_CTE =
             "WITH p AS (SELECT id, visit_id, reservation_id, amount FROM payment"
                     + "   WHERE shop_id = :shopId AND canceled = FALSE"
                     + "   AND paid_at >= :fromAt AND paid_at < :toExclusiveAt),"
@@ -96,12 +100,27 @@ public class StaffAnalyticsQuery {
                     + "   UNION ALL SELECT DISTINCT p.id, vs.staff_id FROM p"
                     + "   JOIN visit_service vs ON vs.visit_id = p.visit_id"
                     + "   WHERE vs.staff_id IS NOT NULL"
-                    + "   AND p.id NOT IN (SELECT payment_id FROM matched)),"
-                    + " per_payment AS (SELECT p.amount, LEAST(COUNT(o.staff_id), 2) AS kind,"
+                    + "   AND p.id NOT IN (SELECT payment_id FROM matched))";
+
+    private static final String REVENUE_SQL =
+            OWNERS_CTE
+                    + ", per_payment AS (SELECT p.amount, LEAST(COUNT(o.staff_id), 2) AS kind,"
                     + "   CASE WHEN COUNT(o.staff_id) = 1 THEN MIN(o.staff_id) END AS solo_staff_id"
                     + "   FROM p LEFT JOIN owners o ON o.payment_id = p.id GROUP BY p.id, p.amount)"
                     + " SELECT kind, solo_staff_id AS staff_id, SUM(amount) AS amount"
                     + " FROM per_payment GROUP BY kind, solo_staff_id";
+
+    /**
+     * 공동 시술 결제(담당 2명 이상)를 참여 스탭마다 센다 (Keepsy #574). 금액은 나누지 않은 전액이라 스탭끼리 더하면 공동 시술 매출보다 커진다. 담당을 찾는
+     * 규칙은 {@link #REVENUE_SQL}과 같다.
+     */
+    private static final String JOINT_SQL =
+            OWNERS_CTE
+                    + ", joint AS (SELECT payment_id FROM owners GROUP BY payment_id"
+                    + "   HAVING COUNT(*) >= 2)"
+                    + " SELECT o.staff_id, SUM(p.amount) AS amount, COUNT(*) AS payment_count"
+                    + " FROM joint j JOIN owners o ON o.payment_id = j.payment_id"
+                    + " JOIN p ON p.id = j.payment_id GROUP BY o.staff_id";
 
     /** 방문일 기준, CSV로 가져온 방문 제외 (FR-CUS-13). 공동 시술은 참여 스탭마다 센다 */
     private static final String WORK_SQL =
@@ -156,6 +175,16 @@ public class StaffAnalyticsQuery {
                     }
                 });
 
+        Map<Long, long[]> jointByStaff = new HashMap<>();
+        jdbc.query(
+                JOINT_SQL,
+                p,
+                rs -> {
+                    jointByStaff.put(
+                            rs.getLong("staff_id"),
+                            new long[] {rs.getLong("amount"), rs.getLong("payment_count")});
+                });
+
         Map<Long, long[]> workByStaff = new HashMap<>();
         jdbc.query(
                 WORK_SQL,
@@ -179,10 +208,12 @@ public class StaffAnalyticsQuery {
                     long id = rs.getLong("id");
                     String status = rs.getString("status");
                     Long revenue = revenueByStaff.get(id);
+                    long[] joint = jointByStaff.get(id);
                     long[] work = workByStaff.get(id);
                     Revisit revisit = revisits.getOrDefault(id, Revisit.NONE);
                     if (!"ACTIVE".equals(status)
                             && revenue == null
+                            && joint == null
                             && work == null
                             && revisit == Revisit.NONE) {
                         return;
@@ -194,6 +225,8 @@ public class StaffAnalyticsQuery {
                                     rs.getBoolean("owner"),
                                     status,
                                     revenue == null ? 0 : revenue,
+                                    joint == null ? 0 : joint[0],
+                                    joint == null ? 0 : joint[1],
                                     work == null ? 0 : work[0],
                                     work == null ? 0 : work[1],
                                     work == null ? 0 : work[2],
