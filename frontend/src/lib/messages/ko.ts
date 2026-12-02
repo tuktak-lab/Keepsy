@@ -21,6 +21,7 @@ export const ko = {
   'shell.topbar.searchLabel': '기능 검색',
   'shell.topbar.pinActive': '{name} PIN 인증 중',
   'shell.topbar.lock': '잠금',
+  'shell.topbar.lockHint': '잠금 시, 추가 조작이 제한됩니다.',
   'shell.topbar.pinRemaining': 'PIN 인증 남은 시간 {time}',
   'shell.topbar.extend': '연장',
   'shell.topbar.extendHint': '지금부터 10분으로 다시 늘려요',

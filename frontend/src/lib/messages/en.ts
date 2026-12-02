@@ -21,6 +21,7 @@ export const en: Record<MessageKey, string> = {
   'shell.topbar.searchLabel': 'Search features',
   'shell.topbar.pinActive': '{name} · PIN verified',
   'shell.topbar.lock': 'Lock',
+  'shell.topbar.lockHint': 'Locking restricts further actions.',
   'shell.topbar.pinRemaining': 'PIN expires in {time}',
   'shell.topbar.extend': 'Extend',
   'shell.topbar.extendHint': 'Reset to 10 minutes from now',

@@ -14,6 +14,67 @@ import { UsageGuideButton } from './UsageGuideButton';
 // - 현재 근무자 크게 표시 · [근무자 전환] · [로그아웃] (FR-ACC-10)
 // - PIN 인증 중이면 인증 스탭 이름 · 남은 시간 · [연장] · [잠금] (FR-ACC-08, F82 · #545)
 
+const divider = { width: '1px', height: '16px', background: 'rgba(122,68,80,0.22)', flex: 'none' } as const;
+const pillBtn = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '5px',
+  height: '24px',
+  padding: '0 11px',
+  borderRadius: '999px',
+  font: "500 12px 'Noto Sans KR', sans-serif",
+  cursor: 'pointer',
+} as const;
+
+/** [잠금]. 마우스를 올리거나 포커스하면 아래에 안내 말풍선 (상단바라 위에는 자리가 없다) */
+function LockButton() {
+  const [tip, setTip] = useState(false);
+  return (
+    <span style={{ position: 'relative', display: 'inline-flex' }} onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}>
+      <button
+        type="button"
+        onClick={() => void lockPin()}
+        onFocus={() => setTip(true)}
+        onBlur={() => setTip(false)}
+        aria-label={t('shell.topbar.lock')}
+        aria-describedby="kp-lock-tip"
+        style={{ ...pillBtn, width: '28px', padding: 0, justifyContent: 'center', border: 0, background: 'linear-gradient(180deg, #8c5262 0%, #74404c 100%)', color: '#fff', boxShadow: '0 4px 10px -4px rgba(122,68,80,0.5)' }}
+      >
+        {/* 자물쇠 (Lucide lock, ISC) */}
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect width="16" height="11" x="4" y="11" rx="2" />
+          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </svg>
+      </button>
+      <span
+        id="kp-lock-tip"
+        role="tooltip"
+        style={{
+          position: 'absolute',
+          top: 'calc(100% + 10px)',
+          right: 0,
+          zIndex: 50,
+          padding: '7px 12px',
+          borderRadius: '10px',
+          background: 'rgba(255,255,255,0.92)',
+          boxShadow: '0 0 0 1px rgba(150,100,108,0.12), 0 8px 20px -6px rgba(150,90,100,0.3)',
+          font: "400 12px 'Noto Sans KR', sans-serif",
+          color: '#6B605B',
+          whiteSpace: 'nowrap',
+          pointerEvents: 'none',
+          opacity: tip ? 1 : 0,
+          transform: tip ? 'translateY(0)' : 'translateY(-2px)',
+          transition: 'opacity .15s, transform .15s',
+        }}
+      >
+        {t('shell.topbar.lockHint')}
+        {/* 말풍선 꼬리 */}
+        <span aria-hidden="true" style={{ position: 'absolute', top: '-5px', right: '22px', width: '10px', height: '10px', background: 'rgba(255,255,255,0.92)', transform: 'rotate(45deg)', boxShadow: '-1px -1px 0 0 rgba(150,100,108,0.12)' }} />
+      </span>
+    </span>
+  );
+}
+
 /** PIN 인증 남은 시간 (1초마다). 만료되면 lib/session의 타이머가 세션을 다시 읽어 표시를 내린다 */
 function PinCountdown(props: { expiresAt: string }) {
   const [now, setNow] = useState(() => Date.now());
@@ -169,9 +230,9 @@ export function Topbar() {
           style={{
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '8px',
+            gap: '10px',
             height: '32px',
-            padding: '0 6px 0 12px',
+            padding: '0 4px 0 12px',
             borderRadius: '999px',
             background: 'rgba(255,255,255,0.55)',
             border: '1px solid rgba(255,255,255,0.9)',
@@ -192,39 +253,21 @@ export function Topbar() {
             {t('shell.topbar.pinActive', { name: session.pinStaff.name })}
           </span>
           {session.pinExpiresAt ? <PinCountdown expiresAt={session.pinExpiresAt} /> : null}
+          <span style={divider} aria-hidden="true" />
           <button
             type="button"
             onClick={() => void extendPin()}
             title={t('shell.topbar.extendHint')}
-            style={{
-              height: '24px',
-              padding: '0 10px',
-              border: '1px solid #EBD9D5',
-              borderRadius: '999px',
-              background: '#fff',
-              color: '#7A4450',
-              font: "500 12px 'Noto Sans KR', sans-serif",
-              cursor: 'pointer',
-            }}
+            style={{ ...pillBtn, border: '1px solid #E3C9CE', background: 'rgba(255,255,255,0.7)', color: '#7A4450' }}
           >
+            {/* 시계 (Lucide clock, ISC) */}
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 6v6l4 2" />
+            </svg>
             {t('shell.topbar.extend')}
           </button>
-          <button
-            type="button"
-            onClick={() => void lockPin()}
-            style={{
-              height: '24px',
-              padding: '0 10px',
-              border: 0,
-              borderRadius: '999px',
-              background: '#7A4450',
-              color: '#fff',
-              font: "500 12px 'Noto Sans KR', sans-serif",
-              cursor: 'pointer',
-            }}
-          >
-            {t('shell.topbar.lock')}
-          </button>
+          <LockButton />
         </span>
       )}
       <span style={{ position: 'relative' }}>

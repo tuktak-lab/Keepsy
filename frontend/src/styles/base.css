@@ -839,7 +839,7 @@ img[alt='Keepsy'] {
   z-index: 30;
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 12px; /* 오른쪽 요소 사이. 검색은 margin-right:auto라 영향 없음 (#591) */
   padding: 0 40px;
   height: 92px;
   box-sizing: border-box;
@@ -876,7 +876,7 @@ img[alt='Keepsy'] {
 /* 태블릿 폭 (NFR-11, #493): 가로 스크롤 없이 로그아웃까지 보이게 간격을 줄이고 장식(프로필 원) · 가이드 글자를 숨긴다 */
 @media (max-width: 1100px) {
   .kp-top {
-    gap: 12px;
+    gap: 8px;
     padding: 0 20px;
   }
   .kp-top-avatar,
