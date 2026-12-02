@@ -265,8 +265,9 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
 
   const cards: [string, number, string][] = [
     [t('analytics.staff.total'), d.revenue, `${d.from} ~ ${d.to}`],
-    // 고른 직원 한 명의 매출 (혼자 담당한 결제의 합)
+    // 고른 직원 한 명의 매출: 혼자 담당한 결제의 합, 그리고 다른 직원과 함께 한 시술 결제의 전액 (나누지 않는다, 직원끼리 더하지 않는다)
     [t('analytics.staff.pickedRevenue', { name: picked?.name ?? '' }), picked?.revenue ?? 0, pctText(shareOf(picked?.revenue ?? 0, d.revenue))],
+    [t('analytics.staff.pickedJoint', { name: picked?.name ?? '' }), picked?.jointRevenue ?? 0, t('analytics.staff.pickedJointSub', { n: picked?.jointPaymentCount ?? 0 })],
     [t('analytics.staff.joint'), d.jointRevenue, pctText(shareOf(d.jointRevenue, d.revenue))],
     [t('analytics.staff.unattributed'), d.unattributedRevenue, pctText(shareOf(d.unattributedRevenue, d.revenue))],
   ];
@@ -294,7 +295,10 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
                   <div className={`pf-frow${dim(s) ? ' pf-dim' : ''}`} key={s.id} style={{ gridTemplateColumns: '110px 1fr 110px' }} onMouseEnter={() => setHover('c' + s.id)} onMouseLeave={() => setHover('')}>
                     <span className="pf-staff-name">{s.name}</span>
                     <Bar w={maxRevenue ? (s.revenue / maxRevenue) * 100 : 0} color={STAFF_COLOR} grown={grown} show={hover === 'c' + s.id} tip={<>{s.name} <b>{formatWon(s.revenue)}</b></>} />
-                    <b className="num" style={{ textAlign: 'right' }}>{formatWon(s.revenue)}</b>
+                    <span style={{ textAlign: 'right' }}>
+                      <b className="num">{formatWon(s.revenue)}</b>
+                      {s.jointRevenue ? <span className="num pf-note pf-joint-line">{t('analytics.staff.compareJoint', { amount: formatWon(s.jointRevenue) })}</span> : null}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -332,6 +336,7 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
                     <th>{t('analytics.staff.colName')}</th>
                     <th>{t('analytics.staff.colRevenue')}</th>
                     <th>{t('analytics.staff.colShare')}</th>
+                    <th>{t('analytics.staff.colJoint')}</th>
                     <th>{t('analytics.staff.colServices')}</th>
                     <th>{t('analytics.staff.colVisits')}</th>
                     <th>{t('analytics.staff.colCustomers')}</th>
@@ -343,6 +348,7 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
                       <td>{nameCell(s)}</td>
                       <td className="num">{formatWon(s.revenue)}</td>
                       <td className="num">{pctText(shareOf(s.revenue, d.revenue))}</td>
+                      <td className="num">{s.jointRevenue ? t('analytics.staff.jointCell', { amount: formatWon(s.jointRevenue), n: s.jointPaymentCount ?? 0 }) : '-'}</td>
                       <td className="num">{t('analytics.staff.cases', { n: s.serviceCount })}</td>
                       <td className="num">{t('analytics.staff.cases', { n: s.visitCount })}</td>
                       <td className="num">{t('common.persons', { n: s.customerCount })}</td>
@@ -356,6 +362,7 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
                 <li>{t('analytics.staff.note1')}</li>
                 <li>{t('analytics.staff.note2')}</li>
                 <li>{t('analytics.staff.note3')}</li>
+                <li>{t('analytics.staff.note4')}</li>
               </ul>
             </div>
           </section>

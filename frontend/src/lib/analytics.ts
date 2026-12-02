@@ -31,6 +31,9 @@ export type StaffRow = {
   status: string;
   /** 혼자 담당한 결제의 합 (공동 시술 매출은 나누지 않는다) */
   revenue: number;
+  /** 다른 직원과 함께 한 시술(공동 시술) 결제의 나누지 않은 전액 · 건수. 참여 직원마다 같은 결제가 들어가므로 직원끼리 더하지 않는다 (Keepsy #592) */
+  jointRevenue?: number;
+  jointPaymentCount?: number;
   serviceCount: number;
   visitCount: number;
   customerCount: number;
