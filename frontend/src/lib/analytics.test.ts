@@ -14,10 +14,9 @@ test('periodQuery: 고정 기간은 period만, 직접 지정은 날짜 검사', 
 const staffData = (over: Partial<StaffAnalytics> = {}): StaffAnalytics => ({
   from: '2026-12-01',
   to: '2026-12-31',
-  revenue: 100000,
+  revenue: 90000,
   attributedRevenue: 70000,
   jointRevenue: 20000,
-  unattributedRevenue: 10000,
   staff: [
     { id: 1, name: '원장', owner: true, status: 'ACTIVE', revenue: 50000, serviceCount: 3, visitCount: 2, customerCount: 2 },
     { id: 2, name: '스탭', owner: false, status: 'INACTIVE', revenue: 20000, serviceCount: 1, visitCount: 1, customerCount: 0 },
@@ -25,14 +24,14 @@ const staffData = (over: Partial<StaffAnalytics> = {}): StaffAnalytics => ({
   ...over,
 });
 
-test('revenueParts: 직원별 귀속 다음에 공동 · 미귀속, 합계가 매장 매출과 같다', () => {
+test('revenueParts: 직원별 귀속 다음에 공동 시술, 합계가 매장 매출과 같다', () => {
   const parts = revenueParts(staffData());
-  assert.deepEqual(parts.map((p) => p.kind), ['staff', 'staff', 'joint', 'unattributed']);
-  assert.equal(parts.reduce((a, p) => a + p.amount, 0), 100000);
+  assert.deepEqual(parts.map((p) => p.kind), ['staff', 'staff', 'joint']);
+  assert.equal(parts.reduce((a, p) => a + p.amount, 0), 90000);
 });
 
-test('revenueParts: 0원인 공동 · 미귀속 줄은 뺀다 (직원 줄은 0원이어도 남긴다)', () => {
-  const d = staffData({ revenue: 0, attributedRevenue: 0, jointRevenue: 0, unattributedRevenue: 0 });
+test('revenueParts: 0원인 공동 시술 줄은 뺀다 (직원 줄은 0원이어도 남긴다)', () => {
+  const d = staffData({ revenue: 0, attributedRevenue: 0, jointRevenue: 0 });
   d.staff = d.staff.map((s) => ({ ...s, revenue: 0 }));
   assert.deepEqual(revenueParts(d).map((p) => p.kind), ['staff', 'staff']);
 });
