@@ -509,7 +509,7 @@ export const en: Record<MessageKey, string> = {
   'customer.new.phoneFormat': 'The mobile number must be 11 digits starting with 010',
   'customer.new.needPrivacy': 'You can register a customer only after obtaining privacy consent',
   'customer.consent.privacy': 'Consent to collect and use personal information',
-  'customer.consent.privacyDesc': 'Your name, mobile number, and visit and treatment records are used for customer management and booking notices. They are destroyed after the shop\'s retention period ({years} years) has passed since your last visit.',
+  'customer.consent.privacyDesc': 'Your name, mobile number, and visit and treatment records are used for customer management and booking notices.\nThey are destroyed after the shop\'s retention period ({years} years) has passed since your last visit.',
   'customer.retention.baseVisit': 'Last visit',
   'customer.retention.baseResv': 'Last booking',
   'customer.retention.baseReg': 'Registered',
