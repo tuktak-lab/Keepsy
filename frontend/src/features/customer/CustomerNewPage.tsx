@@ -91,7 +91,8 @@ export default function CustomerNewPage() {
 
         <section className={styles.card} aria-labelledby="basic">
           <h2 id="basic" className={styles.cardTitle}>{t('customer.new.basic')}</h2>
-          <div className={styles.grid}>
+          {/* 이름 · 휴대폰 · 성별 / 출생 연도 · 유입 경로 (#606) */}
+          <div className={styles.basicGrid}>
             <label className={styles.field}>
               <span className={styles.label}>
                 {t('customer.new.name')} <em>{t('customer.required')}</em>
@@ -116,12 +117,13 @@ export default function CustomerNewPage() {
               {fieldError('phone')}
             </label>
             <div className={styles.field}>
-              <span className={styles.label}>{t('customer.new.gender')}</span>
-              <div className={styles.segment} role="radiogroup" aria-label={t('customer.new.gender')}>
+              <span className={styles.label} id="gender-label">{t('customer.new.gender')}</span>
+              <div className={styles.radios} role="radiogroup" aria-labelledby="gender-label">
                 {([['', 'customer.new.notSelected'], ...GENDERS] as [Gender | '', MessageKey][]).map(([value, label]) => (
-                  <button key={value} type="button" role="radio" aria-checked={gender === value} onClick={() => setGender(value)}>
+                  <label key={value} className={styles.radio}>
+                    <input type="radio" name="gender" checked={gender === value} onChange={() => setGender(value)} />
                     {t(label)}
-                  </button>
+                  </label>
                 ))}
               </div>
             </div>
@@ -185,14 +187,15 @@ export default function CustomerNewPage() {
               </label>
             ))}
             <div className={styles.methodBox}>
-              <span className={styles.label}>
+              <span className={styles.label} id="method-label">
                 {t('customer.new.method')} <em>{t('customer.required')}</em>
               </span>
-              <div className={styles.segment} role="radiogroup" aria-label={t('customer.new.method')}>
+              <div className={styles.radios} role="radiogroup" aria-labelledby="method-label">
                 {CONSENT_METHODS.map(([value, label]) => (
-                  <button key={value} type="button" role="radio" aria-checked={method === value} onClick={() => setMethod(value)}>
+                  <label key={value} className={styles.radio}>
+                    <input type="radio" name="consentMethod" checked={method === value} onChange={() => setMethod(value)} />
                     {t(label)}
-                  </button>
+                  </label>
                 ))}
               </div>
             </div>

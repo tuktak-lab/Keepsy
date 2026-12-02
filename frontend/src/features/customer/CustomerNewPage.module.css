@@ -54,10 +54,22 @@
   color: var(--ink);
 }
 
-.grid {
+/* 기본 정보: 이름 · 휴대폰 · 성별 / 출생 연도 · 유입 경로 (#606) */
+.basicGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-  gap: 16px 20px;
+  /* 입력칸이 너무 길지 않게 열 폭은 최대 300px (성별 라디오 4개가 한 줄에 드는 폭) */
+  grid-template-columns: repeat(3, minmax(0, 300px));
+  gap: 18px 28px;
+}
+@media (max-width: 1000px) {
+  .basicGrid {
+    grid-template-columns: repeat(2, minmax(0, 300px));
+  }
+}
+@media (max-width: 600px) {
+  .basicGrid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .field {
@@ -113,35 +125,36 @@
   color: #8a2f3f;
 }
 
-/* 하나만 고르는 버튼 묶음 (성별 · 동의 방법) */
-.segment {
+/* 하나만 고르는 라디오 묶음 (성별 · 동의 받은 방법, #606). 줄 높이는 입력칸(44px)과 같게 */
+.radios {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  min-height: 44px;
+}
+
+.radio {
   display: inline-flex;
-  flex-wrap: nowrap;
-  align-self: flex-start;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 999px;
-  background: #f5ede8;
-}
-
-.segment button {
-  height: 36px;
-  padding: 0 12px var(--ink-lift);
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  color: var(--ink);
   white-space: nowrap;
-  font: inherit;
-  font-size: 13px;
-  color: var(--body);
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
 }
 
-.segment button[aria-checked='true'] {
-  background: var(--wine);
-  color: #fff;
+.radio input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--wine);
+  cursor: pointer;
+}
+
+.radio:has(input:checked) {
   font-weight: 600;
+  color: var(--wine);
 }
 
 /* 동의 카드 6칸(필수 · 선택 4 · 동의 받은 방법)을 2열로, 모든 줄 높이를 가장 긴 카드에 맞춘다 (#606) */
