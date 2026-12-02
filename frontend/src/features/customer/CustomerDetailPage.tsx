@@ -88,7 +88,7 @@ export default function CustomerDetailPage() {
               <Avatar who={detail.name} size="72" />
               <div className="col" style={{ gap: '4px' }}>
                 <div className="row" style={{ gap: '10px' }}>
-                  <h1 className="h1" style={{ fontSize: '24px' }}>
+                  <h1 className="h1" style={{ fontSize: '24px', fontFamily: "'Noto Sans KR', sans-serif" }}>
                     {detail.name}
                   </h1>
                   {detail.noShowCount > 0 && (
