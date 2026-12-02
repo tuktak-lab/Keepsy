@@ -1,6 +1,6 @@
 // 휴무일 화면 계산 (순수 함수). 규칙은 docs CONTRACTS 4장 「GET · POST /api/day-offs」 · 「PATCH /api/staff/{staffId}」 (FR-SET-07, F32)
 // 서버가 다시 검사한다 (NFR-08).
-import { dowLabel, monthDayText, type DateStr } from './calendar.ts';
+import { dayIndex, dowLabel, monthDayText, type DateStr } from './calendar.ts';
 import { t } from './i18n.ts';
 
 // 요일 순서는 서버와 같다: MONDAY부터 SUNDAY (lib/settings.ts DAYS와 같은 값)
@@ -22,9 +22,7 @@ export function shiftMonth(year: number, month0: number, delta: number): { year:
 
 /** 'YYYY-MM-DD' → '11월 28일 (금)' */
 export function formatDayOffDate(date: DateStr): string {
-  const [y, m, d] = date.split('-').map(Number);
-  const dow = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
-  return t('settings.dayoff.dateFormat', { date: monthDayText(date), dow: dowLabel(dow) });
+  return t('settings.dayoff.dateFormat', { date: monthDayText(date), dow: dowLabel(dayIndex(date)) });
 }
 
 /** 등록 칸. `target`은 'SHOP'(매장 휴무) 또는 스탭 ID 문자열 */

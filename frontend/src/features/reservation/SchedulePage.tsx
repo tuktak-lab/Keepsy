@@ -126,7 +126,7 @@ export default function SchedulePage() {
     };
   }, [choicesTry]);
 
-  // 보이는 주의 예약과 휴무일 (주간은 월요일부터 7일, 기간은 최대 7일)
+  // 보이는 주의 예약과 휴무일 (주간은 일요일부터 7일, 기간은 최대 7일)
   const from = anchor ? weekStart(anchor) : '';
   useEffect(() => {
     if (!from) return;

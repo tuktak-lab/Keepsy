@@ -14,12 +14,23 @@ import {
   seoulParts,
   staffColumns,
   defaultStaffFilter,
+  dowLabel,
+  dowLabels,
   toneOf,
   weekDates,
   weekStart,
   withAllDay,
   type OpeningHour,
 } from './calendar.ts';
+import { setLocale } from './i18n.ts';
+
+test('요일 이름은 일요일부터, 한국어 · 영어', () => {
+  assert.deepEqual(dowLabels(), ['일', '월', '화', '수', '목', '금', '토']);
+  assert.equal(dowLabel(dayIndex('2027-01-01')), '금');
+  setLocale('en');
+  assert.deepEqual(dowLabels(), ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+  setLocale('ko');
+});
 
 test('날짜 계산: 달 · 해를 넘겨도 맞다', () => {
   assert.equal(addDays('2026-11-30', 1), '2026-12-01');
@@ -39,31 +50,53 @@ test('날짜 문자열 검사: 형식과 실제 있는 날짜만', () => {
   assert.equal(isDateStr(null), false);
 });
 
-test('주간은 월요일부터 7일 (F10)', () => {
-  assert.equal(dayIndex('2026-11-23'), 0); // 월요일
-  assert.equal(dayIndex('2026-11-29'), 6); // 일요일
-  assert.equal(weekStart('2026-11-23'), '2026-11-23');
-  assert.equal(weekStart('2026-11-24'), '2026-11-23');
-  assert.equal(weekStart('2026-11-29'), '2026-11-23');
-  assert.deepEqual(weekDates('2026-11-23'), [
-    '2026-11-23',
-    '2026-11-24',
-    '2026-11-25',
-    '2026-11-26',
-    '2026-11-27',
-    '2026-11-28',
+test('주간은 일요일부터 7일 (F10 변경 #575)', () => {
+  assert.equal(dayIndex('2026-11-29'), 0); // 일요일
+  assert.equal(dayIndex('2026-11-30'), 1); // 월요일
+  assert.equal(dayIndex('2026-12-05'), 6); // 토요일
+  assert.equal(weekStart('2026-11-29'), '2026-11-29');
+  assert.equal(weekStart('2026-11-30'), '2026-11-29');
+  assert.equal(weekStart('2026-12-05'), '2026-11-29');
+  assert.deepEqual(weekDates('2026-11-29'), [
     '2026-11-29',
+    '2026-11-30',
+    '2026-12-01',
+    '2026-12-02',
+    '2026-12-03',
+    '2026-12-04',
+    '2026-12-05',
   ]);
 });
 
-test('미니 달력 칸은 월요일 시작이고 줄 수만큼 채운다', () => {
-  const cells = monthCells(2026, 10); // 2026년 11월 (1일 = 일요일)
-  assert.equal(cells.length % 7, 0);
-  assert.equal(cells[0].date, '2026-10-26');
-  assert.equal(cells[0].inMonth, false);
-  assert.equal(cells[6].date, '2026-11-01');
-  assert.equal(cells[6].inMonth, true);
-  assert.equal(cells.at(-1)!.date, '2026-12-06');
+test('주간은 해를 넘기고, 앞뒤 주 이동도 일요일에 닿는다', () => {
+  assert.equal(weekStart('2026-12-31'), '2026-12-27');
+  assert.equal(weekStart('2027-01-02'), '2026-12-27');
+  assert.deepEqual(weekDates('2026-12-27'), [
+    '2026-12-27',
+    '2026-12-28',
+    '2026-12-29',
+    '2026-12-30',
+    '2026-12-31',
+    '2027-01-01',
+    '2027-01-02',
+  ]);
+  assert.equal(addDays('2026-12-27', 7), '2027-01-03');
+  assert.equal(dayIndex('2027-01-03'), 0);
+  assert.equal(addDays('2026-12-27', -7), '2026-12-20');
+  assert.equal(dayIndex('2026-12-20'), 0);
+});
+
+test('미니 달력 칸은 일요일 시작이고 줄 수만큼 채운다', () => {
+  const nov = monthCells(2026, 10); // 2026년 11월 (1일 = 일요일)
+  assert.equal(nov.length, 35);
+  assert.deepEqual(nov[0], { date: '2026-11-01', day: 1, inMonth: true });
+  assert.equal(nov.at(-1)!.date, '2026-12-05');
+
+  const aug = monthCells(2026, 7); // 2026년 8월 (1일 = 토요일): 앞에 7월 6칸
+  assert.equal(aug.length, 42);
+  assert.deepEqual(aug[0], { date: '2026-07-26', day: 26, inMonth: false });
+  assert.deepEqual(aug[6], { date: '2026-08-01', day: 1, inMonth: true });
+  assert.equal(aug.at(-1)!.date, '2026-09-05');
 });
 
 test('시각은 서울 기준 날짜 · 분으로 읽는다', () => {
@@ -112,6 +145,7 @@ test('겹침 배치: 칸 수를 넘으면 앞 칸만 그리고 나머지는 +N�
   assert.deepEqual(more, [{ group: 0, start: 600, end: 720, lane: 1, n: 2, count: 2 }]);
 });
 
+// API 배열 순서 그대로(MONDAY부터, F20). 화면 인덱스(0 = 일)와 달라도 요일 이름으로 찾는다
 const hours = (open: string | null, close: string | null): OpeningHour[] =>
   ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'].map((dayOfWeek, i) => ({
     dayOfWeek,
@@ -128,27 +162,29 @@ test('시간축: 영업시간과 예약을 모두 담고, 아무것도 없으면
 
 test('영업시간 밖 구간: 앞뒤를 막고, 정기 휴무 요일은 하루 전체', () => {
   const axis = { start: 9, end: 21 };
-  assert.deepEqual(closedRanges(hours('10:00', '19:00'), 0, axis), [
+  assert.deepEqual(closedRanges(hours('10:00', '19:00'), 1, axis), [
     [540, 600],
     [1140, 1260],
   ]);
-  assert.deepEqual(closedRanges(hours('09:00', '21:00'), 0, axis), []);
-  assert.deepEqual(closedRanges(hours('10:00', '19:00'), 6, axis), [[540, 1260]]);
+  assert.deepEqual(closedRanges(hours('09:00', '21:00'), 1, axis), []);
+  assert.deepEqual(closedRanges(hours('10:00', '19:00'), 0, axis), [[540, 1260]]); // 일요일은 정기 휴무
+  assert.deepEqual(closedRanges(hours('09:00', '21:00'), 6, axis), []); // 토요일
 });
 
 test('24시간 영업 (F85): 휴무가 아니라 00:00~24:00으로 읽는다', () => {
   const raw: OpeningHour[] = [{ dayOfWeek: 'MONDAY', open: null, close: null, allDay: true }];
-  assert.deepEqual(closedRanges(raw, 0, { start: 9, end: 21 }), [[540, 1260]]); // 바꾸지 않으면 휴무로 보임
+  assert.deepEqual(closedRanges(raw, 1, { start: 9, end: 21 }), [[540, 1260]]); // 바꾸지 않으면 휴무로 보임
   const day = withAllDay(raw);
-  assert.deepEqual(closedRanges(day, 0, { start: 9, end: 21 }), []);
+  assert.deepEqual(closedRanges(day, 1, { start: 9, end: 21 }), []);
   assert.deepEqual(axisRange(day, []), { start: 0, end: 24 });
   assert.deepEqual(withAllDay(hours(null, null)), hours(null, null)); // 정기 휴무는 그대로
 });
 
 test('그 요일의 영업시간만 고른다 (일간 보기 시간축)', () => {
   const week = hours('10:00', '19:00');
-  assert.deepEqual(hoursOfDay(week, 0).map((h) => h.dayOfWeek), ['MONDAY']);
-  assert.deepEqual(hoursOfDay(week, 6).map((h) => h.open), [null]); // 일요일은 정기 휴무
+  assert.deepEqual(hoursOfDay(week, 1).map((h) => h.dayOfWeek), ['MONDAY']);
+  assert.deepEqual(hoursOfDay(week, 0).map((h) => h.open), [null]); // 일요일은 정기 휴무
+  assert.deepEqual(hoursOfDay(week, 6).map((h) => h.dayOfWeek), ['SATURDAY']);
   assert.deepEqual(axisRange(hoursOfDay(hours('11:00', '18:00'), 2), []), { start: 11, end: 18 });
 });
 

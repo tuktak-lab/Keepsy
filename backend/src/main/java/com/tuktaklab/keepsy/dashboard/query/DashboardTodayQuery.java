@@ -133,14 +133,14 @@ public class DashboardTodayQuery {
         return items;
     }
 
-    /** 이번 주 월요일부터 7일, 날마다 상태별 건수 (FR-DSH-03, F10) */
+    /** 이번 주 일요일부터 7일, 날마다 상태별 건수 (FR-DSH-03, F10 변경 #575) */
     private List<Day> week(long shopId, LocalDate today) {
-        LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        LocalDate sunday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
         Map<LocalDate, Map<String, Integer>> counts = new LinkedHashMap<>();
         for (int i = 0; i < 7; i++) {
             Map<String, Integer> byStatus = new LinkedHashMap<>();
             STATUSES.forEach(s -> byStatus.put(s, 0));
-            counts.put(monday.plusDays(i), byStatus);
+            counts.put(sunday.plusDays(i), byStatus);
         }
         jdbc.query(
                 "SELECT DATE(start_at) AS day, status, COUNT(*) AS n FROM reservation"
@@ -150,9 +150,9 @@ public class DashboardTodayQuery {
                         "shopId",
                         shopId,
                         "from",
-                        monday.atStartOfDay(),
+                        sunday.atStartOfDay(),
                         "to",
-                        monday.plusDays(7).atStartOfDay()),
+                        sunday.plusDays(7).atStartOfDay()),
                 rs -> {
                     counts.get(rs.getObject("day", LocalDate.class))
                             .put(rs.getString("status"), rs.getInt("n"));

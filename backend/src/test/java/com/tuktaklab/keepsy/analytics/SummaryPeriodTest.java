@@ -25,11 +25,18 @@ class SummaryPeriodTest {
     }
 
     @Test
-    void 이번_주는_월요일부터_일요일_일요일이면_그_주_월요일부터() {
-        assertThat(range(SummaryPeriod.THIS_WEEK, WEDNESDAY))
-                .isEqualTo(new Range(LocalDate.of(2026, 3, 2), LocalDate.of(2026, 3, 8)));
-        assertThat(range(SummaryPeriod.THIS_WEEK, SUNDAY))
-                .isEqualTo(new Range(LocalDate.of(2026, 2, 23), SUNDAY));
+    void 이번_주는_일요일부터_토요일_일요일이면_그날부터_토요일이면_그날까지() {
+        Range week = new Range(SUNDAY, LocalDate.of(2026, 3, 7));
+        assertThat(range(SummaryPeriod.THIS_WEEK, WEDNESDAY)).isEqualTo(week);
+        assertThat(range(SummaryPeriod.THIS_WEEK, SUNDAY)).isEqualTo(week);
+        assertThat(range(SummaryPeriod.THIS_WEEK, LocalDate.of(2026, 3, 7))).isEqualTo(week);
+    }
+
+    @Test
+    void 이번_주는_해를_넘긴다() {
+        Range yearEnd = new Range(LocalDate.of(2026, 12, 27), LocalDate.of(2027, 1, 2));
+        assertThat(range(SummaryPeriod.THIS_WEEK, LocalDate.of(2026, 12, 31))).isEqualTo(yearEnd);
+        assertThat(range(SummaryPeriod.THIS_WEEK, LocalDate.of(2027, 1, 2))).isEqualTo(yearEnd);
     }
 
     @Test

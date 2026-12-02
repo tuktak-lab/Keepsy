@@ -15,8 +15,7 @@ import {
   type DayOffValues,
 } from '@/lib/dayOffs';
 import { detailsText } from '@/lib/reservationForm';
-import { dowLabel } from '@/lib/calendar';
-import { DAYS } from '@/lib/settings';
+import { DAY_OF_WEEK, dowLabel } from '@/lib/calendar';
 import { PushedReservations, type PushedReservation } from './PushedReservations';
 import { t } from '@/lib/i18n';
 
@@ -371,13 +370,13 @@ function RegularDaysRow(props: { staff: Staff; onSaved: (days: string[], pushed:
         {s.owner ? <span className="st-meta">{t('settings.dayoff.owner')}</span> : null}
       </span>
       <span className="st-seg" role="group" aria-label={t('settings.dayoff.staffAria', { name: s.name })}>
-        {DAYS.map((day, i) => (
+        {DAY_OF_WEEK.map((day, i) => (
           <button key={day} type="button" aria-pressed={days.includes(day)} onClick={() => (setError(''), setDays(toggleDay(days, day)))}>
             {dowLabel(i)}
           </button>
         ))}
       </span>
-      <span className="grow st-meta">{days.length === 0 ? t('settings.dayoff.none') : t('settings.dayoff.weekly', { days: days.map((d) => dowLabel(DAYS.indexOf(d as (typeof DAYS)[number]))).join(' · ') })}</span>
+      <span className="grow st-meta">{days.length === 0 ? t('settings.dayoff.none') : t('settings.dayoff.weekly', { days: DAY_OF_WEEK.flatMap((d, i) => (days.includes(d) ? [dowLabel(i)] : [])).join(' · ') })}</span>
       {error ? (
         <span className="st-err" role="alert">
           {error}

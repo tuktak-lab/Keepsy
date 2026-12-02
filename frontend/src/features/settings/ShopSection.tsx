@@ -9,7 +9,7 @@ import { enabledCustomCodes, reloadCategories } from '@/lib/categories';
 import { PushedReservations, type PushedReservation } from './PushedReservations';
 import { t } from '@/lib/i18n';
 import { formatPhone } from '@/lib/phone';
-import { dowLabel } from '@/lib/calendar';
+import { DAY_OF_WEEK, dowLabel } from '@/lib/calendar';
 
 // 매장 정보 · 영업시간 (FR-SET-01). GET · PUT /api/shop (docs CONTRACTS 6장 「매장 설정 (SET)」). 변경은 원장 PIN이 필요하다 (api.ts가 PIN 창을 띄움).
 // 매장 업종 켜기 · 끄기(CONTRACTS 3절 「매장 업종」)도 이 저장에 같이 보낸다. 켜 둔 업종은 `onIndustries`로 알려 시술 메뉴 · 기본 주기 구역이 그것만 보여 준다.
@@ -202,10 +202,14 @@ export function ShopSection({ onIndustries }: { onIndustries?: (list: string[] |
           <div>
             <div className="st-lbl">{t('settings.shop.hoursLabel')}</div>
             <div className="st-hours">
-              {values.hours.map((h, i) => (
+              {/* 화면은 일요일부터(k), 고칠 때는 values.hours(API 순서, MONDAY부터 F20)의 자리 i */}
+              {values.hours
+                .map((h, i) => ({ h, i, k: DAY_OF_WEEK.indexOf(h.dayOfWeek) }))
+                .sort((a, b) => a.k - b.k)
+                .map(({ h, i, k }) => (
                 <div className="st-row" key={h.dayOfWeek}>
                   <span className="nm" style={{ width: 28, fontWeight: 600 }}>
-                    {dowLabel(i)}
+                    {dowLabel(k)}
                   </span>
                   <input
                     type="time"
@@ -213,7 +217,7 @@ export function ShopSection({ onIndustries }: { onIndustries?: (list: string[] |
                     className="st-time num"
                     value={h.off || h.allDay ? '' : h.open}
                     disabled={h.off || h.allDay}
-                    aria-label={t('settings.shop.openAria', { day: dowLabel(i) })}
+                    aria-label={t('settings.shop.openAria', { day: dowLabel(k) })}
                     onChange={(e) => editRow(i, { open: e.target.value })}
                   />
                   <span>~</span>
@@ -223,7 +227,7 @@ export function ShopSection({ onIndustries }: { onIndustries?: (list: string[] |
                     className="st-time num"
                     value={h.off || h.allDay ? '' : h.close}
                     disabled={h.off || h.allDay}
-                    aria-label={t('settings.shop.closeAria', { day: dowLabel(i) })}
+                    aria-label={t('settings.shop.closeAria', { day: dowLabel(k) })}
                     onChange={(e) => editRow(i, { close: e.target.value })}
                   />
                   <label className="st-chk">

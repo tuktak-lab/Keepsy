@@ -17,20 +17,22 @@ test('ratioText: 소수 첫째 자리 %', () => {
   assert.equal(ratioText(1), '100%');
 });
 
-const WEEK = ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'];
+// 이번 주는 일요일부터 (F10 변경 #575)
+const WEEK = ['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'];
 
-test('closedDays: 정기 휴무 요일(open null)은 휴무', () => {
+test('closedDays: 정기 휴무 요일(open null)은 휴무, 요일은 날짜로 찾는다', () => {
   const hours = [
     { dayOfWeek: 'MONDAY', open: null },
     { dayOfWeek: 'TUESDAY', open: '10:00' },
+    { dayOfWeek: 'SUNDAY', open: null },
   ];
-  assert.deepEqual(closedDays(WEEK, hours, []), [true, false, false, false, false, false, false]);
+  assert.deepEqual(closedDays(WEEK, hours, []), [true, true, false, false, false, false, false]);
 });
 
 test('closedDays: 매장 임시 휴무일은 휴무, 스탭 한 명의 휴무는 아니다', () => {
   const dayOffs = [
-    { date: '2026-11-25', staffId: null },
-    { date: '2026-11-26', staffId: 3 },
+    { date: '2026-12-01', staffId: null },
+    { date: '2026-12-02', staffId: 3 },
   ];
   assert.deepEqual(closedDays(WEEK, [], dayOffs), [false, false, true, false, false, false, false]);
 });
