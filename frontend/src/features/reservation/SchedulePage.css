@@ -37,8 +37,15 @@ a{color:#7A4450;text-decoration:none}
 .mini-d{position:relative;height:32px;border:0;border-radius:7px;background:transparent;font:500 13px 'Noto Sans KR',sans-serif;color:#221D1B;cursor:pointer;transition:background .15s,color .15s}
 .mini-d:hover{background:#F3ECE7}
 .mini-d.out{color:#9A8F89}
-.mini-d.today{box-shadow:inset 0 0 0 1.5px #7A4450;color:#7A4450;font-weight:700}
-.mini-d.on{background:#7A4450;color:#fff;font-weight:700;box-shadow:none}
+/* 오늘 · 선택 상자는 윗부분을 2px 깎는다: 숫자 글자 모양이 글씨 상자 안에서 아래쪽에 있어, 상자를 그대로 두면 숫자가 처져 보인다 (#593) */
+.mini-d.today,.mini-d.on{isolation:isolate}
+.mini-d.today::before,.mini-d.on::before{content:'';position:absolute;inset:2px 0 0;z-index:-1;border-radius:7px;pointer-events:none}
+.mini-d.today{color:#7A4450;font-weight:700}
+.mini-d.today::before{box-shadow:inset 0 0 0 1.5px #7A4450}
+.mini-d.on{color:#fff;font-weight:700}
+/* 주간 머리글 오늘 알약 · 일/주 전환과 같은 그라데이션 · 그림자 */
+.mini-d.on::before{background:linear-gradient(180deg,#8c5262 0%,#74404c 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 4px 10px -4px rgba(122,68,80,.5)}
+.mini-d.on:hover{background:transparent}
 .mini-d i{position:absolute;left:50%;bottom:4px;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:#C7A3A6}
 .mini-d.on i{background:#fff}
 
@@ -78,38 +85,42 @@ a{color:#7A4450;text-decoration:none}
 .center{padding:20px 24px 16px;min-width:0}
 .c-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .c-nav{display:flex;align-items:center;gap:6px}
-.c-title{font-size:19px;font-weight:600;color:#221D1B;margin-left:8px}
-.seg{position:relative;display:inline-flex;padding:3px;border-radius:9px;background:#EDE6E0}
-.seg button{position:relative;z-index:1;width:52px;height:32px;border:0;border-radius:7px;background:transparent;font:500 13px 'Noto Sans KR',sans-serif;color:#3B302C;cursor:pointer;transition:color .2s}
+/* 주간 캘린더 상단: 둥근 버튼 · 일반 글꼴 제목 (#593) */
+.c-nav .btn{height:36px;padding:0 18px;border-radius:999px;border-color:transparent;background:rgba(255,255,255,.85);box-shadow:0 0 0 1px rgba(150,100,108,.1),0 4px 12px -6px rgba(150,90,100,.3)}
+.c-nav .ib{width:36px;height:36px;border-radius:50%;border-color:transparent;background:rgba(255,255,255,.85);color:#4A3F3B;box-shadow:0 0 0 1px rgba(150,100,108,.1),0 4px 12px -6px rgba(150,90,100,.3)}
+.c-title{font:500 18px 'Noto Sans KR',sans-serif;color:#2E2522;margin-left:12px}
+.seg{position:relative;display:inline-flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.85);box-shadow:0 0 0 1px rgba(150,100,108,.1),0 4px 12px -6px rgba(150,90,100,.3)}
+.seg button{position:relative;z-index:1;width:56px;height:34px;border:0;border-radius:999px;background:transparent;font:500 13px 'Noto Sans KR',sans-serif;color:#3B302C;cursor:pointer;transition:color .2s}
 .seg button[aria-pressed="true"]{color:#fff}
-.seg-ind{position:absolute;top:3px;left:3px;width:52px;height:32px;border-radius:7px;background:#7A4450;transition:transform .22s cubic-bezier(.3,.7,.3,1)}
+.seg-ind{position:absolute;top:3px;left:3px;width:56px;height:34px;border-radius:999px;background:linear-gradient(180deg,#8c5262 0%,#74404c 100%);box-shadow:0 4px 10px -4px rgba(122,68,80,.5);transition:transform .22s cubic-bezier(.3,.7,.3,1)}
 .legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:12px 0 10px;font-size:12.5px;color:#3B302C}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .req{margin-left:auto;font-size:12.5px;font-weight:600}
 .foot{padding-top:10px}
 
-.grid-scroll{overflow-x:auto;border-top:1px solid #E6DDD5}
+/* 표 전체를 둥근 흰 카드로 (#593) */
+.grid-scroll{overflow-x:auto;border-radius:16px;background:rgba(255,255,255,.7);box-shadow:0 0 0 1px rgba(150,100,108,.1),0 10px 30px -16px rgba(150,90,100,.3)}
 .grid{position:relative}
-.g-head{display:flex;position:sticky;top:0;z-index:3;background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.8);box-shadow:0 1px 0 rgba(150,100,108,.12)}
+.g-head{display:flex;position:sticky;top:0;z-index:3;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid #F0E6E6}
 .axis-sp{flex:none;width:52px}
-.col-h{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;padding:8px 0;border:0;background:transparent;cursor:pointer;font-family:inherit;color:#221D1B;transition:background .15s}
-.col-h:hover{background:#FAF6F3}
+.col-h{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0 10px;border:0;border-left:1px solid #F3EAEA;background:transparent;cursor:pointer;font-family:inherit;color:#221D1B;transition:background .15s}
+.col-h:hover{background:#FBF6F6}
 .col-h.static{cursor:default;flex-direction:row;justify-content:center;gap:8px;font-size:14px}
 .col-h.static:hover{background:transparent}
 .col-h.static .num{font-size:12.5px;color:#6B605B}
-.ch-w{font-size:12px;font-weight:600;color:#6B605B}
-.ch-d{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;border-radius:8px;font-size:17px;font-weight:600}
+.ch-w{font-size:12.5px;font-weight:500;color:#4A3F3B}
+.ch-d{display:inline-flex;align-items:center;justify-content:center;min-width:56px;height:28px;padding:0 8px;box-sizing:border-box;border-radius:999px;font-size:14px;font-weight:500;color:#221D1B}
 .col-h.on .ch-d{background:#F3E6E8;color:#7A4450}
-.col-h.today .ch-w{color:#7A4450}
-.col-h.today .ch-d{background:#7A4450;color:#fff}
+.col-h.today .ch-w{color:#7A4450;font-weight:700}
+.col-h.today .ch-d{background:linear-gradient(180deg,#a8687a 0%,#8f5265 100%);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 4px 10px -4px rgba(143,82,101,.4)}
 .g-body{display:flex}
 .axis{flex:none;width:52px;position:relative}
-.axis span{position:absolute;right:8px;transform:translateY(-50%);font-size:12px;color:#6B605B}
-.axis span:first-child{transform:none;top:3px!important}
+/* 시각은 그 시간 칸의 윗부분에 같은 간격으로 (#593) */
+.axis span{position:absolute;right:10px;margin-top:8px;font-size:12.5px;color:#5A4D48}
 .lanes{flex:1;position:relative;min-width:0}
-.hl{position:absolute;left:0;right:0;border-top:1px solid #EFE8E2}
-.col{position:absolute;top:0;bottom:0;box-sizing:border-box;border-left:1px solid #EFE8E2}
-.col.today{background:rgba(122,68,80,.03)}
+.hl{position:absolute;left:0;right:0;border-top:1px solid #F3EAEA}
+.col{position:absolute;top:0;bottom:0;box-sizing:border-box;border-left:1px solid #F0E6E6}
+.col.today{background:rgba(186,120,136,.07)}
 .empty-note{position:absolute;left:50%;top:160px;transform:translateX(-50%);font-size:13.5px;color:#6B605B;background:#fff;padding:8px 14px;border-radius:8px;border:1px solid #E6DDD5}
 
 /* 예약 카드: 얇은 왼쪽 상태선 + 저채도 배경, 높이는 예약 시간에 비례 */
@@ -194,9 +205,16 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .st-chip.s-noshow{background-color:#F3D6D6;color:#8E2F2F}
 :root .sub .p-link{font-size:13px}
 /* 선택할 수 없는 시간 (영업시간 밖 · 정기 휴무 요일 · 매장/스탭 휴무일) */
-.off{position:absolute;box-sizing:border-box;background:repeating-linear-gradient(135deg,rgba(107,96,91,.09) 0 4px,rgba(107,96,91,.03) 4px 9px);pointer-events:auto;display:flex;align-items:flex-start;justify-content:center}
-.off span{margin-top:8px;padding:2px 8px;border-radius:6px;background:#fff;border:1px solid #E6DDD5;font-size:12px;font-weight:600;color:#6B605B;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sw.off{position:static;background:repeating-linear-gradient(135deg,rgba(107,96,91,.25) 0 2px,rgba(107,96,91,.08) 2px 5px);border:1px solid #D8CDC5}
+/* 막힌 이유별 모양 (#593): 영업시간 밖 = 옅은 회색, 정기 휴무 = 옅은 분홍, 임시 휴무(휴무일 등록) = 분홍 빗금 */
+.off{position:absolute;box-sizing:border-box;pointer-events:auto;display:flex;align-items:flex-start;justify-content:center}
+.off.out{background:rgba(107,96,91,.05)}
+.off.regular{background:rgba(201,140,152,.13)}
+.off.dayoff{background:repeating-linear-gradient(135deg,rgba(186,110,128,.16) 0 4px,rgba(186,110,128,.05) 4px 9px)}
+.off span{margin-top:10px;padding:2px 10px;border-radius:999px;background:rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(150,100,108,.14);font-size:12px;font-weight:600;color:#7A4450;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sw.off{position:static;border:1px solid #E8DADA}
+.sw.off.out{background:rgba(107,96,91,.1)}
+.sw.off.regular{background:rgba(201,140,152,.28);border-color:#E8D2D7}
+.sw.off.dayoff{background:repeating-linear-gradient(135deg,rgba(186,110,128,.4) 0 2px,rgba(186,110,128,.1) 2px 5px);border-color:#E3C6CD}
 
 /* 월간 */
 .month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid #E6DDD5;border-left:1px solid #EFE8E2}
@@ -257,8 +275,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 :root .btn-danger{background:#9E3F3F;border-color:#9E3F3F;color:#fff}
 :root .btn-danger:hover{background:#863434;border-color:#863434}
 
-/* 우측: 오늘의 예약 (선택 없을 때) */
-.today{display:flex;flex-direction:column;gap:12px}
+/* 우측: 오늘의 예약 (선택 없을 때). 예전 `.today` 영역 규칙은 그 영역이 없어진 뒤 미니 달력 · 주간 머리글의 오늘 칸에 걸려 지웠다 (#589) */
 .t-n{font-size:14px;color:#3B302C}
 .t-n b{font-size:26px;font-weight:700;color:#221D1B;margin-right:2px}
 .next{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;padding:12px 14px;border-radius:8px;border:1px solid #E3CFD2;background:#FAF4F4;cursor:pointer;font-family:inherit;transition:border-color .15s}

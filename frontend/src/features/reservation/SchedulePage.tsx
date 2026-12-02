@@ -422,7 +422,13 @@ function SchedulePageBody() {
                   <i className="sw nocust"></i>{t('reservation.legend.noCustomer')}
                 </span>
                 <span>
-                  <i className="sw off"></i>{t('reservation.legend.off')}
+                  <i className="sw off out"></i>{t('reservation.outOfHours')}
+                </span>
+                <span>
+                  <i className="sw off regular"></i>{t('reservation.regularOff')}
+                </span>
+                <span>
+                  <i className="sw off dayoff"></i>{t('reservation.legend.dayOff')}
                 </span>
               </div>
 
@@ -448,7 +454,7 @@ function SchedulePageBody() {
                             aria-label={`${monthDay(d)} (${dowLabel(i)})`}
                           >
                             <span className="ch-w">{dowLabel(i)}</span>
-                            <span className="ch-d num">{dayOfMonth(d)}</span>
+                            <span className="ch-d num">{`${Number(d.slice(5, 7))}.${d.slice(8, 10)}`}</span>
                           </button>
                         ))}
                   </div>
@@ -471,14 +477,18 @@ function SchedulePageBody() {
                       {colDefs.flatMap((c, i) => {
                         const off = data ? dayOffOn(data.dayOffs, c.date, c.staffId) : null;
                         const ranges: [number, number][] = off !== null ? [[axis.start * 60, axis.end * 60]] : closedRanges(hours, c.dow, axis);
+                        // 칸 모양은 막힌 이유대로: 임시 휴무(휴무일 등록) · 정기 휴무(영업시간이 빈 요일) · 영업시간 밖 (#593)
+                        const regular = off === null && hoursOfDay(hours, c.dow).some((h) => !h.open);
+                        const kind = off !== null ? 'dayoff' : regular ? 'regular' : 'out';
+                        const label = off !== null ? `${t('reservation.dayOff')}${off ? ' · ' + off : ''}` : regular ? t('reservation.regularOff') : t('reservation.outOfHours');
                         return ranges.map(([a, b], k) => (
                           <div
                             key={`${c.key}-${k}`}
-                            className="off"
-                            title={off !== null ? `${t('reservation.dayOff')}${off ? ' · ' + off : ''}` : t('reservation.outOfHours')}
+                            className={`off ${kind}`}
+                            title={label}
                             style={{ top: topOf(a), height: topOf(b) - topOf(a), left: `${i * gW}%`, width: `${gW}%` }}
                           >
-                            {off !== null && k === 0 ? <span>{t('reservation.dayOff')}{off ? ` · ${off}` : ''}</span> : null}
+                            {kind !== 'out' && k === 0 ? <span>{label}</span> : null}
                           </div>
                         ));
                       })}
