@@ -1,13 +1,14 @@
-/* 「맨 위로」 버튼: 오른쪽 아래. 토스트(z-index 100, 아래 24px)와 모달(50)보다 낮고, 토스트 한 개가 가리지 않게 그 위에 둔다 */
+/* 「맨 위로」 버튼: 오른쪽 아래. 토스트(z-index 100, 아래 24px)와 모달(50)보다 낮고, 토스트 한 개가 가리지 않게 그 위에 둔다.
+   화면 오른쪽 여백(40px) + 카드 안쪽 여백(24px) 안에 들어가게 작게 둔다. 크게 하거나 안쪽으로 옮기면 카드 오른쪽 끝의 저장 버튼 · 표 마지막 열을 가린다 */
 .btn {
   position: fixed;
-  right: 38px;
+  right: 14px;
   bottom: 88px;
   z-index: 40;
   display: grid;
   place-items: center;
-  width: 54px;
-  height: 54px;
+  width: 40px;
+  height: 40px;
   border: 1px solid rgba(255, 255, 255, 0.85);
   border-radius: 50%;
   background: linear-gradient(180deg, #98505f 0%, #7a3a49 100%);
