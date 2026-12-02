@@ -242,6 +242,24 @@ class StaffAnalyticsTest {
     }
 
     @Test
+    void 공동_시술_결제는_참여_스탭마다_나누지_않은_전액과_건수로_준다() throws Exception {
+        october("/api/analytics/staff", true)
+                .andExpect(status().isOk())
+                // A · B 공동 시술 50,000 한 건: 두 사람 모두 50,000 · 1건. 혼자 담당 매출(revenue)에는 넣지 않는다
+                .andExpect(jsonPath("$.staff[1].id").value(a))
+                .andExpect(jsonPath("$.staff[1].jointRevenue").value(50_000))
+                .andExpect(jsonPath("$.staff[1].jointPaymentCount").value(1))
+                .andExpect(jsonPath("$.staff[1].revenue").value(40_000))
+                .andExpect(jsonPath("$.staff[2].id").value(b))
+                .andExpect(jsonPath("$.staff[2].jointRevenue").value(50_000))
+                .andExpect(jsonPath("$.staff[2].jointPaymentCount").value(1))
+                // 공동 시술에 참여하지 않은 스탭은 0
+                .andExpect(jsonPath("$.staff[0].jointRevenue").value(0))
+                .andExpect(jsonPath("$.staff[0].jointPaymentCount").value(0))
+                .andExpect(jsonPath("$.staff[4].jointRevenue").value(0));
+    }
+
+    @Test
     void 직원별_매출_시술_방문_고객_실적() throws Exception {
         october("/api/analytics/staff", true)
                 .andExpect(status().isOk())
