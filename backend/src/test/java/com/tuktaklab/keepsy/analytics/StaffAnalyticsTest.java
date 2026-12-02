@@ -86,7 +86,7 @@ class StaffAnalyticsTest {
         payment(r3, v3, 7_000, "2026-10-12T12:00", false);
         payment(r4, v3, 20_000, "2026-10-12T13:00", false);
 
-        // 담당을 못 찾은 결제 → 미귀속 5,000
+        // 담당을 못 찾은 결제(데이터 오류) 5,000 → 매장 매출에만 들어간다
         payment(r1, null, 5_000, "2026-10-13T12:00", false);
 
         // 고객 없는 방문: 원장 매출 · 시술 · 방문에는 넣고 고객 수에서는 뺀다 (E3)
@@ -230,6 +230,7 @@ class StaffAnalyticsTest {
 
     @Test
     void 결제는_담당_수로_나눠_한_번만_더하고_합계가_매장_매출과_같다() throws Exception {
+        // 담당을 못 찾은 결제 5,000원(데이터 오류)은 매장 매출에만 들어가고 따로 내보내지 않는다
         october("/api/analytics/staff", true)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.from").value("2026-10-01"))
@@ -237,7 +238,7 @@ class StaffAnalyticsTest {
                 .andExpect(jsonPath("$.revenue").value(145_000))
                 .andExpect(jsonPath("$.attributedRevenue").value(90_000))
                 .andExpect(jsonPath("$.jointRevenue").value(50_000))
-                .andExpect(jsonPath("$.unattributedRevenue").value(5_000));
+                .andExpect(jsonPath("$.unattributedRevenue").doesNotExist());
         october("/api/analytics/summary", true).andExpect(jsonPath("$.revenue").value(145_000));
     }
 
