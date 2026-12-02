@@ -1,0 +1,283 @@
+package com.tuktaklab.keepsy.analytics;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.tuktaklab.keepsy.common.security.ShopSession;
+import com.tuktaklab.keepsy.support.TestShopData;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * 직원별 성과 (Keepsy #573). 답을 아는 모의 데이터로 2026년 10월을 직접 지정해 매출 귀속 · 시술 · 방문 · 고객 실적을 확인한다 (DEVELOPMENT
+ * 7장 「지표 계산 검증」).
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class StaffAnalyticsTest {
+
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired ShopSession shopSession;
+
+    private TestShopData data;
+    private long shop;
+    private long owner;
+    private long a;
+    private long b;
+    private long c;
+    private long idle;
+
+    @BeforeEach
+    void seed() {
+        data = new TestShopData(jdbc);
+        shop = data.shop();
+        owner = data.staff(shop, "ACTIVE", true);
+        a = data.staff(shop, "ACTIVE", false);
+        b = data.staff(shop, "ACTIVE", false);
+        c = data.staff(shop, "ACTIVE", false);
+        long gone = data.staff(shop, "INACTIVE", false); // 기간에 실적이 없는 삭제 스탭 → 목록에서 뺀다
+        idle = data.staff(shop, "ACTIVE", false); // 실적 없는 스탭도 0으로 준다
+        long c1 = data.customer(shop, false, null);
+        long c2 = data.customer(shop, false, null);
+        long c3 = data.customer(shop, false, null);
+
+        // 혼자 담당: A가 시술 2개, 결제 2건 → A 40,000. 취소 · 기간 밖 결제는 뺀다
+        long r1 = reservation(c1, a);
+        long v1 = visit(c1, "2026-10-05", "NORMAL");
+        service(v1, r1, a);
+        service(v1, r1, a);
+        payment(r1, v1, 30_000, "2026-10-05T12:00", false);
+        payment(r1, v1, 10_000, "2026-10-31T23:59:59", false);
+        payment(r1, v1, 99_000, "2026-10-05T12:30", true);
+        payment(r1, v1, 77_000, "2026-11-01T00:00", false);
+
+        // 공동 시술: A · B → 공동 매출 50,000. 나누지 않는다
+        long r2 = reservation(c2, a);
+        long v2 = visit(c2, "2026-10-10", "NORMAL");
+        service(v2, r2, a);
+        service(v2, r2, b);
+        payment(r2, v2, 50_000, "2026-10-10T12:00", false);
+
+        // 같은 날 방문 합침(C6) 뒤 방문 수정(F25)으로 원장 예약(r4)의 시술이 가장 이른 예약 r3에 붙음.
+        // r4 결제는 예약으로 못 찾아 같은 방문의 담당(B)으로 다시 찾는다 → B 7,000 + 20,000
+        long r3 = reservation(c3, b);
+        long r4 = reservation(c3, owner);
+        long v3 = visit(c3, "2026-10-12", "NORMAL");
+        service(v3, r3, b);
+        payment(r3, v3, 7_000, "2026-10-12T12:00", false);
+        payment(r4, v3, 20_000, "2026-10-12T13:00", false);
+
+        // 담당을 못 찾은 결제 → 미귀속 5,000
+        payment(r1, null, 5_000, "2026-10-13T12:00", false);
+
+        // 고객 없는 방문: 원장 매출 · 시술 · 방문에는 넣고 고객 수에서는 뺀다 (E3)
+        long r5 = reservation(null, owner);
+        long v5 = visit(null, "2026-10-15", "NORMAL");
+        service(v5, r5, owner);
+        payment(r5, v5, 15_000, "2026-10-15T12:00", false);
+
+        // 삭제한 스탭 C의 과거 실적은 그대로 (F83)
+        long r6 = reservation(c1, c);
+        long v6 = visit(c1, "2026-10-20", "NORMAL");
+        service(v6, r6, c);
+        payment(r6, v6, 8_000, "2026-10-20T12:00", false);
+        jdbc.update("UPDATE staff SET status = 'INACTIVE' WHERE id IN (?, ?)", c, gone);
+
+        // CSV로 가져온 방문은 시술 · 방문 · 고객 실적에서 뺀다 · 기간 밖 방문도 뺀다
+        service(visit(c2, "2026-10-08", "IMPORT"), null, a);
+        service(visit(c3, "2026-11-01", "NORMAL"), r1, a);
+
+        // 다른 매장은 섞이지 않는다 (NFR-03)
+        long other = data.shop();
+        long otherStaff = data.staff(other, "ACTIVE", false);
+        long otherCustomer = data.customer(other, false, null);
+        long or =
+                insert(
+                        "INSERT INTO reservation (shop_id, customer_id, staff_id, start_at, end_at,"
+                                + " status, channel, created_at) VALUES (?, ?, ?, ?, ?, 'COMPLETED',"
+                                + " 'PHONE', ?)",
+                        other,
+                        otherCustomer,
+                        otherStaff,
+                        START,
+                        START.plusHours(1),
+                        START);
+        long ov =
+                insert(
+                        "INSERT INTO visit (shop_id, customer_id, visit_date, source)"
+                                + " VALUES (?, ?, '2026-10-05', 'NORMAL')",
+                        other,
+                        otherCustomer);
+        jdbc.update(
+                "INSERT INTO visit_service (shop_id, visit_id, reservation_id, category, staff_id)"
+                        + " VALUES (?, ?, ?, 'NAIL', ?)",
+                other,
+                ov,
+                or,
+                otherStaff);
+        jdbc.update(
+                "INSERT INTO payment (shop_id, reservation_id, visit_id, amount, method, paid_at)"
+                        + " VALUES (?, ?, ?, 1000000, 'CARD', '2026-10-05 12:00:00')",
+                other,
+                or,
+                ov);
+    }
+
+    @AfterEach
+    void cleanUp() {
+        data.cleanUp();
+    }
+
+    private static final LocalDateTime START = LocalDateTime.of(2026, 10, 1, 11, 0);
+
+    private long reservation(Long customer, long staffId) {
+        return insert(
+                "INSERT INTO reservation (shop_id, customer_id, staff_id, start_at, end_at, status,"
+                        + " channel, created_at) VALUES (?, ?, ?, ?, ?, 'COMPLETED', 'PHONE', ?)",
+                shop,
+                customer,
+                staffId,
+                START,
+                START.plusHours(1),
+                START);
+    }
+
+    private long visit(Long customer, String date, String source) {
+        return insert(
+                "INSERT INTO visit (shop_id, customer_id, visit_date, source) VALUES (?, ?, ?, ?)",
+                shop,
+                customer,
+                LocalDate.parse(date),
+                source);
+    }
+
+    private void service(long visit, Long reservation, long staffId) {
+        jdbc.update(
+                "INSERT INTO visit_service (shop_id, visit_id, reservation_id, category, staff_id)"
+                        + " VALUES (?, ?, ?, 'NAIL', ?)",
+                shop,
+                visit,
+                reservation,
+                staffId);
+    }
+
+    private void payment(long reservation, Long visit, int amount, String at, boolean canceled) {
+        jdbc.update(
+                "INSERT INTO payment (shop_id, reservation_id, visit_id, amount, method, paid_at,"
+                        + " canceled) VALUES (?, ?, ?, ?, 'CARD', ?, ?)",
+                shop,
+                reservation,
+                visit,
+                amount,
+                LocalDateTime.parse(at),
+                canceled);
+    }
+
+    private long insert(String sql, Object... args) {
+        KeyHolder key = new GeneratedKeyHolder();
+        jdbc.update(
+                con -> {
+                    var ps = con.prepareStatement(sql, new String[] {"id"});
+                    for (int i = 0; i < args.length; i++) {
+                        ps.setObject(i + 1, args[i]);
+                    }
+                    return ps;
+                },
+                key);
+        return key.getKey().longValue();
+    }
+
+    private MockHttpSession session(boolean pin) {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                new SecurityContextImpl(
+                        UsernamePasswordAuthenticationToken.authenticated(shop, null, List.of())));
+        shopSession.setCurrentStaffId(session, owner);
+        if (pin) {
+            shopSession.setPin(session, owner, LocalDateTime.now().plusMinutes(5));
+        }
+        return session;
+    }
+
+    private ResultActions october(String path, boolean pin) throws Exception {
+        return mvc.perform(
+                get(path)
+                        .param("period", "CUSTOM")
+                        .param("from", "2026-10-01")
+                        .param("to", "2026-10-31")
+                        .session(session(pin)));
+    }
+
+    @Test
+    void 결제는_담당_수로_나눠_한_번만_더하고_합계가_매장_매출과_같다() throws Exception {
+        october("/api/analytics/staff", true)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.from").value("2026-10-01"))
+                .andExpect(jsonPath("$.to").value("2026-10-31"))
+                .andExpect(jsonPath("$.revenue").value(145_000))
+                .andExpect(jsonPath("$.attributedRevenue").value(90_000))
+                .andExpect(jsonPath("$.jointRevenue").value(50_000))
+                .andExpect(jsonPath("$.unattributedRevenue").value(5_000));
+        october("/api/analytics/summary", true).andExpect(jsonPath("$.revenue").value(145_000));
+    }
+
+    @Test
+    void 직원별_매출_시술_방문_고객_실적() throws Exception {
+        october("/api/analytics/staff", true)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.staff.length()").value(5))
+                // 원장: 고객 없는 방문 1건. r4 결제는 시술이 B에게 붙어 원장 매출이 아니다
+                .andExpect(jsonPath("$.staff[0].id").value(owner))
+                .andExpect(jsonPath("$.staff[0].owner").value(true))
+                .andExpect(jsonPath("$.staff[0].revenue").value(15_000))
+                .andExpect(jsonPath("$.staff[0].serviceCount").value(1))
+                .andExpect(jsonPath("$.staff[0].visitCount").value(1))
+                .andExpect(jsonPath("$.staff[0].customerCount").value(0))
+                // A: 시술 3(v1 2 + 공동 1), 방문 2, 고객 2. 가져온 방문 · 기간 밖 방문은 뺀다
+                .andExpect(jsonPath("$.staff[1].id").value(a))
+                .andExpect(jsonPath("$.staff[1].revenue").value(40_000))
+                .andExpect(jsonPath("$.staff[1].serviceCount").value(3))
+                .andExpect(jsonPath("$.staff[1].visitCount").value(2))
+                .andExpect(jsonPath("$.staff[1].customerCount").value(2))
+                // B: 공동 시술도 방문 · 고객에 들어간다
+                .andExpect(jsonPath("$.staff[2].id").value(b))
+                .andExpect(jsonPath("$.staff[2].revenue").value(27_000))
+                .andExpect(jsonPath("$.staff[2].serviceCount").value(2))
+                .andExpect(jsonPath("$.staff[2].visitCount").value(2))
+                .andExpect(jsonPath("$.staff[2].customerCount").value(2))
+                // 삭제한 스탭의 과거 실적
+                .andExpect(jsonPath("$.staff[3].id").value(c))
+                .andExpect(jsonPath("$.staff[3].status").value("INACTIVE"))
+                .andExpect(jsonPath("$.staff[3].revenue").value(8_000))
+                .andExpect(jsonPath("$.staff[3].customerCount").value(1))
+                .andExpect(jsonPath("$.staff[4].id").value(idle))
+                .andExpect(jsonPath("$.staff[4].revenue").value(0))
+                .andExpect(jsonPath("$.staff[4].serviceCount").value(0));
+    }
+
+    @Test
+    void PIN_인증이_없으면_pin_required() throws Exception {
+        october("/api/analytics/staff", false)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("pin_required"));
+    }
+}
