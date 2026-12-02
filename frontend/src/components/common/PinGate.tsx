@@ -15,6 +15,9 @@ const FEATURE: Record<string, string> = {
   campaigns: 'CAMPAIGN_VIEW',
   'campaign-new': 'CAMPAIGN_SEND', // 캠페인 작성은 발송 권한 (CONTRACTS 3장)
   settings: 'OWNER_PIN',
+  reservations: 'RESERVATION',
+  customers: 'CUSTOMER_VIEW',
+  insights: 'INSIGHT',
 };
 
 const box: CSSProperties = { display: 'flex', justifyContent: 'center', padding: '72px 24px' };
