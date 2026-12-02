@@ -3,6 +3,7 @@ package com.tuktaklab.keepsy.analytics;
 import com.tuktaklab.keepsy.analytics.query.CampaignResultQuery;
 import com.tuktaklab.keepsy.analytics.query.PredictionAccuracyQuery;
 import com.tuktaklab.keepsy.analytics.query.ShopSummaryQuery;
+import com.tuktaklab.keepsy.analytics.query.StaffAnalyticsQuery;
 import com.tuktaklab.keepsy.common.security.FeatureKey;
 import com.tuktaklab.keepsy.common.security.RequireFeature;
 import com.tuktaklab.keepsy.common.security.ShopSession;
@@ -31,6 +32,7 @@ class AnalyticsController {
     private final ShopSummaryQuery summaryQuery;
     private final PredictionAccuracyQuery accuracyQuery;
     private final CampaignResultQuery campaignResultQuery;
+    private final StaffAnalyticsQuery staffQuery;
     private final ShopSession shopSession;
     private final Clock clock;
 
@@ -92,6 +94,37 @@ class AnalyticsController {
                         shopSession.shopId(), range.from(), range.to(), page, size);
         return new CampaignResultsResponse(
                 r.items(), page, size, r.totalElements(), range.from(), range.to(), r.total());
+    }
+
+    record StaffResponse(
+            LocalDate from,
+            LocalDate to,
+            long revenue,
+            long attributedRevenue,
+            long jointRevenue,
+            long unattributedRevenue,
+            List<StaffAnalyticsQuery.StaffRow> staff) {}
+
+    /**
+     * 직원별 성과 (Keepsy #573). 매출은 결제일, 시술 · 방문 · 고객은 방문일 기준. 스탭 수가 적어 직원 필터 없이 전체를 주고 화면에서 고른다. 기간 값은
+     * 매장 기본 지표와 같다
+     */
+    @GetMapping("/staff")
+    StaffResponse staff(
+            @RequestParam SummaryPeriod period,
+            @RequestParam(required = false) LocalDate from,
+            @RequestParam(required = false) LocalDate to) {
+        SummaryPeriod.Range range = period.range(LocalDate.now(clock), from, to);
+        StaffAnalyticsQuery.StaffAnalytics s =
+                staffQuery.find(shopSession.shopId(), range.from(), range.to());
+        return new StaffResponse(
+                range.from(),
+                range.to(),
+                s.revenue(),
+                s.attributedRevenue(),
+                s.jointRevenue(),
+                s.unattributedRevenue(),
+                s.staff());
     }
 
     /** 끝난 예측만 평가한다 (E9, F29). 기간 값은 매장 기본 지표와 같다 (FR-ANL-06) */
