@@ -197,14 +197,13 @@ function StaffPicker(props: { staff: StaffRow[]; value: number | null; onChange:
   );
 }
 
-// 직원별 성과 탭 (#574, API #573): 매출 귀속(혼자 담당 · 공동 시술 · 미귀속)과 시술 · 방문 · 고객 실적.
+// 직원별 성과 탭 (#574, API #573): 매출 귀속(혼자 담당 · 공동 시술)과 시술 · 방문 · 고객 실적.
 // 매출은 결제일, 실적은 방문일 기준이다. 공동 시술 매출은 나누지 않는다. 비중은 화면에서 계산한다 (매장 전체 매출 대비).
 // 직원 고르기(탭 줄, 늘 한 명)는 표를 그 직원으로 좁히고, 요약 · 차트는 매장 전체를 그대로 보이며 고른 직원만 강조한다.
 const STAFF_COLOR = '#7A4450';
-// 매출 구성: 직원마다 와인 계열 다른 색, 공동 · 미귀속은 회색 계열 (직원이 많으면 색을 돌려 쓴다)
+// 매출 구성: 직원마다 와인 계열 다른 색, 공동 시술은 회색 계열 (직원이 많으면 색을 돌려 쓴다)
 const SHARE_COLORS = ['#7A4450', '#C48A93', '#5E3440', '#A9707A', '#E2B9B3', '#93525E', '#D29A8F'];
 const JOINT_COLOR = '#A99A95';
-const UNATTR_COLOR = '#D8CCC8';
 
 function StaffTab(props: { query: string | null; refresh: number; pick: number | null; onStaff: (list: StaffRow[]) => void }) {
   const { query, onStaff } = props;
@@ -264,10 +263,10 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
   const empty = d.revenue === 0 && d.staff.every((s) => s.serviceCount === 0);
   const maxRevenue = Math.max(0, ...d.staff.map((s) => s.revenue));
   const parts = revenueParts(d);
-  const partLabel = (p: RevenuePart) => (p.kind === 'staff' ? p.name ?? '' : t(p.kind === 'joint' ? 'analytics.staff.joint' : 'analytics.staff.unattributed'));
+  const partLabel = (p: RevenuePart) => (p.kind === 'staff' ? p.name ?? '' : t('analytics.staff.joint'));
   const staffIndex = new Map(d.staff.map((s, i) => [s.id, i]));
   const partColor = (p: RevenuePart) =>
-    p.kind === 'staff' ? SHARE_COLORS[(staffIndex.get(p.id ?? -1) ?? 0) % SHARE_COLORS.length] : p.kind === 'joint' ? JOINT_COLOR : UNATTR_COLOR;
+    p.kind === 'staff' ? SHARE_COLORS[(staffIndex.get(p.id ?? -1) ?? 0) % SHARE_COLORS.length] : JOINT_COLOR;
   const dim = (p: { kind?: string; id?: number }) => pickId !== null && (p.kind ?? 'staff') === 'staff' && p.id !== pickId;
   const nameCell = (s: StaffRow) => (
     <>
@@ -283,7 +282,6 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
     [t('analytics.staff.pickedRevenue', { name: picked?.name ?? '' }), picked?.revenue ?? 0, pctText(shareOf(picked?.revenue ?? 0, d.revenue))],
     [t('analytics.staff.pickedJoint', { name: picked?.name ?? '' }), picked?.jointRevenue ?? 0, t('analytics.staff.pickedJointSub', { n: picked?.jointPaymentCount ?? 0 })],
     [t('analytics.staff.joint'), d.jointRevenue, pctText(shareOf(d.jointRevenue, d.revenue))],
-    [t('analytics.staff.unattributed'), d.unattributedRevenue, pctText(shareOf(d.unattributedRevenue, d.revenue))],
   ];
 
   return (
