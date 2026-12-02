@@ -54,8 +54,8 @@ const resvName = (r: Resv) => r.customer?.name ?? t('dashboard.noCustomerResv', 
 /** PIN으로 잠긴 영역: 가려 두고 버튼으로 PIN을 받는다 (인증되면 세션이 바뀌어 다시 불러온다) */
 function Locked(props: { what: string }) {
   return (
-    <div style={{ padding: '18px 0', display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>
-      <p className="kp-card-sub" style={{ margin: 0 }}>{t('dashboard.locked.body', { what: props.what })}</p>
+    <div style={{ padding: '12px 0 18px', display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'flex-start' }}>
+      <p className="kp-card-sub" style={{ margin: 0, whiteSpace: 'pre-line' }}>{t('dashboard.locked.body', { what: props.what })}</p>
       <button type="button" className="kp-btn p" onClick={() => void openPinDialog({ owner: false, message: '' })}>
         {t('dashboard.locked.button')}
       </button>
@@ -341,7 +341,7 @@ export default function DashboardPage() {
             <div className="kp-card-head">
               <div>
                 <h2 className="kp-card-title">{t('dashboard.rel.label')}</h2>
-                <p className="kp-card-sub">{t('dashboard.rel.sub')}</p>
+                {insightOpen ? <p className="kp-card-sub">{t('dashboard.rel.sub')}</p> : null}
               </div>
             </div>
             {!insightOpen ? (
@@ -440,7 +440,7 @@ export default function DashboardPage() {
             </Card>
 
             {/* PIN 입력 전후 · 불러오는 중에도 카드 크기가 바뀌지 않게 3건 자리를 잡아 둔다 (#538) */}
-            <Card title={t('dashboard.recent.title')} sub={t('dashboard.recent.sub')} className="kp-act kp-recent">
+            <Card title={t('dashboard.recent.title')} sub={campaignOpen ? t('dashboard.recent.sub') : undefined} className="kp-act kp-recent">
               {!campaignOpen ? (
                 <Locked what={t('dashboard.locked.campaigns')} />
               ) : !recent ? (
@@ -497,7 +497,7 @@ export default function DashboardPage() {
           <Card
             className="kp-care kp-span"
             title={t('dashboard.care.title')}
-            sub={t('dashboard.care.sub')}
+            sub={insightOpen ? t('dashboard.care.sub') : undefined} // 잠겨 있으면 잠금 안내만
             guide="dashboard-care"
             head={insightOpen ? <AppLink href="/insights" className="kp-btn">{t('dashboard.care.all')}</AppLink> : null}
           >

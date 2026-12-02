@@ -169,7 +169,7 @@ export const en: Record<MessageKey, string> = {
   'prediction.marked': 'Marked {name} as "{mark}"',
   'prediction.unmarked': 'Cleared the mark for {name}',
   'dashboard.noCustomerResv': 'Booking without a customer · {channel}',
-  'dashboard.locked.body': '"{what}" is locked with a PIN. Enter the PIN of a staff member allowed to use locked features to see it.',
+  'dashboard.locked.body': '"{what}" is locked with a PIN.\nEnter the PIN of a staff member allowed to use locked features to see it.',
   'dashboard.locked.button': 'Enter PIN',
   'dashboard.locked.insights': 'Insights',
   'dashboard.locked.campaigns': 'Campaign list · results',
