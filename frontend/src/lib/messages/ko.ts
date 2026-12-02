@@ -169,7 +169,7 @@ export const ko = {
   'prediction.marked': '{name} 님을 「{mark}」로 표시했어요',
   'prediction.unmarked': '{name} 님의 처리 표시를 지웠어요',
   'dashboard.noCustomerResv': '고객 없는 예약 · {channel}',
-  'dashboard.locked.body': '「{what}」는 PIN으로 잠긴 기능이에요. 사용이 허용된 스탭의 PIN을 입력하면 보여요.',
+  'dashboard.locked.body': '「{what}」는 PIN으로 잠긴 기능이에요.\n사용이 허용된 스탭의 PIN을 입력하면 보여요.',
   'dashboard.locked.button': 'PIN 입력',
   'dashboard.locked.insights': '인사이트',
   'dashboard.locked.campaigns': '캠페인 목록 · 결과 조회',

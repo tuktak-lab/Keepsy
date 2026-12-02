@@ -54,8 +54,8 @@ const resvName = (r: Resv) => r.customer?.name ?? t('dashboard.noCustomerResv', 
 /** PIN으로 잠긴 영역: 가려 두고 버튼으로 PIN을 받는다 (인증되면 세션이 바뀌어 다시 불러온다) */
 function Locked(props: { what: string }) {
   return (
-    <div style={{ padding: '18px 0', display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>
-      <p className="kp-card-sub" style={{ margin: 0 }}>{t('dashboard.locked.body', { what: props.what })}</p>
+    <div style={{ padding: '24px 0 18px', display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'flex-start' }}>
+      <p className="kp-card-sub" style={{ margin: 0, whiteSpace: 'pre-line' }}>{t('dashboard.locked.body', { what: props.what })}</p>
       <button type="button" className="kp-btn p" onClick={() => void openPinDialog({ owner: false, message: '' })}>
         {t('dashboard.locked.button')}
       </button>
