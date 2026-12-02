@@ -105,6 +105,11 @@
   letter-spacing: 0;
   color: #9a8f89;
 }
+/* 비어 있을 때는 칸 글씨도 안내 글씨 크기로: 28px 기준선에 17px 안내가 놓이면 아래로 처져 보인다 (#598) */
+.pin:placeholder-shown {
+  font-size: 17px;
+  letter-spacing: 0;
+}
 .pin:focus {
   border-color: var(--wine);
   background: rgba(255, 255, 255, 0.8);
@@ -116,7 +121,7 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 11px 12px;
-  margin: 2px 0 4px;
+  margin: 14px 0 4px; /* PIN 칸과 조금 더 띄움 (#598) */
 }
 
 .key {
