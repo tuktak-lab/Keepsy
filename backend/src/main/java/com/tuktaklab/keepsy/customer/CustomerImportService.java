@@ -1,8 +1,10 @@
 package com.tuktaklab.keepsy.customer;
 
+import com.tuktaklab.keepsy.common.audit.ChangeLogger;
 import com.tuktaklab.keepsy.common.error.ApiException;
 import com.tuktaklab.keepsy.common.error.ErrorCode;
 import com.tuktaklab.keepsy.common.error.GlobalExceptionHandler.FieldViolation;
+import com.tuktaklab.keepsy.common.security.FeatureKey;
 import com.tuktaklab.keepsy.customer.CustomerCsv.Row;
 import com.tuktaklab.keepsy.customer.port.CustomerImportReferences;
 import com.tuktaklab.keepsy.customer.port.CustomerImportReferences.ImportedVisit;
@@ -36,6 +38,7 @@ public class CustomerImportService {
     private final CustomerImportReferences refs;
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
+    private final ChangeLogger changeLogger;
 
     public record RowError(long row, String reason) {}
 
@@ -139,6 +142,20 @@ public class CustomerImportService {
             }
         }
 
+        // 변경 이력은 건수만 남긴다 (#577)
+        changeLogger.record(
+                FeatureKey.CUSTOMER_WRITE,
+                ChangeLogger.CUSTOMER,
+                null,
+                ChangeLogger.Action.IMPORT,
+                null,
+                ChangeLogger.fields(
+                        "createdCustomers",
+                        created,
+                        "addedVisits",
+                        addedVisits,
+                        "addedNotes",
+                        notes));
         return new Result(
                 created, addedVisits, notes, rows.size() - touched.size(), errors.size(), errors);
     }

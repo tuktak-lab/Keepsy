@@ -1,12 +1,15 @@
 package com.tuktaklab.keepsy.settings;
 
+import com.tuktaklab.keepsy.common.audit.ChangeLogger;
 import com.tuktaklab.keepsy.common.error.ApiException;
 import com.tuktaklab.keepsy.common.error.ErrorCode;
 import com.tuktaklab.keepsy.common.error.GlobalExceptionHandler.FieldViolation;
+import com.tuktaklab.keepsy.common.security.FeatureKey;
 import com.tuktaklab.keepsy.common.security.ShopScope;
 import com.tuktaklab.keepsy.settings.port.PredictionRecalculation;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,6 +33,7 @@ public class ServiceCategoryService {
     private final ServiceMenuRepository menuRepository;
     private final PredictionRecalculation predictions;
     private final Clock clock;
+    private final ChangeLogger changeLogger;
 
     /**
      * @param name 이름을 바꾸지 않은 기본 카테고리면 null (화면이 코드로 번역)
@@ -138,8 +142,14 @@ public class ServiceCategoryService {
         // 화면에서만
         // 만들어 드물다. 문제가 되면 매장 행을 잠근다
         String code = "C" + (categoryRepository.countByShopId(shopId) + 1);
-        categoryRepository.save(
-                ServiceCategory.create(shopId, code, name, cycleMinDays, cycleMaxDays));
+        ServiceCategory saved =
+                categoryRepository.save(
+                        ServiceCategory.create(shopId, code, name, cycleMinDays, cycleMaxDays));
+        changeLogger.create(
+                FeatureKey.OWNER_PIN,
+                ChangeLogger.SERVICE_CATEGORY,
+                saved.getId(),
+                categoryFields(saved));
         return code;
     }
 
@@ -152,6 +162,7 @@ public class ServiceCategoryService {
     public void update(
             long shopId, String code, String name, Integer cycleMinDays, Integer cycleMaxDays) {
         ServiceCategory c = enabled(shopId, code);
+        Map<String, Object> before = categoryFields(c);
         if (name != null) {
             requireUniqueName(shopId, name, code);
             c.rename(name);
@@ -160,6 +171,12 @@ public class ServiceCategoryService {
                 c.changeCycle(
                         Objects.requireNonNullElse(cycleMinDays, c.getCycleMinDays()),
                         Objects.requireNonNullElse(cycleMaxDays, c.getCycleMaxDays()));
+        changeLogger.update(
+                FeatureKey.OWNER_PIN,
+                ChangeLogger.SERVICE_CATEGORY,
+                c.getId(),
+                before,
+                categoryFields(c));
         if (cycleChanged) {
             // 예측 재계산은 기본 주기를 SQL로 읽으므로 먼저 반영한다
             categoryRepository.flush();
@@ -182,13 +199,39 @@ public class ServiceCategoryService {
                 || cycles.stream().anyMatch(c -> !byCode.containsKey(c.code()))) {
             throw new ApiException(ErrorCode.INVALID, "사용 중인 카테고리를 한 번씩 보내 주세요");
         }
+        Map<String, Object> before = cycleFields(byCode);
         List<String> changed =
                 cycles.stream()
                         .filter(c -> byCode.get(c.code()).changeCycle(c.minDays(), c.maxDays()))
                         .map(Cycle::code)
                         .toList();
+        changeLogger.update(
+                FeatureKey.OWNER_PIN,
+                ChangeLogger.CATEGORY_CYCLE,
+                null,
+                before,
+                cycleFields(byCode));
         categoryRepository.flush();
         changed.forEach(code -> predictions.categoryDefaultChanged(shopId, code));
+    }
+
+    /** 변경 이력에 남길 카테고리 값 (#577) */
+    private static Map<String, Object> categoryFields(ServiceCategory c) {
+        return ChangeLogger.fields(
+                "code", c.getCode(),
+                "name", c.getName(),
+                "cycleMinDays", c.getCycleMinDays(),
+                "cycleMaxDays", c.getCycleMaxDays());
+    }
+
+    /** 카테고리 코드 → 「최소~최대」일 (#577). 바뀐 카테고리만 이력에 남는다 */
+    private static Map<String, Object> cycleFields(Map<String, ServiceCategory> byCode) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        byCode.values().stream()
+                .sorted(Comparator.comparing(ServiceCategory::getId))
+                .forEach(c ->
+                        fields.put(c.getCode(), c.getCycleMinDays() + "~" + c.getCycleMaxDays()));
+        return fields;
     }
 
     /**
@@ -218,7 +261,9 @@ public class ServiceCategoryService {
             throw new ApiException(
                     ErrorCode.CONFLICT, "메뉴가 있는 카테고리입니다. 메뉴를 옮길 카테고리를 고르거나 메뉴도 함께 숨겨 주세요");
         }
+        Map<String, Object> before = categoryFields(c);
         c.delete(LocalDateTime.now(clock));
+        changeLogger.delete(FeatureKey.OWNER_PIN, ChangeLogger.SERVICE_CATEGORY, c.getId(), before);
     }
 
     /** 메뉴 추가 검사. 지운(업종을 끈) 카테고리도 받는다 (F72: 서버는 업종으로 막지 않음) */

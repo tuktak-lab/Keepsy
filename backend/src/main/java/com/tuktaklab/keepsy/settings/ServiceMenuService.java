@@ -1,10 +1,13 @@
 package com.tuktaklab.keepsy.settings;
 
+import com.tuktaklab.keepsy.common.audit.ChangeLogger;
 import com.tuktaklab.keepsy.common.error.ApiException;
+import com.tuktaklab.keepsy.common.security.FeatureKey;
 import com.tuktaklab.keepsy.common.security.ShopScope;
 import com.tuktaklab.keepsy.settings.port.PredictionRecalculation;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +21,7 @@ public class ServiceMenuService {
     private final ServiceCategoryRepository categoryRepository;
     private final ServiceCategoryService categories;
     private final PredictionRecalculation predictions;
+    private final ChangeLogger changeLogger;
 
     public record NewMenu(
             String category,
@@ -68,7 +72,9 @@ public class ServiceMenuService {
                         in.cycleMinDays(),
                         in.cycleMaxDays(),
                         in.predictionAttribute());
-        return menuRepository.save(menu).getId();
+        long id = menuRepository.save(menu).getId();
+        changeLogger.create(FeatureKey.OWNER_PIN, ChangeLogger.SERVICE_MENU, id, fields(menu));
+        return id;
     }
 
     /**
@@ -79,6 +85,7 @@ public class ServiceMenuService {
     @Transactional
     public void update(long shopId, long menuId, MenuChanges c) {
         ServiceMenu menu = ShopScope.orNotFound(menuRepository.findByIdAndShopId(menuId, shopId));
+        Map<String, Object> before = fields(menu);
         boolean predictionChanged =
                 menu.change(
                         c.name(),
@@ -87,10 +94,24 @@ public class ServiceMenuService {
                         c.cycleMinDays(),
                         c.cycleMaxDays(),
                         c.predictionAttribute());
+        changeLogger.update(
+                FeatureKey.OWNER_PIN, ChangeLogger.SERVICE_MENU, menuId, before, fields(menu));
         if (predictionChanged) {
             // 예측 재계산은 메뉴 주기 · 속성을 SQL로 읽으므로 먼저 반영한다
             menuRepository.flush();
             predictions.menuChanged(shopId, menuId);
         }
+    }
+
+    /** 변경 이력에 남길 메뉴 값 (#577) */
+    private static Map<String, Object> fields(ServiceMenu m) {
+        return ChangeLogger.fields(
+                "category", m.getCategory(),
+                "name", m.getName(),
+                "price", m.getPrice(),
+                "durationMinutes", m.getDurationMinutes(),
+                "cycleMinDays", m.getCycleMinDays(),
+                "cycleMaxDays", m.getCycleMaxDays(),
+                "predictionAttribute", m.getPredictionAttribute());
     }
 }

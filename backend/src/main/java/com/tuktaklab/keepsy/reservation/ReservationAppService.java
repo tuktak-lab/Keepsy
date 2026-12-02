@@ -3,8 +3,11 @@ package com.tuktaklab.keepsy.reservation;
 import com.tuktaklab.keepsy.analytics.Attribution;
 import com.tuktaklab.keepsy.analytics.Attribution.Candidate;
 import com.tuktaklab.keepsy.analytics.Attribution.SentAd;
+import com.tuktaklab.keepsy.common.audit.ChangeLogger;
+import com.tuktaklab.keepsy.common.audit.ChangeLogger.Action;
 import com.tuktaklab.keepsy.common.error.ApiException;
 import com.tuktaklab.keepsy.common.error.ErrorCode;
+import com.tuktaklab.keepsy.common.security.FeatureKey;
 import com.tuktaklab.keepsy.common.time.TimeConfig;
 import com.tuktaklab.keepsy.reservation.AvailableTimes.Booking;
 import com.tuktaklab.keepsy.reservation.port.ReservationReferences;
@@ -37,6 +40,7 @@ public class ReservationAppService {
 
     private final ReservationRepository reservations;
     private final ReservationReferences refs;
+    private final ChangeLogger changeLogger;
     private final Clock clock;
 
     /** {@code GET /api/reservations/available-times} (FR-RSV-04) */
@@ -113,6 +117,8 @@ public class ReservationAppService {
         if (saved.getCustomerId() != null) {
             attribute(shopId, saved);
         }
+        changeLogger.create(
+                FeatureKey.RESERVATION, ChangeLogger.RESERVATION, saved.getId(), snapshot(saved));
         return saved.getId();
     }
 
@@ -128,6 +134,7 @@ public class ReservationAppService {
                 reservations
                         .findForUpdateByIdAndShopId(reservationId, shopId)
                         .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        Map<String, Object> before = snapshot(reservation);
         List<Long> menuIds = in.serviceMenuIds() == null ? List.of() : in.serviceMenuIds();
         Map<Long, Integer> durations = refs.menuDurations(shopId, new HashSet<>(menuIds));
         if (!durations.keySet().containsAll(menuIds)) {
@@ -157,14 +164,22 @@ public class ReservationAppService {
         if (!available) {
             throw new ApiException(ErrorCode.RESERVATION_CONFLICT);
         }
+        changeLogger.update(
+                FeatureKey.RESERVATION,
+                ChangeLogger.RESERVATION,
+                reservationId,
+                before,
+                snapshot(reservation));
     }
 
     /** {@code POST /api/reservations/{id}/cancel}. 확정 예약만 (FR-RSV-03) */
     @Transactional
     public void cancel(long shopId, long reservationId) {
         Reservation reservation = lock(shopId, reservationId);
+        ReservationStatus before = reservation.getStatus();
         reservation.cancel();
         passOnAttribution(shopId, reservation);
+        logStatus(reservation, Action.CANCEL, before);
     }
 
     /** 고객 삭제 전 확인 (FR-CUS-10): 삭제하면 취소될 확정 예약 수. 시작 시각과 관계없다 */
@@ -187,8 +202,10 @@ public class ReservationAppService {
     @Transactional
     public void markNoShow(long shopId, long reservationId) {
         Reservation reservation = lock(shopId, reservationId);
+        ReservationStatus before = reservation.getStatus();
         reservation.markNoShow(LocalDateTime.now(clock));
         passOnAttribution(shopId, reservation);
+        logStatus(reservation, Action.NO_SHOW, before);
     }
 
     /**
@@ -203,7 +220,14 @@ public class ReservationAppService {
         CustomerState customer =
                 refs.customer(shopId, customerId)
                         .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        Long beforeCustomerId = reservation.getCustomerId();
         reservation.linkCustomer(customerId);
+        changeLogger.update(
+                FeatureKey.RESERVATION,
+                ChangeLogger.RESERVATION,
+                reservationId,
+                ChangeLogger.fields("customerId", beforeCustomerId),
+                ChangeLogger.fields("customerId", customerId));
         // 연결한 시각이 아니라 예약 생성 시각 기준으로 귀속을 계산한다 (E3)
         attribute(shopId, reservation);
         return customer.restricted()
@@ -468,6 +492,35 @@ public class ReservationAppService {
                 .filter(r -> !r.getId().equals(self.getId()))
                 .flatMap(r -> r.getServices().stream())
                 .toList();
+    }
+
+    /** 변경 이력에 남길 예약 값 (#577). 메모는 「변경됨」만 */
+    private static Map<String, Object> snapshot(Reservation r) {
+        return ChangeLogger.fields(
+                "status", r.getStatus(),
+                "customerId", r.getCustomerId(),
+                "staffId", r.getStaffId(),
+                "startAt", r.getStartAt(),
+                "endAt", r.getEndAt(),
+                "channel", r.getChannel(),
+                "consultFirst", r.isConsultFirst(),
+                "memo", ChangeLogger.redacted(r.getMemo()),
+                "serviceMenuIds",
+                        r.getServices().stream()
+                                .map(ReservationService::getServiceMenuId)
+                                .sorted()
+                                .toList());
+    }
+
+    /** 취소 · 노쇼: 상태만 남긴다 (#577) */
+    private void logStatus(Reservation r, Action action, ReservationStatus before) {
+        changeLogger.record(
+                FeatureKey.RESERVATION,
+                ChangeLogger.RESERVATION,
+                r.getId(),
+                action,
+                ChangeLogger.fields("status", before),
+                ChangeLogger.fields("status", r.getStatus()));
     }
 
     /** 세션 매장의 예약. 없거나 다른 매장 것이면 똑같이 404 (NFR-03) */
