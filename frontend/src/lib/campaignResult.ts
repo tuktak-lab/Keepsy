@@ -1,6 +1,7 @@
 // 캠페인 결과 화면 계산 (순수 함수). 값은 docs CONTRACTS 3절 「캠페인 상태」 · 「발송 상태」, 4장 퍼널 · 대조군 비교
 
 import { t } from './i18n.ts';
+import type { MessageKey } from './messages/ko.ts';
 
 export const CAMPAIGN_STATUS_LABEL: Record<string, string> = {
   get DRAFT() {
@@ -31,6 +32,13 @@ export const SEND_STATUS_LABEL: Record<string, string> = {
     return t('campaign.send.failed');
   },
 };
+
+/** 발송 실패 사유: 서버는 가상 발송기의 고정 한국어 문구를 준다 (VirtualMessageSender). 아는 문구만 화면 언어로 바꾸고 나머지는 그대로 */
+const FAILURE_KEY: Record<string, MessageKey> = {
+  '번호 형식 오류': 'campaign.fail.invalidPhone',
+  '가상 발송 실패': 'campaign.fail.random',
+};
+export const failureText = (reason: string): string => (FAILURE_KEY[reason] ? t(FAILURE_KEY[reason]) : reason);
 
 /**
  * 연결 매출 경로 (FR-ANL-02 · 04). 고객 ID를 주면 그 고객들의 연결 매출(`customers`, 보낸 순서)도 함께 받는다.

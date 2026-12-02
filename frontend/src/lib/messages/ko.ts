@@ -853,6 +853,8 @@ export const ko = {
   'campaign.cancel.user': '사용자 취소',
   'campaign.cancel.limit': '일 발송 한도 초과',
   'campaign.cancel.night': '야간 시간대라서 취소됨',
+  'campaign.fail.invalidPhone': '번호 형식 오류',
+  'campaign.fail.random': '가상 발송 실패',
   'campaign.list.sentAt': '{at} 발송',
   'campaign.list.scheduledAt': '{at} 예약',
   'campaign.list.notSent': '발송 전',

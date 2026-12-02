@@ -42,6 +42,12 @@ export function errorText(code: string, serverMessage: string): string {
   return errorDictionaries[current]?.[code] ?? serverMessage;
 }
 
+/** 필드 오류 사유(`details[].reason`)는 서버의 한국어 문구라, 한국어가 아니면 `invalid` 안내로 바꾼다. reason이 없는 details(밀린 예약 목록 등)는 그대로 */
+export function errorDetails(details: unknown): unknown {
+  if (current === 'ko' || !Array.isArray(details)) return details;
+  return details.map((d) => (d && typeof d.reason === 'string' ? { ...d, reason: errorText('invalid', d.reason) } : d));
+}
+
 export function readStoredLocale(): Locale {
   try {
     const stored = localStorage.getItem(LOCALE_STORAGE_KEY);

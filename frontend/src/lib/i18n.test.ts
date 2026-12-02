@@ -28,6 +28,16 @@ test('errorText: 한국어는 서버 문구 그대로, 다른 언어는 code로 
   assert.equal(new ApiError(409, 'conflict', '지금은 안 돼요').message, '지금은 안 돼요');
 });
 
+test('ApiError.details: 영어면 필드 사유를 번역하고, reason 없는 details는 그대로', () => {
+  const fields = [{ field: 'name', reason: '이름을 입력해 주세요' }];
+  const pushed = [{ id: 1 }];
+  setLocale('en');
+  assert.deepEqual(new ApiError(400, 'invalid', '입력값을 확인해 주세요', fields).details, [{ field: 'name', reason: 'Please check what you entered.' }]);
+  assert.deepEqual(new ApiError(409, 'conflict', '밀린 예약', pushed).details, pushed);
+  setLocale('ko');
+  assert.deepEqual(new ApiError(400, 'invalid', '입력값을 확인해 주세요', fields).details, fields);
+});
+
 test('formatWon · intlLocale: 언어별 금액 표기', () => {
   setLocale('ko');
   assert.equal(intlLocale(), 'ko-KR');

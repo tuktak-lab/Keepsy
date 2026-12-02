@@ -5,7 +5,7 @@ import { Pager } from '@/components/common/Pager';
 import { CountUp } from '@/components/common/CountUp';
 import { toast } from '@/components/common/Toast';
 import { ApiError, api, type Page } from '@/lib/api';
-import { CAMPAIGN_STATUS_LABEL, SEND_STATUS_LABEL } from '@/lib/campaignResult';
+import { CAMPAIGN_STATUS_LABEL, SEND_STATUS_LABEL, failureText } from '@/lib/campaignResult';
 import { formatDateTime } from '@/lib/format';
 import { CATEGORY_LABEL, type Category } from '@/lib/menus';
 import styleText from './CampaignsPage.css?inline';
@@ -318,7 +318,7 @@ function Summary({ campaign: c, onChanged }: { campaign: Detail; onChanged: () =
                     <tr key={m.customerId}>
                       <td>{m.customerDeleted ? t('campaign.list.deletedCustomer') : m.customerName}</td>
                       <td className="num">{m.phone ?? '—'}</td>
-                      <td>{m.failureReason ?? '—'}</td>
+                      <td>{m.failureReason ? failureText(m.failureReason) : '—'}</td>
                     </tr>
                   ))}
                 </tbody>

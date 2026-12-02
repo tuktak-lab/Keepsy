@@ -62,5 +62,5 @@ export type FieldError = { field: string; reason: string };
 export function detailsText(details: unknown): string | null {
   if (!Array.isArray(details)) return null;
   const reasons = details.map((d) => (d && typeof (d as FieldError).reason === 'string' ? (d as FieldError).reason : null)).filter(Boolean);
-  return reasons.length ? reasons.join(' · ') : null;
+  return reasons.length ? [...new Set(reasons)].join(' · ') : null;
 }
