@@ -103,20 +103,24 @@ class AnalyticsController {
             long attributedRevenue,
             long jointRevenue,
             long unattributedRevenue,
+            int observationDays,
+            LocalDate previousFrom,
+            LocalDate previousTo,
             List<StaffAnalyticsQuery.StaffRow> staff) {}
 
     /**
      * 직원별 성과 (Keepsy #573). 매출은 결제일, 시술 · 방문 · 고객은 방문일 기준. 스탭 수가 적어 직원 필터 없이 전체를 주고 화면에서 고른다. 기간 값은
-     * 매장 기본 지표와 같다
+     * 매장 기본 지표와 같다. 60일 재방문과 직전 기간 값도 함께 준다 (#576)
      */
     @GetMapping("/staff")
     StaffResponse staff(
             @RequestParam SummaryPeriod period,
             @RequestParam(required = false) LocalDate from,
             @RequestParam(required = false) LocalDate to) {
-        SummaryPeriod.Range range = period.range(LocalDate.now(clock), from, to);
+        LocalDate today = LocalDate.now(clock);
+        SummaryPeriod.Range range = period.range(today, from, to);
         StaffAnalyticsQuery.StaffAnalytics s =
-                staffQuery.find(shopSession.shopId(), range.from(), range.to());
+                staffQuery.find(shopSession.shopId(), range.from(), range.to(), today);
         return new StaffResponse(
                 range.from(),
                 range.to(),
@@ -124,6 +128,9 @@ class AnalyticsController {
                 s.attributedRevenue(),
                 s.jointRevenue(),
                 s.unattributedRevenue(),
+                StaffAnalyticsQuery.OBSERVATION_DAYS,
+                s.previousFrom(),
+                s.previousTo(),
                 s.staff());
     }
 

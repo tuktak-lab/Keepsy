@@ -1,6 +1,7 @@
 package com.tuktaklab.keepsy.analytics.query;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -26,11 +27,14 @@ public class StaffAnalyticsQuery {
             long attributedRevenue,
             long jointRevenue,
             long unattributedRevenue,
+            LocalDate previousFrom,
+            LocalDate previousTo,
             List<StaffRow> staff) {}
 
     /**
      * @param revenue 이 스탭 혼자 담당한 결제의 합 (공동 시술 매출은 나누지 않는다)
      * @param customerCount 고객 없는 방문은 빠진다 (E3)
+     * @param previousRevisit 직전 기간의 60일 재방문
      */
     public record StaffRow(
             long id,
@@ -40,7 +44,41 @@ public class StaffAnalyticsQuery {
             long revenue,
             long serviceCount,
             long visitCount,
-            long customerCount) {}
+            long customerCount,
+            Revisit revisit,
+            Revisit previousRevisit) {}
+
+    /** 60일 재방문 (Keepsy #576). 비율 · 증감은 화면이 계산한다. 평가 대상이 0이면 「집계 전」 */
+    public record Revisit(long evaluatedCount, long shopRevisitCount, long sameStaffRevisitCount) {
+        static final Revisit NONE = new Revisit(0, 0, 0);
+    }
+
+    /** 60일 재방문의 관찰 기간: 기준 방문 다음 날부터 이 날수째까지 */
+    public static final int OBSERVATION_DAYS = 60;
+
+    /**
+     * 60일 재방문 (Keepsy #576). 평가 집단 = 스탭 · 고객 조합마다, 관찰 종료일(기준 방문일 + 60)이 평가 기간 안인 기준 방문 중 가장 이른 1건.
+     * 기준 방문은 그 스탭의 시술이 있는 고객 있는 NORMAL 방문. 매장 재방문 = 관찰 기간에 그 고객의 NORMAL 방문, 같은 스탭 재방문 = 그중 같은 스탭의
+     * 시술이 있는 방문. 같은 날 방문은 재방문이 아니다 (C6으로 같은 날 방문은 하나뿐이기도 하다). 예측 스냅샷의 「주기 내 재방문」(F58)과는 별개 지표다.
+     */
+    private static final String REVISIT_SQL =
+            "WITH basis AS (SELECT vs.staff_id, v.customer_id, MIN(v.visit_date) AS basis_date"
+                    + "   FROM visit v JOIN visit_service vs ON vs.visit_id = v.id"
+                    + "   WHERE v.shop_id = :shopId AND v.source = 'NORMAL'"
+                    + "   AND v.customer_id IS NOT NULL AND vs.staff_id IS NOT NULL"
+                    + "   AND v.visit_date BETWEEN :basisFrom AND :basisTo"
+                    + "   GROUP BY vs.staff_id, v.customer_id)"
+                    + " SELECT b.staff_id, COUNT(*) AS evaluated,"
+                    + " SUM(EXISTS (SELECT 1 FROM visit r WHERE r.shop_id = :shopId"
+                    + "   AND r.customer_id = b.customer_id AND r.source = 'NORMAL'"
+                    + "   AND r.visit_date BETWEEN DATE_ADD(b.basis_date, INTERVAL 1 DAY)"
+                    + "   AND DATE_ADD(b.basis_date, INTERVAL :days DAY))) AS shop_revisit,"
+                    + " SUM(EXISTS (SELECT 1 FROM visit r JOIN visit_service rs ON rs.visit_id = r.id"
+                    + "   WHERE r.shop_id = :shopId AND r.customer_id = b.customer_id"
+                    + "   AND r.source = 'NORMAL' AND rs.staff_id = b.staff_id"
+                    + "   AND r.visit_date BETWEEN DATE_ADD(b.basis_date, INTERVAL 1 DAY)"
+                    + "   AND DATE_ADD(b.basis_date, INTERVAL :days DAY))) AS same_staff_revisit"
+                    + " FROM basis b GROUP BY b.staff_id";
 
     /**
      * 결제마다 담당 스탭 수(n)와, 한 명이면 그 스탭. 담당 = 그 결제의 방문 · 예약에 붙은 시술의 스탭. 없으면(같은 날 방문 합침 C6 · 방문 수정 F25로
@@ -79,10 +117,23 @@ public class StaffAnalyticsQuery {
     /**
      * 스탭은 매장 전체를 준다. 삭제한 스탭(INACTIVE)은 기간에 실적이 있을 때만 이름 그대로 넣는다 (F83). 원장이 먼저다.
      *
+     * <p>60일 재방문은 관찰이 끝난(관찰 종료일이 오늘보다 이전) 기준 방문만 평가한다. 직전 기간은 평가할 수 있는 길이(진행 중인 기간이면 어제까지)만큼 바로
+     * 앞이다. 평가할 날이 하루도 없으면(오늘 · 이번 주 첫날) 기간 전체 길이를 쓴다.
+     *
      * @param to 포함
+     * @param today Asia/Seoul 오늘
      */
     @Transactional(readOnly = true)
-    public StaffAnalytics find(long shopId, LocalDate from, LocalDate to) {
+    public StaffAnalytics find(long shopId, LocalDate from, LocalDate to, LocalDate today) {
+        LocalDate yesterday = today.minusDays(1);
+        LocalDate evaluableTo = to.isBefore(yesterday) ? to : yesterday;
+        long days =
+                ChronoUnit.DAYS.between(from, evaluableTo.isBefore(from) ? to : evaluableTo) + 1;
+        LocalDate previousFrom = from.minusDays(days);
+        LocalDate previousTo = from.minusDays(1);
+        Map<Long, Revisit> revisits = revisits(shopId, from, to, yesterday);
+        Map<Long, Revisit> previousRevisits = revisits(shopId, previousFrom, previousTo, yesterday);
+
         Map<String, Object> p =
                 Map.of(
                         "shopId", shopId,
@@ -129,7 +180,11 @@ public class StaffAnalyticsQuery {
                     String status = rs.getString("status");
                     Long revenue = revenueByStaff.get(id);
                     long[] work = workByStaff.get(id);
-                    if (!"ACTIVE".equals(status) && revenue == null && work == null) {
+                    Revisit revisit = revisits.getOrDefault(id, Revisit.NONE);
+                    if (!"ACTIVE".equals(status)
+                            && revenue == null
+                            && work == null
+                            && revisit == Revisit.NONE) {
                         return;
                     }
                     staff.add(
@@ -141,10 +196,48 @@ public class StaffAnalyticsQuery {
                                     revenue == null ? 0 : revenue,
                                     work == null ? 0 : work[0],
                                     work == null ? 0 : work[1],
-                                    work == null ? 0 : work[2]));
+                                    work == null ? 0 : work[2],
+                                    revisit,
+                                    previousRevisits.getOrDefault(id, Revisit.NONE)));
                 });
 
         return new StaffAnalytics(
-                byKind[0] + byKind[1] + byKind[2], byKind[1], byKind[2], byKind[0], staff);
+                byKind[0] + byKind[1] + byKind[2],
+                byKind[1],
+                byKind[2],
+                byKind[0],
+                previousFrom,
+                previousTo,
+                staff);
+    }
+
+    /** 관찰 종료일이 {@code endFrom} ~ {@code endTo}(최대 {@code lastEnd})인 기준 방문을 스탭별로 평가한다 */
+    private Map<Long, Revisit> revisits(
+            long shopId, LocalDate endFrom, LocalDate endTo, LocalDate lastEnd) {
+        LocalDate end = endTo.isBefore(lastEnd) ? endTo : lastEnd;
+        Map<Long, Revisit> result = new HashMap<>();
+        if (end.isBefore(endFrom)) {
+            return result;
+        }
+        jdbc.query(
+                REVISIT_SQL,
+                Map.of(
+                        "shopId",
+                        shopId,
+                        "basisFrom",
+                        endFrom.minusDays(OBSERVATION_DAYS),
+                        "basisTo",
+                        end.minusDays(OBSERVATION_DAYS),
+                        "days",
+                        OBSERVATION_DAYS),
+                rs -> {
+                    result.put(
+                            rs.getLong("staff_id"),
+                            new Revisit(
+                                    rs.getLong("evaluated"),
+                                    rs.getLong("shop_revisit"),
+                                    rs.getLong("same_staff_revisit")));
+                });
+        return result;
     }
 }
