@@ -3,6 +3,7 @@ import { AppLink } from '@/components/common/AppLink';
 import styleText from './SchedulePage.css?inline';
 import { ReservationForm } from './ReservationForm';
 import { useStyleSheet } from '@/hooks/useStyleSheet';
+import { PinGate } from '@/components/common/PinGate';
 import { t } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/messages/ko';
 import { api } from '@/lib/api';
@@ -82,7 +83,7 @@ const readDateParam = (): DateStr | null => {
 
 const monthDay = (d: DateStr) => monthDayText(d);
 
-export default function SchedulePage() {
+function SchedulePageBody() {
   useStyleSheet('SchedulePage', styleText);
 
   const nowMs = useNowMs();
@@ -600,5 +601,14 @@ function OverlapDialog(props: { title: string; onClose: () => void; onDayView: (
         </div>
       </div>
     </div>
+  );
+}
+
+// 잠긴 기능이면 캠페인 관리처럼 들어갈 때 PIN 입력 창을 먼저 보여 준다 (FR-ACC-08)
+export default function SchedulePage() {
+  return (
+    <PinGate id="reservations" title={t('shell.nav.schedule')}>
+      <SchedulePageBody />
+    </PinGate>
   );
 }

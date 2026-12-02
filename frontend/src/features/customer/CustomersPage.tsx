@@ -8,6 +8,7 @@ import type { Category, CustomerListFilter, CustomerListItem, PredictionStatus }
 import styleText from './CustomersPage.css?inline';
 import { useStyleSheet } from '@/hooks/useStyleSheet';
 import { useLoad } from '@/hooks/useLoad';
+import { PinGate } from '@/components/common/PinGate';
 import { t } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/messages/ko';
 import { AreaError, errorText } from './detail/common';
@@ -48,7 +49,7 @@ function toQuery(filter: CustomerListFilter, page: number): string {
   return params.toString();
 }
 
-export default function CustomersPage() {
+function CustomersPageBody() {
   useStyleSheet('CustomersPage', styleText);
   // 목록이 한 화면에 다 들어오므로 넓은 화면에서는 페이지 스크롤을 막는다 (CustomersPage.css `html.cl-lock`). 화면을 떠나면 푼다
   useEffect(() => {
@@ -280,5 +281,14 @@ export default function CustomersPage() {
         </p>
       </div>
     </>
+  );
+}
+
+// 잠긴 기능이면 캠페인 관리처럼 들어갈 때 PIN 입력 창을 먼저 보여 준다 (FR-ACC-08)
+export default function CustomersPage() {
+  return (
+    <PinGate id="customers" title={t('shell.nav.customers')}>
+      <CustomersPageBody />
+    </PinGate>
   );
 }

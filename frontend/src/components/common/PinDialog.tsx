@@ -49,16 +49,16 @@ export function PinForm(props: { title: string; owner?: boolean; message?: strin
     <form
       onSubmit={submit}
       style={{
-        width: '360px',
+        width: '380px', // 안내 두 줄째(「스탭 PIN이 아닌 원장 PIN을 입력해 주세요.」)가 한 줄에 들도록
         maxWidth: '100%',
         boxSizing: 'border-box',
         padding: '32px 28px',
         borderRadius: '24px',
-        background: 'rgba(255,255,255,0.66)',
-        border: '1px solid rgba(255,255,255,0.85)',
-        boxShadow: 'inset 0 1px 0 #fff, 0 0 0 1px rgba(150,100,108,0.12), 0 24px 60px -12px rgba(150,90,100,0.3)',
-        WebkitBackdropFilter: 'blur(24px) saturate(1.15)',
-        backdropFilter: 'blur(24px) saturate(1.15)',
+        background: 'linear-gradient(160deg, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.28) 100%)',
+        border: '1px solid rgba(255,255,255,0.7)',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.9), 0 0 0 1px rgba(150,100,108,0.1), 0 24px 60px -12px rgba(150,90,100,0.28)',
+        WebkitBackdropFilter: 'blur(28px) saturate(1.3)',
+        backdropFilter: 'blur(28px) saturate(1.3)',
         textAlign: 'center',
         display: 'flex',
         flexDirection: 'column',
@@ -85,7 +85,7 @@ export function PinForm(props: { title: string; owner?: boolean; message?: strin
         <rect width="8" height="5" x="13" y="16" rx=".9" />
       </svg>
       <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600, color: '#221D1B' }}>{props.title}</h2>
-      <p style={{ margin: 0, fontSize: '13px', color: '#6B605B', lineHeight: 1.6 }}>{guide}</p>
+      <p style={{ margin: 0, fontSize: '13px', color: '#6B605B', lineHeight: 1.6, whiteSpace: 'pre-line', wordBreak: 'keep-all' }}>{guide}</p>
       {props.message && <p style={{ margin: 0, fontSize: '13px', color: '#7A4450', lineHeight: 1.6 }}>{props.message}</p>}
       <input
         ref={input}
@@ -106,7 +106,7 @@ export function PinForm(props: { title: string; owner?: boolean; message?: strin
           height: '46px',
           borderRadius: '12px',
           border: `1px solid ${error ? '#C98B8B' : 'rgba(255,255,255,0.9)'}`,
-          background: 'rgba(255,255,255,0.6)',
+          background: 'rgba(255,255,255,0.4)',
           boxShadow: 'inset 0 1px 2px rgba(150,90,100,0.08), 0 0 0 1px rgba(150,100,108,0.12)',
           textAlign: 'center',
           fontSize: '18px',
@@ -169,7 +169,19 @@ export function PinDialogHost() {
       aria-modal="true"
       aria-label={t('common.pin.dialogLabel')}
       onKeyDown={(e) => e.key === 'Escape' && close(false)}
-      style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', background: 'rgba(34,29,27,.32)' }}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1000,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '24px',
+        // 어두운 막 대신 뒤 화면이 비치는 반투명 블러
+        background: 'rgba(250,238,240,0.22)',
+        WebkitBackdropFilter: 'blur(6px)',
+        backdropFilter: 'blur(6px)',
+      }}
     >
       <PinForm
         key={open.id} // 다음 요청으로 넘어가면 입력 · 오류를 처음부터

@@ -5,6 +5,7 @@ import { Pager } from '@/components/common/Pager';
 import { toast } from '@/components/common/Toast';
 import { useStyleSheet } from '@/hooks/useStyleSheet';
 import { ApiError, api, type Page } from '@/lib/api';
+import { PinGate } from '@/components/common/PinGate';
 import { t } from '@/lib/i18n';
 import { HANDLING, STATUS_TABS, nextActionLabel, nextMark, type HandlingMark, type InsightStatus } from '@/lib/insights';
 import { CATEGORY_LABEL, type Category } from '@/lib/menus';
@@ -33,7 +34,7 @@ const SIZE = 5;
 const md = (d: string) => `${Number(d.slice(5, 7))}.${d.slice(8, 10)}`;
 const errorText = (err: unknown) => (err instanceof ApiError ? err.message : t('common.pin.tryLater'));
 
-export default function AiInsightsPage() {
+function AiInsightsPageBody() {
   useStyleSheet('AiInsightsPage', styleText);
   const [tab, setTab] = useState<InsightStatus>('DUE');
   const [counts, setCounts] = useState<Record<InsightStatus, number> | null>(null);
@@ -263,5 +264,14 @@ export default function AiInsightsPage() {
         </div>
       </div>
     </>
+  );
+}
+
+// 잠긴 기능이면 캠페인 관리처럼 들어갈 때 PIN 입력 창을 먼저 보여 준다 (FR-ACC-08)
+export default function AiInsightsPage() {
+  return (
+    <PinGate id="insights" title={t('shell.nav.insights')}>
+      <AiInsightsPageBody />
+    </PinGate>
   );
 }
