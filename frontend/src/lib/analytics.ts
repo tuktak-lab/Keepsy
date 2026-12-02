@@ -37,7 +37,12 @@ export type StaffRow = {
   serviceCount: number;
   visitCount: number;
   customerCount: number;
+  /** 60일 재방문 (Keepsy #576). 이번 기간 · 직전 기간 */
+  revisit?: Revisit;
+  previousRevisit?: Revisit;
 };
+/** 평가 대상(스탭 · 고객 조합) 수와 그중 관찰 기간에 매장 · 같은 스탭으로 다시 온 수 */
+export type Revisit = { evaluatedCount: number; shopRevisitCount: number; sameStaffRevisitCount: number };
 export type StaffAnalytics = {
   from: string;
   to: string;
@@ -45,6 +50,10 @@ export type StaffAnalytics = {
   attributedRevenue: number;
   jointRevenue: number;
   unattributedRevenue: number;
+  /** 60일 재방문 관찰 일수와 비교할 직전 기간 (Keepsy #576) */
+  observationDays?: number;
+  previousFrom?: string;
+  previousTo?: string;
   staff: StaffRow[];
 };
 
@@ -61,4 +70,15 @@ export function revenueParts(d: StaffAnalytics): RevenuePart[] {
 /** 전체 매출 대비 비중(%, 소수 첫째 자리). 전체가 0원이면 null (화면은 「-」) */
 export function shareOf(amount: number, total: number): number | null {
   return total > 0 ? Math.round((amount / total) * 1000) / 10 : null;
+}
+
+/** 재방문율(%, 소수 첫째 자리). 평가 대상이 없으면 null (화면은 「집계 전」) */
+export function revisitRate(count: number, evaluated: number): number | null {
+  return evaluated > 0 ? Math.round((count / evaluated) * 1000) / 10 : null;
+}
+
+/** 직전 기간 대비 증감(%p). 어느 한쪽이라도 평가 대상이 없으면 null (증감 미표시), 직전 0%는 정상 비교 */
+export function revisitDelta(count: number, evaluated: number, prevCount: number, prevEvaluated: number): number | null {
+  if (evaluated <= 0 || prevEvaluated <= 0) return null;
+  return Math.round((count / evaluated - prevCount / prevEvaluated) * 1000) / 10;
 }
