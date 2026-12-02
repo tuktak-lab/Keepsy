@@ -275,9 +275,15 @@ class StaffAnalyticsTest {
     }
 
     @Test
-    void PIN_인증이_없으면_pin_required() throws Exception {
+    void 원장_PIN_인증이_없으면_허용_직원_PIN이어도_owner_pin_required() throws Exception {
         october("/api/analytics/staff", false)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("pin_required"));
+                .andExpect(jsonPath("$.error.code").value("owner_pin_required"));
+
+        MockHttpSession staffPin = session(false);
+        shopSession.setPin(staffPin, a, LocalDateTime.now().plusMinutes(5));
+        mvc.perform(get("/api/analytics/staff").param("period", "THIS_MONTH").session(staffPin))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("owner_pin_required"));
     }
 }
