@@ -57,13 +57,14 @@
 /* 기본 정보: 이름 · 휴대폰 · 성별 / 출생 연도 · 유입 경로 (#606) */
 .basicGrid {
   display: grid;
-  /* 입력칸이 너무 길지 않게 열 폭은 최대 300px (성별 라디오 4개가 한 줄에 드는 폭) */
-  grid-template-columns: repeat(3, minmax(0, 300px));
-  gap: 18px 28px;
+  /* 세 열이 카드 폭을 나눠 쓰고, 열 사이를 넓혀 입력칸이 너무 길지 않게 */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px 56px;
 }
 @media (max-width: 1000px) {
   .basicGrid {
-    grid-template-columns: repeat(2, minmax(0, 300px));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
   }
 }
 @media (max-width: 600px) {
@@ -75,7 +76,7 @@
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .label {
