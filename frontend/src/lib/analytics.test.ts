@@ -1,7 +1,7 @@
 // 실행: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { periodQuery, revenueParts, shareOf, type StaffAnalytics } from './analytics.ts';
+import { periodQuery, revenueParts, revisitDelta, revisitRate, shareOf, type StaffAnalytics } from './analytics.ts';
 
 test('periodQuery: 고정 기간은 period만, 직접 지정은 날짜 검사', () => {
   assert.equal(periodQuery('THIS_MONTH', '', ''), 'period=THIS_MONTH');
@@ -42,4 +42,18 @@ test('shareOf: 전체 매출 0원이면 null, 아니면 소수 첫째 자리 %',
   assert.equal(shareOf(50000, 0), null);
   assert.equal(shareOf(1, 3), 33.3);
   assert.equal(shareOf(20000, 100000), 20);
+});
+
+test('revisitRate: 평가 대상 0이면 null(집계 전), 0건은 0%', () => {
+  assert.equal(revisitRate(0, 0), null);
+  assert.equal(revisitRate(0, 4), 0);
+  assert.equal(revisitRate(2, 3), 66.7);
+});
+
+test('revisitDelta: 한쪽이라도 평가 대상 0이면 null, 직전 0%는 정상 증감', () => {
+  assert.equal(revisitDelta(1, 2, 0, 0), null);
+  assert.equal(revisitDelta(0, 0, 1, 2), null);
+  assert.equal(revisitDelta(1, 2, 0, 3), 50);
+  assert.equal(revisitDelta(1, 4, 1, 2), -25);
+  assert.equal(revisitDelta(2, 3, 1, 3), 33.3);
 });

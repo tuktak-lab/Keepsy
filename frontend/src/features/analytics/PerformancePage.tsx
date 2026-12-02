@@ -3,7 +3,7 @@ import { AppLink } from '@/components/common/AppLink';
 import { PinGate } from '@/components/common/PinGate';
 import { CountUp } from '@/components/common/CountUp';
 import { ApiError, api } from '@/lib/api';
-import { PERIODS, periodQuery, revenueParts, shareOf, type Funnel, type Period, type RevenuePart, type StaffAnalytics, type StaffRow } from '@/lib/analytics';
+import { PERIODS, periodQuery, revenueParts, revisitDelta, revisitRate, shareOf, type Funnel, type Period, type RevenuePart, type StaffAnalytics, type StaffRow } from '@/lib/analytics';
 import { rateText } from '@/lib/campaignResult';
 import { formatDateTime } from '@/lib/format';
 import { CATEGORY_LABEL, type Category } from '@/lib/menus';
@@ -238,6 +238,20 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
   const d = cur?.data;
   const retryBtn = <button type="button" className="btn btn-sm" onClick={() => setReload((n) => n + 1)}>{t('common.retry')}</button>;
   const pctText = (n: number | null) => (n === null ? '-' : `${n}%`);
+  // 60일 재방문율 칸 (#576): 평가 대상 0명은 0%가 아니라 「집계 전」, 증감은 두 기간 모두 평가 대상이 있을 때만
+  const revisitCell = (s: StaffRow, key: 'shopRevisitCount' | 'sameStaffRevisitCount') => {
+    const r = s.revisit;
+    const p = s.previousRevisit;
+    const rate = r ? revisitRate(r[key], r.evaluatedCount) : null;
+    if (!r || rate === null) return <span className="pf-note">{t('analytics.staff.revisitPending')}</span>;
+    const delta = p ? revisitDelta(r[key], r.evaluatedCount, p[key], p.evaluatedCount) : null;
+    return (
+      <>
+        {rate}%
+        {delta !== null ? <span className="num pf-note pf-joint-line">{t('analytics.staff.revisitDelta', { n: delta > 0 ? `+${delta}` : String(delta) })}</span> : null}
+      </>
+    );
+  };
 
   if (!query) return <section className="pf-card"><p className="pf-note">{t('analytics.pickDates')}</p></section>;
   if (cur?.error) return <section className="pf-card"><p className="pf-note" role="alert">{t('prediction.loadFailed', { reason: cur.error })} {retryBtn}</p></section>;
@@ -340,6 +354,9 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
                     <th>{t('analytics.staff.colServices')}</th>
                     <th>{t('analytics.staff.colVisits')}</th>
                     <th>{t('analytics.staff.colCustomers')}</th>
+                    <th>{t('analytics.staff.colShopRevisit')}</th>
+                    <th>{t('analytics.staff.colSameRevisit')}</th>
+                    <th>{t('analytics.staff.colEvaluated')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -352,6 +369,9 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
                       <td className="num">{t('analytics.staff.cases', { n: s.serviceCount })}</td>
                       <td className="num">{t('analytics.staff.cases', { n: s.visitCount })}</td>
                       <td className="num">{t('common.persons', { n: s.customerCount })}</td>
+                      <td className="num">{revisitCell(s, 'shopRevisitCount')}</td>
+                      <td className="num">{revisitCell(s, 'sameStaffRevisitCount')}</td>
+                      <td className="num">{t('common.persons', { n: s.revisit?.evaluatedCount ?? 0 })}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -363,6 +383,9 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
                 <li>{t('analytics.staff.note2')}</li>
                 <li>{t('analytics.staff.note3')}</li>
                 <li>{t('analytics.staff.note4')}</li>
+                <li>{t('analytics.staff.revisitNote1', { days: d.observationDays ?? 60 })}</li>
+                <li>{t('analytics.staff.revisitNote2', { days: d.observationDays ?? 60, from: d.previousFrom ?? '-', to: d.previousTo ?? '-' })}</li>
+                <li>{t('analytics.staff.revisitNote3')}</li>
               </ul>
             </div>
           </section>
