@@ -1,7 +1,7 @@
 // 모든 화면의 API 호출 래퍼. 화면 코드는 fetch('/api/…')를 직접 부르지 않고 이 파일의 api()를 쓴다.
 // 오류 code별 화면 동작은 docs ARCHITECTURE 4장 「API 호출 규칙」, 오류 모양은 CONTRACTS 2장을 따른다.
 
-import { errorText } from './i18n.ts';
+import { errorDetails, errorText } from './i18n.ts';
 import { trackLoading } from './loading.ts';
 
 // CSRF: Spring Security SPA 방식(csrf.spa()) 기본값으로 가정한다. 백엔드 #3에서 확정되면 이 두 값만 맞춘다.
@@ -25,7 +25,7 @@ export class ApiError extends Error {
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
-    this.details = details;
+    this.details = errorDetails(details);
   }
 }
 

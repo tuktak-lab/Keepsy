@@ -853,6 +853,8 @@ export const en: Record<MessageKey, string> = {
   'campaign.cancel.user': 'Canceled by user',
   'campaign.cancel.limit': 'Daily sending limit exceeded',
   'campaign.cancel.night': 'Canceled because it fell in the night-time window',
+  'campaign.fail.invalidPhone': 'Invalid phone number',
+  'campaign.fail.random': 'Virtual send failed',
   'campaign.list.sentAt': 'Sent {at}',
   'campaign.list.scheduledAt': 'Scheduled for {at}',
   'campaign.list.notSent': 'Not sent yet',

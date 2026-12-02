@@ -1,7 +1,8 @@
 // 실행: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rateText, revenuePath } from './campaignResult.ts';
+import { failureText, rateText, revenuePath } from './campaignResult.ts';
+import { setLocale } from './i18n.ts';
 
 test('revenuePath: 고객 ID가 있으면 쉼표로 이어 붙이고, 없으면 캠페인 합계만', () => {
   assert.equal(revenuePath(7), '/api/campaigns/7/revenue');
@@ -14,4 +15,13 @@ test('rateText: 소수 첫째 자리 %, 분모 0이면 null', () => {
   assert.equal(rateText(1, 3), '33.3%');
   assert.equal(rateText(0, 5), '0%');
   assert.equal(rateText(0, 0), null);
+});
+
+test('failureText: 가상 발송기의 실패 사유는 화면 언어로, 모르는 사유는 그대로', () => {
+  setLocale('en');
+  assert.equal(failureText('번호 형식 오류'), 'Invalid phone number');
+  assert.equal(failureText('가상 발송 실패'), 'Virtual send failed');
+  assert.equal(failureText('새 사유'), '새 사유');
+  setLocale('ko');
+  assert.equal(failureText('번호 형식 오류'), '번호 형식 오류');
 });

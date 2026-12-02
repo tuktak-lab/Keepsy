@@ -4,7 +4,7 @@ import { AppLink } from '@/components/common/AppLink';
 import { Pager } from '@/components/common/Pager';
 import { useStyleSheet } from '@/hooks/useStyleSheet';
 import { ApiError, api, type Page } from '@/lib/api';
-import { CAMPAIGN_STATUS_LABEL, SEND_STATUS_LABEL, rateText, revenuePath } from '@/lib/campaignResult';
+import { CAMPAIGN_STATUS_LABEL, SEND_STATUS_LABEL, failureText, rateText, revenuePath } from '@/lib/campaignResult';
 import { RESERVATION_STATUS_LABEL, dotDate } from '@/lib/customerDetail';
 import { formatDateTime, formatWon } from '@/lib/format';
 import { CATEGORY_LABEL, type Category } from '@/lib/menus';
@@ -283,7 +283,7 @@ export default function CampaignDetailPage() {
                           </td>
                           <td style={{ padding: '8px 4px' }}>
                             {m.controlGroup ? t('campaign.detail.control') : (SEND_STATUS_LABEL[m.sendStatus ?? ''] ?? '-')}
-                            {m.failureReason ? <span className="meta"> · {m.failureReason}</span> : null}
+                            {m.failureReason ? <span className="meta"> · {failureText(m.failureReason)}</span> : null}
                           </td>
                           <td className="num meta" style={{ padding: '8px 4px' }}>
                             {m.resultAt ? formatDateTime(m.resultAt) : '-'}
