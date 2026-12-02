@@ -28,11 +28,14 @@ public class SessionQueryService {
 
     public record StaffRef(long id, String name) {}
 
+    /** PIN 인증 스탭. {@code owner}로 화면이 원장 PIN 잠금 영역을 열지 정한다 (Keepsy #572) */
+    public record PinStaffRef(long id, String name, boolean owner) {}
+
     public record SessionView(
             long shopId,
             String shopName,
             StaffRef currentStaff,
-            StaffRef pinStaff,
+            PinStaffRef pinStaff,
             OffsetDateTime pinExpiresAt,
             Map<FeatureKey, Access> features) {}
 
@@ -43,7 +46,7 @@ public class SessionQueryService {
 
         LocalDateTime pinExpiresAt = shopSession.pinExpiresAt(session);
         boolean pinValid = pinExpiresAt != null && pinExpiresAt.isAfter(LocalDateTime.now(clock));
-        StaffRef pinStaff = pinValid ? staff(shopId, shopSession.pinStaffId(session)) : null;
+        PinStaffRef pinStaff = pinValid ? pinStaff(shopId, shopSession.pinStaffId(session)) : null;
 
         return new SessionView(
                 shopId,
@@ -52,6 +55,16 @@ public class SessionQueryService {
                 pinStaff,
                 pinStaff == null ? null : TimeConfig.offset(pinExpiresAt),
                 featureGuard.accessByFeature(shopId));
+    }
+
+    private PinStaffRef pinStaff(long shopId, Long staffId) {
+        if (staffId == null) {
+            return null;
+        }
+        return staffRepository
+                .findByIdAndShopId(staffId, shopId)
+                .map(s -> new PinStaffRef(s.getId(), s.getName(), s.isOwner()))
+                .orElse(null);
     }
 
     /** 세션에 남은 스탭 ID를 이름과 함께 준다. 없거나 다른 매장 스탭이면 null. PIN [연장] 응답도 이것을 쓴다 */

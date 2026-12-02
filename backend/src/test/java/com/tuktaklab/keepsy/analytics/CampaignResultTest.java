@@ -46,6 +46,7 @@ class CampaignResultTest {
     private TestShopData data;
     private long shop;
     private long staff;
+    private long owner;
     private long nail;
     private long lash;
     private long waxing;
@@ -65,6 +66,7 @@ class CampaignResultTest {
         // VirtualPhoneInboxTest와 같은 방식)
         jdbc.update("UPDATE shop SET virtual_failure_percent = 100 WHERE id = ?", shop);
         staff = data.staff(shop, "ACTIVE", false);
+        owner = data.staff(shop, "ACTIVE", true);
         nail = data.menu(shop, 60);
         lash = menu(shop, "LASH");
         waxing = menu(shop, "WAXING");
@@ -217,30 +219,37 @@ class CampaignResultTest {
     }
 
     @Test
-    void 기본_PIN_잠금이면_pin_required() throws Exception {
+    void 기본_잠금이면_퍼널은_pin_required_매출은_owner_pin_required() throws Exception {
         MockHttpSession s = session(false);
-        for (String path : List.of("funnel", "revenue")) {
-            mvc.perform(get("/api/campaigns/{id}/" + path, campaignX).session(s))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.error.code").value("pin_required"));
-        }
+        mvc.perform(get("/api/campaigns/{id}/funnel", campaignX).session(s))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("pin_required"));
+        mvc.perform(get("/api/campaigns/{id}/revenue", campaignX).session(s))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("owner_pin_required"));
     }
 
     @Test
-    void 퍼널은_캠페인_조회_매출은_매출_분석_설정을_따른다() throws Exception {
+    void 퍼널은_캠페인_조회_설정을_따르고_매출은_원장_PIN_고정() throws Exception {
         jdbc.update("UPDATE shop SET pin_locked_features = 'SALES_ANALYTICS' WHERE id = ?", shop);
         MockHttpSession s = session(false);
         mvc.perform(get("/api/campaigns/{id}/funnel", campaignX).session(s))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/campaigns/{id}/revenue", campaignX).session(s))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("pin_required"));
+                .andExpect(jsonPath("$.error.code").value("owner_pin_required"));
+        mvc.perform(get("/api/campaigns/{id}/revenue", campaignX).session(staffPinSession()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("owner_pin_required"));
 
         jdbc.update("UPDATE shop SET pin_locked_features = 'CAMPAIGN_VIEW' WHERE id = ?", shop);
         mvc.perform(get("/api/campaigns/{id}/funnel", campaignX).session(s))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("pin_required"));
         mvc.perform(get("/api/campaigns/{id}/revenue", campaignX).session(s))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("owner_pin_required"));
+        mvc.perform(get("/api/campaigns/{id}/revenue", campaignX).session(session(true)))
                 .andExpect(status().isOk());
     }
 
@@ -436,7 +445,7 @@ class CampaignResultTest {
                                 .param("period", "THIS_MONTH")
                                 .session(session(false)))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("pin_required"));
+                .andExpect(jsonPath("$.error.code").value("owner_pin_required"));
         MockHttpSession s = session(true);
         mvc.perform(
                         get("/api/analytics/campaigns")
@@ -455,7 +464,7 @@ class CampaignResultTest {
                 .andExpect(jsonPath("$.error.code").value("invalid"));
     }
 
-    /** 캠페인 조회 · 매출 분석은 기본 PIN 잠금이라 PIN 인증을 함께 채운다 (명세서 2장) */
+    /** 캠페인 조회는 기본 PIN 잠금, 매출 분석은 원장 PIN 고정이라 원장 PIN 인증을 함께 채운다 (명세서 2장, Keepsy #572) */
     private MockHttpSession session(boolean pin) {
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(
@@ -464,8 +473,15 @@ class CampaignResultTest {
                         UsernamePasswordAuthenticationToken.authenticated(shop, null, List.of())));
         shopSession.setCurrentStaffId(session, staff);
         if (pin) {
-            shopSession.setPin(session, staff, LocalDateTime.now().plusMinutes(5));
+            shopSession.setPin(session, owner, LocalDateTime.now().plusMinutes(5));
         }
+        return session;
+    }
+
+    /** 잠긴 기능 허용 직원(원장 아님)의 PIN 인증 */
+    private MockHttpSession staffPinSession() {
+        MockHttpSession session = session(false);
+        shopSession.setPin(session, staff, LocalDateTime.now().plusMinutes(5));
         return session;
     }
 

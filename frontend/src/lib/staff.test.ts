@@ -30,11 +30,11 @@ test('validateOwnerPin: 비밀번호 → PIN 형식 → 두 칸 일치', () => {
   assert.equal(validateOwnerPin({ ...ok, pinConfirm: '5679' }), '새 PIN 두 칸이 서로 달라요');
 });
 
-test('FEATURES: 기능 키 13개, 고정은 DASHBOARD_SEARCH · CONSENT · OWNER_PIN', () => {
+test('FEATURES: 기능 키 13개, 고정은 DASHBOARD_SEARCH · CONSENT · SALES_ANALYTICS · OWNER_PIN', () => {
   assert.equal(FEATURES.length, 13);
   assert.deepEqual(
     FEATURES.filter((f) => f.fixed).map((f) => f.key),
-    ['DASHBOARD_SEARCH', 'CONSENT', 'OWNER_PIN'],
+    ['DASHBOARD_SEARCH', 'CONSENT', 'SALES_ANALYTICS', 'OWNER_PIN'],
   );
 });
 

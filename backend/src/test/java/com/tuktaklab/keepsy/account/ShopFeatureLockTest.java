@@ -34,7 +34,8 @@ class ShopFeatureLockTest {
                         "CUSTOMER_VIEW", "PIN",
                         "CONTACT_FULL", "PUBLIC",
                         "CONSENT", "PUBLIC",
-                        "OWNER_PIN", "OWNER_PIN"));
+                        "OWNER_PIN", "OWNER_PIN",
+                        "SALES_ANALYTICS", "OWNER_PIN"));
 
         assertThat(shop.lockedFeatures())
                 .contains(FeatureKey.CUSTOMER_VIEW, FeatureKey.CUSTOMER_EDIT)
@@ -50,6 +51,9 @@ class ShopFeatureLockTest {
         assertInvalid(partlyWrong);
         assertInvalid(Map.of("DASHBOARD_SEARCH", "PIN"));
         assertInvalid(Map.of("OWNER_PIN", "PUBLIC"));
+        // 매출 · 성과 분석은 원장 PIN 고정 (Keepsy #572)
+        assertInvalid(Map.of("SALES_ANALYTICS", "PUBLIC"));
+        assertInvalid(Map.of("SALES_ANALYTICS", "PIN"));
         assertInvalid(Map.of("CUSTOMER_VIEW", "OWNER_PIN"));
         assertInvalid(Map.of("NO_SUCH_KEY", "PIN"));
         assertInvalid(Map.of("CUSTOMER_VIEW", "LOCKED"));

@@ -41,12 +41,14 @@ class ShopSummaryTest {
     private TestShopData data;
     private long shop;
     private long staff;
+    private long owner;
 
     @BeforeEach
     void seed() {
         data = new TestShopData(jdbc);
         shop = data.shop();
         staff = data.staff(shop, "ACTIVE", false);
+        owner = data.staff(shop, "ACTIVE", true);
         long menu = data.menu(shop, 60);
         long a = data.customer(shop, false, null);
         long b = data.customer(shop, false, null);
@@ -122,7 +124,7 @@ class ShopSummaryTest {
                 canceled);
     }
 
-    /** 매출 · 성과 분석은 기본 PIN 잠금이라 PIN 인증을 함께 채운다 (명세서 2장) */
+    /** 매출 · 성과 분석은 원장 PIN 고정이라 원장 PIN 인증을 함께 채운다 (Keepsy #572) */
     private MockHttpSession session(boolean pin) {
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(
@@ -131,8 +133,15 @@ class ShopSummaryTest {
                         UsernamePasswordAuthenticationToken.authenticated(shop, null, List.of())));
         shopSession.setCurrentStaffId(session, staff);
         if (pin) {
-            shopSession.setPin(session, staff, LocalDateTime.now().plusMinutes(5));
+            shopSession.setPin(session, owner, LocalDateTime.now().plusMinutes(5));
         }
+        return session;
+    }
+
+    /** 잠긴 기능 허용 직원(원장 아님)의 PIN 인증 */
+    private MockHttpSession staffPinSession() {
+        MockHttpSession session = session(false);
+        shopSession.setPin(session, staff, LocalDateTime.now().plusMinutes(5));
         return session;
     }
 
@@ -266,7 +275,7 @@ class ShopSummaryTest {
     }
 
     @Test
-    void 정해진_기간은_200이고_PIN_인증이_없으면_pin_required() throws Exception {
+    void 정해진_기간은_200이고_원장_PIN_인증이_없으면_owner_pin_required() throws Exception {
         mvc.perform(
                         get("/api/analytics/summary")
                                 .param("period", "THIS_WEEK")
@@ -276,6 +285,12 @@ class ShopSummaryTest {
 
         mvc.perform(get("/api/analytics/summary").param("period", "TODAY").session(session(false)))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("pin_required"));
+                .andExpect(jsonPath("$.error.code").value("owner_pin_required"));
+        mvc.perform(
+                        get("/api/analytics/summary")
+                                .param("period", "TODAY")
+                                .session(staffPinSession()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("owner_pin_required"));
     }
 }

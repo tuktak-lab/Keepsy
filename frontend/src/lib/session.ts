@@ -5,6 +5,8 @@ import { api, navigate } from './api.ts';
 import { expiryDelay } from './pinTimer.ts';
 
 export type StaffRef = { id: number; name: string };
+/** PIN 인증 스탭. owner면 원장 PIN 잠금 영역도 연다 (Keepsy #572) */
+export type PinStaffRef = StaffRef & { owner: boolean };
 /** 기능 키별 설정 (CONTRACTS 3장 「기능 키」) */
 export type Access = 'PUBLIC' | 'PIN' | 'OWNER_PIN';
 
@@ -12,10 +14,19 @@ export type Session = {
   shopId: number;
   shopName: string;
   currentStaff: StaffRef | null;
-  pinStaff: StaffRef | null;
+  pinStaff: PinStaffRef | null;
   pinExpiresAt: string | null;
   features: Record<string, Access>;
 };
+
+/** 화면에서 그 기능을 열지 (표시용, 권한 검사는 API가 한다 NFR-04). 원장 PIN은 PIN 인증 스탭이 원장일 때만 */
+export function canOpen(s: Session | null, feature: string): boolean {
+  if (!s) return false;
+  const access = s.features[feature];
+  if (access === 'PUBLIC') return true;
+  if (access === 'OWNER_PIN') return s.pinStaff?.owner === true;
+  return s.pinStaff !== null;
+}
 
 let current: Session | null = null;
 let loading: Promise<Session | null> | null = null;
