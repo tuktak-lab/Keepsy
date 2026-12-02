@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,18 +16,19 @@ import org.springframework.transaction.annotation.Transactional;
  * 직원별 성과: 매출 귀속 · 시술 · 방문 · 고객 실적 (Keepsy #573, FR-ANL-05 · 06). 결제 · 방문 · 스탭을 함께 세는 화면용 횡단 조회라 조회
  * 전용 SQL로 DB에서 집계한다 (DEVELOPMENT 4장 「도메인 연동」, NFR-01). 비율은 화면이 계산한다.
  */
+@Slf4j
 @Repository
 @RequiredArgsConstructor
 public class StaffAnalyticsQuery {
 
     /**
-     * @param revenue 매장 전체 매출. {@code attributedRevenue + jointRevenue + unattributedRevenue}와 같다
+     * @param revenue 매장 전체 매출 (매장 기본 지표와 같다). 정상이면 {@code attributedRevenue + jointRevenue}와 같다. 담당
+     *     직원을 못 찾은 결제(시술마다 담당이 필수라 정상 흐름에서는 생기지 않는 데이터 오류)는 여기에만 들어가고 따로 내보내지 않는다. 생기면 경고 로그를 남긴다
      */
     public record StaffAnalytics(
             long revenue,
             long attributedRevenue,
             long jointRevenue,
-            long unattributedRevenue,
             LocalDate previousFrom,
             LocalDate previousTo,
             List<StaffRow> staff) {}
@@ -107,7 +109,8 @@ public class StaffAnalyticsQuery {
                     + ", per_payment AS (SELECT p.amount, LEAST(COUNT(o.staff_id), 2) AS kind,"
                     + "   CASE WHEN COUNT(o.staff_id) = 1 THEN MIN(o.staff_id) END AS solo_staff_id"
                     + "   FROM p LEFT JOIN owners o ON o.payment_id = p.id GROUP BY p.id, p.amount)"
-                    + " SELECT kind, solo_staff_id AS staff_id, SUM(amount) AS amount"
+                    + " SELECT kind, solo_staff_id AS staff_id, SUM(amount) AS amount,"
+                    + " COUNT(*) AS payment_count"
                     + " FROM per_payment GROUP BY kind, solo_staff_id";
 
     /**
@@ -161,7 +164,8 @@ public class StaffAnalyticsQuery {
                         "fromAt", from.atStartOfDay(),
                         "toExclusiveAt", to.plusDays(1).atStartOfDay());
 
-        long[] byKind = new long[3]; // 0 미귀속, 1 혼자 담당, 2 공동 시술
+        long[] byKind = new long[3]; // 0 담당을 못 찾음(데이터 오류), 1 혼자 담당, 2 공동 시술
+        long[] unmatchedCount = new long[1];
         Map<Long, Long> revenueByStaff = new HashMap<>();
         jdbc.query(
                 REVENUE_SQL,
@@ -170,6 +174,9 @@ public class StaffAnalyticsQuery {
                     int kind = rs.getInt("kind");
                     long amount = rs.getLong("amount");
                     byKind[kind] += amount;
+                    if (kind == 0) {
+                        unmatchedCount[0] += rs.getLong("payment_count");
+                    }
                     if (kind == 1) {
                         revenueByStaff.put(rs.getLong("staff_id"), amount);
                     }
@@ -234,11 +241,19 @@ public class StaffAnalyticsQuery {
                                     previousRevisits.getOrDefault(id, Revisit.NONE)));
                 });
 
+        if (unmatchedCount[0] > 0) {
+            log.warn(
+                    "담당 직원을 찾지 못한 결제 shopId={} from={} to={} count={}",
+                    shopId,
+                    from,
+                    to,
+                    unmatchedCount[0]);
+        }
+
         return new StaffAnalytics(
                 byKind[0] + byKind[1] + byKind[2],
                 byKind[1],
                 byKind[2],
-                byKind[0],
                 previousFrom,
                 previousTo,
                 staff);
