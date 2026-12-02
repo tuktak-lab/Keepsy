@@ -2,6 +2,7 @@ package com.tuktaklab.keepsy.customer;
 
 import com.tuktaklab.keepsy.common.audit.AccessLogger;
 import com.tuktaklab.keepsy.common.audit.AccessLogger.Action;
+import com.tuktaklab.keepsy.common.audit.ChangeLogger;
 import com.tuktaklab.keepsy.common.error.ApiException;
 import com.tuktaklab.keepsy.common.error.ErrorCode;
 import com.tuktaklab.keepsy.common.error.GlobalExceptionHandler.FieldViolation;
@@ -46,6 +47,7 @@ public class CustomerService {
     private final HistoryQuery historyQuery;
     private final PreferenceTagRepository preferenceTagRepository;
     private final AccessLogger accessLogger;
+    private final ChangeLogger changeLogger;
     private final PhotoStorage photoStorage;
     private final NamedParameterJdbcTemplate jdbc;
     // import 대신 전체 이름: 같은 자리에 import를 더하는 고객 파기(#293)와 줄이 겹치지 않게
@@ -89,6 +91,11 @@ public class CustomerService {
                         .map(item ->
                                 Consent.agreed(customer, item, c.consentMethod(), staffId, now))
                         .toList());
+        Map<String, Object> after = basicInfo(customer);
+        after.put("consents", c.consents().stream().map(Enum::name).sorted().toList());
+        after.put("consentMethod", c.consentMethod());
+        changeLogger.create(
+                FeatureKey.CUSTOMER_WRITE, ChangeLogger.CUSTOMER, customer.getId(), after);
         return customer.getId();
     }
 
@@ -110,6 +117,7 @@ public class CustomerService {
                         shopId, Customer.normalizePhone(b.phone()), customerId)) {
             throw duplicatePhone();
         }
+        Map<String, Object> before = basicInfo(customer);
         customer.changeBasicInfo(b);
         try {
             customerRepository.flush();
@@ -120,6 +128,23 @@ public class CustomerService {
         // 수정과 접근 로그를 한 트랜잭션에 묶어, 바뀌었는데 기록이 없는 일이 없게 한다 (NFR-06)
         accessLogger.record(
                 FeatureKey.CUSTOMER_EDIT, AccessLogger.CUSTOMER, customerId, Action.UPDATE);
+        changeLogger.update(
+                FeatureKey.CUSTOMER_EDIT,
+                ChangeLogger.CUSTOMER,
+                customerId,
+                before,
+                basicInfo(customer));
+    }
+
+    /** 변경 이력에 남길 기본 정보 (#577). 이름은 남기지 않고 바뀌었는지만, 번호는 마스킹 */
+    private static Map<String, Object> basicInfo(Customer c) {
+        return ChangeLogger.fields(
+                "name", ChangeLogger.redacted(c.getName()),
+                "phone", ChangeLogger.masked(c.getPhone()),
+                "gender", c.getGender(),
+                "birthYear", c.getBirthYear(),
+                "preferredLanguage", c.getPreferredLanguage(),
+                "acquisitionChannel", c.getAcquisitionChannel());
     }
 
     /**
@@ -145,9 +170,23 @@ public class CustomerService {
                         .orElse(false)) {
             throw new ApiException(ErrorCode.CONSENT_REQUIRED, "건강 정보 수집 동의가 필요합니다");
         }
+        Map<String, Object> before = cautions(customer);
         customer.changeCautions(blankToNull(service), healthCaution);
         accessLogger.record(
                 FeatureKey.CUSTOMER_WRITE, AccessLogger.CUSTOMER, customerId, Action.UPDATE);
+        changeLogger.update(
+                FeatureKey.CUSTOMER_WRITE,
+                ChangeLogger.CUSTOMER,
+                customerId,
+                before,
+                cautions(customer));
+    }
+
+    /** 주의사항은 자유 텍스트라 바뀌었는지만 남긴다 (#577) */
+    private static Map<String, Object> cautions(Customer c) {
+        return ChangeLogger.fields(
+                "serviceCaution", ChangeLogger.redacted(c.getServiceCaution()),
+                "healthCaution", ChangeLogger.redacted(c.getHealthCaution()));
     }
 
     /**
@@ -196,6 +235,7 @@ public class CustomerService {
         boolean noticeNeeded =
                 path == Consent.WithdrawalPath.UNSUBSCRIBE && !alreadyUnsubscribed(customerId);
         LocalDateTime now = LocalDateTime.now(clock);
+        Boolean wasAgreed = latestAgreed(customerId, item);
         Consent row =
                 consentRepository.save(
                         Consent.of(customer, item, agreed, method, path, staffId, now));
@@ -206,7 +246,28 @@ public class CustomerService {
             unsubscribeNotice.send(shopId, customerId, customer.getPhone(), now);
         }
         accessLogger.record(FeatureKey.CONSENT, AccessLogger.CUSTOMER, customerId, Action.UPDATE);
+        // 같은 값으로 다시 받아도 이력 행이 쌓이므로 방법 · 철회 경로를 함께 남긴다 (#577)
+        changeLogger.update(
+                FeatureKey.CONSENT,
+                ChangeLogger.CUSTOMER,
+                customerId,
+                ChangeLogger.fields("consent." + item.name(), wasAgreed),
+                ChangeLogger.fields(
+                        "consent." + item.name(),
+                        agreed,
+                        "consentMethod",
+                        method,
+                        "withdrawalPath",
+                        path));
         return row.getId();
+    }
+
+    /** 그 항목의 최신 동의 여부. 받은 적 없으면 null */
+    private Boolean latestAgreed(long customerId, Consent.Item item) {
+        return consentRepository
+                .findFirstByCustomerIdAndItemOrderByIdDesc(customerId, item)
+                .map(Consent::isAgreed)
+                .orElse(null);
     }
 
     /**
@@ -310,6 +371,17 @@ public class CustomerService {
         }
         accessLogger.record(
                 FeatureKey.CUSTOMER_EDIT, AccessLogger.CUSTOMER, customer.getId(), Action.UPDATE);
+        // 동의 정정 (F44): 고친 이력 ID와 함께 남긴다 (#577)
+        changeLogger.update(
+                FeatureKey.CUSTOMER_EDIT,
+                ChangeLogger.CUSTOMER,
+                customer.getId(),
+                ChangeLogger.fields("consent." + target.getItem().name(), target.isAgreed()),
+                ChangeLogger.fields(
+                        "consent." + target.getItem().name(),
+                        agreed,
+                        "correctedConsentId",
+                        consentId));
         return row.getId();
     }
 
@@ -545,6 +617,13 @@ public class CustomerService {
         if (restricted && (r == null || r.length() > 200)) {
             throw invalid("reason", "예약 제한 사유를 200자 이하로 입력해 주세요");
         }
+        // 변경 이력용 이전 값 (#577). 칸을 엔티티에 매핑하지 않아 직접 읽는다
+        List<Map<String, Object>> previous =
+                jdbc.queryForList(
+                        "SELECT reservation_restricted, reservation_restrict_reason FROM customer"
+                                + " WHERE id = :customerId AND shop_id = :shopId AND status = 'ACTIVE'",
+                        new MapSqlParameterSource("customerId", customerId)
+                                .addValue("shopId", shopId));
         int updated =
                 jdbc.update(
                         "UPDATE customer SET reservation_restricted = :restricted,"
@@ -554,10 +633,26 @@ public class CustomerService {
                                 .addValue("reason", r)
                                 .addValue("customerId", customerId)
                                 .addValue("shopId", shopId));
-        if (updated == 0) {
+        if (updated == 0 || previous.isEmpty()) {
             throw new ApiException(ErrorCode.NOT_FOUND);
         }
         accessLogger.record(FeatureKey.OWNER_PIN, AccessLogger.CUSTOMER, customerId, Action.UPDATE);
+        Map<String, Object> prev = previous.get(0);
+        changeLogger.update(
+                FeatureKey.OWNER_PIN,
+                ChangeLogger.CUSTOMER,
+                customerId,
+                ChangeLogger.fields(
+                        "reservationRestricted",
+                        Boolean.TRUE.equals(prev.get("reservation_restricted"))
+                                || Integer.valueOf(1).equals(prev.get("reservation_restricted")),
+                        "reservationRestrictReason",
+                        ChangeLogger.redacted(prev.get("reservation_restrict_reason"))),
+                ChangeLogger.fields(
+                        "reservationRestricted",
+                        restricted,
+                        "reservationRestrictReason",
+                        ChangeLogger.redacted(r)));
     }
 
     /**
@@ -589,6 +684,11 @@ public class CustomerService {
                         .findForUpdateByIdAndShopIdAndStatus(
                                 customerId, shopId, Customer.Status.ACTIVE)
                         .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        // 파기 뒤에도 남는 이력이라 이름은 남기지 않고, 번호는 마스킹한다 (#577)
+        Map<String, Object> erased =
+                ChangeLogger.fields(
+                        "name", ChangeLogger.redacted(customer.getName()),
+                        "phone", ChangeLogger.masked(customer.getPhone()));
         deletionRefs.eraseElsewhere(shopId, customerId);
         Map<String, Object> p = Map.of("shopId", shopId, "customerId", customerId);
         jdbc.update(
@@ -608,6 +708,7 @@ public class CustomerService {
         customer.erase();
         // 백업 복구 뒤 다시 삭제할 기준 (NFR-06 · 10)
         accessLogger.record(FeatureKey.OWNER_PIN, AccessLogger.CUSTOMER, customerId, Action.DELETE);
+        changeLogger.delete(FeatureKey.OWNER_PIN, ChangeLogger.CUSTOMER, customerId, erased);
     }
 
     /**

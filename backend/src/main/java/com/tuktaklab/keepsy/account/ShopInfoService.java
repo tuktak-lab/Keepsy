@@ -4,10 +4,13 @@ import com.tuktaklab.keepsy.account.Shop.OpeningHours;
 import com.tuktaklab.keepsy.account.port.ShopCategories;
 import com.tuktaklab.keepsy.account.port.StaffReservations;
 import com.tuktaklab.keepsy.account.port.StaffReservations.Timed;
+import com.tuktaklab.keepsy.common.audit.ChangeLogger;
+import com.tuktaklab.keepsy.common.security.FeatureKey;
 import com.tuktaklab.keepsy.common.security.ShopScope;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +27,7 @@ public class ShopInfoService {
     private final StaffReservations reservations;
     private final ShopCategories categories;
     private final Clock clock;
+    private final ChangeLogger changeLogger;
 
     /**
      * @param retentionYears 보관 기간(년). 동의서 고지에 쓴다 (FR-SET-06, F40). 바꾸는 곳은 매장 설정값
@@ -87,6 +91,7 @@ public class ShopInfoService {
     @Transactional
     public List<Timed> update(long shopId, ShopInfoChange in) {
         Shop shop = ShopScope.orNotFound(shopRepository.findForUpdateById(shopId));
+        Map<String, Object> before = infoFields(shop);
         shop.changeInfo(
                 in.name(),
                 in.phone(),
@@ -96,10 +101,23 @@ public class ShopInfoService {
         if (in.industries() != null) {
             categories.setEnabled(shopId, in.industries());
         }
+        changeLogger.update(
+                FeatureKey.OWNER_PIN, ChangeLogger.SHOP, shopId, before, infoFields(shop));
         // ponytail: 예약 등록은 매장 행을 잠그지 않고 영업시간을 읽어, 이 저장과 동시에 들어온 예약은 목록에서 빠질 수 있다. 원장이 영업시간을
         // 바꾸는 일은 드물어 미루고, 문제가 되면 매장 행 잠금(F14 방식)을 양쪽에 건다
         return reservations.shopConfirmedFrom(shopId, LocalDateTime.now(clock)).stream()
                 .filter(r -> !shop.withinOpeningHours(r.startAt(), r.endAt()))
                 .toList();
+    }
+
+    /** 변경 이력에 남길 매장 정보 (#577). 매장 대표 번호 · 발신 번호는 고객 연락처가 아니라 그대로 남긴다 */
+    private Map<String, Object> infoFields(Shop shop) {
+        return ChangeLogger.fields(
+                "name", shop.getName(),
+                "phone", shop.getPhone(),
+                "senderNumber", shop.getSenderNumber(),
+                "unsubscribeNumber", shop.getUnsubscribeNumber(),
+                "openingHours", shop.openingHours(),
+                "industries", categories.enabled(shop.getId()));
     }
 }

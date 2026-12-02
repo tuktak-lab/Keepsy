@@ -231,3 +231,9 @@ html:has(.st-wrap){scroll-behavior:smooth}
 .st-catbox:not([open]){padding-bottom:0}
 :root .st-wrap .st-catbox:not([open])>.st-cat{border-bottom:0;padding-top:16px;padding-bottom:16px}
 :root .st-wrap .st-cat-empty{padding:12px 0}
+/* 변경 이력 표 (#577) */
+.st-log{width:100%;border-collapse:collapse;font-size:13px;color:#221D1B}
+.st-log th{text-align:left;font-size:12px;font-weight:600;color:#6B605B;padding:8px 10px;border-bottom:1px solid #F1E4E0;white-space:nowrap}
+.st-log td{padding:10px;border-bottom:1px solid #F1E4E0;vertical-align:middle}
+.st-log-diff{width:100%;border-collapse:collapse;background:#FBF6F4;border-radius:10px;font-size:12.5px}
+.st-log-diff th,.st-log-diff td{padding:8px 12px;text-align:left;border-bottom:1px solid #F1E4E0;word-break:break-all}
