@@ -10,12 +10,15 @@ import { CATEGORY_LABEL, type Category } from '@/lib/menus';
 import styleText from './PerformancePage.css?inline';
 import { useStyleSheet } from '@/hooks/useStyleSheet';
 import { t } from '@/lib/i18n';
+import type { MessageKey } from '@/lib/messages/ko';
 import { formatWon } from '@/lib/format';
 
 // 성과 분석 (FR-ANL-01 · 02 · 05 · 06 · 07 · 09). 화면 전체가 「매출 · 성과 분석」 기능이다 (SALES_ANALYTICS, PinGate).
 // API (docs CONTRACTS 4장): 기간별 GET /api/analytics/summary · /prediction-accuracy,
 // 캠페인 성과는 GET /api/analytics/campaigns 한 번 (기간 안에 발송한 광고 캠페인별 퍼널 · 연결 매출과 중복 없는 전체 합계, F65), 고른 캠페인의 GET /api/campaigns/{id}/control-comparison
 // 결과는 모의 데이터로 만든 값임을 밝힌다 (E9).
+// 화면 안에서 「전체 매출」 · 「직원별 성과」 탭을 오간다 (#574). 두 탭은 머리의 기간을 함께 쓰고, 같은 PinGate 안이라 탭을 바꿔도 PIN을 다시 묻지 않는다.
+// 고른 탭은 주소 해시(#overall · #staff)로 남겨 새로고침해도 같은 탭이 열린다.
 
 type Summary = {
   from: string;
@@ -58,11 +61,95 @@ function Bar(props: { w: number; color: string; tip: ReactNode; grown: boolean; 
   );
 }
 
+type Tab = 'overall' | 'staff';
+const TABS: [Tab, MessageKey, string][] = [
+  ['overall', 'analytics.tab.overall', 'M5 20v-8 M12 20V5 M19 20v-5'],
+  [
+    'staff',
+    'analytics.tab.staff',
+    'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6 M17 11a2.5 2.5 0 1 0 0-5 M18 14c2.5.3 4 2.2 4 5',
+  ],
+];
+const tabOfHash = (hash: string): Tab => (hash === '#staff' ? 'staff' : 'overall');
+
 function Body() {
   const [period, setPeriod] = useState<Period>('THIS_MONTH');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const query = periodQuery(period, from, to);
+  // 같은 기간 버튼을 다시 누르면 늘려 지금 탭의 데이터를 다시 받는다
+  const [refresh, setRefresh] = useState(0);
+  const [tab, setTab] = useState<Tab>('overall');
+
+  // 주소 해시로 탭을 연다 (처음 들어올 때 · 뒤로 가기 등으로 해시만 바뀔 때)
+  useEffect(() => {
+    const open = () => setTab(tabOfHash(window.location.hash));
+    open();
+    window.addEventListener('hashchange', open);
+    return () => window.removeEventListener('hashchange', open);
+  }, []);
+
+  const pick = (next: Tab) => {
+    setTab(next);
+    window.history.replaceState(null, '', `#${next}`);
+  };
+
+  return (
+    <div className="pf-wrap">
+      <div className="pf-head">
+        <h1 className="pf-h1">{t('shell.nav.performance')}</h1>
+        <p className="pf-sub">{t('analytics.sub')}</p>
+      </div>
+
+      {/* 탭 줄: 왼쪽 탭, 오른쪽 기간 버튼(직접 지정이면 그 왼쪽에 날짜). 좁은 폭에서는 기간이 탭 위 줄로 올라간다 */}
+      <div className="pf-tabbar">
+        <div className="pf-tabs" role="tablist" aria-label={t('analytics.tab.label')}>
+          {TABS.map(([id, label, icon]) => (
+            <button key={id} type="button" role="tab" id={`pf-tab-${id}`} aria-selected={tab === id} aria-controls={`pf-panel-${id}`} onClick={() => pick(id)}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
+              {t(label)}
+            </button>
+          ))}
+        </div>
+        <div className="pf-period" data-guide="analytics-period">
+          {period === 'CUSTOM' ? (
+            <div className="pf-range">
+              <input type="date" className="inp" aria-label={t('analytics.from')} value={from} onChange={(e) => setFrom(e.target.value)} />~
+              <input type="date" className="inp" aria-label={t('analytics.to')} value={to} onChange={(e) => setTo(e.target.value)} />
+            </div>
+          ) : null}
+          <div className="pf-seg" role="group" aria-label={t('dashboard.channels.period')}>
+            {PERIODS.map(([p, label]) => (
+              <button type="button" key={p} aria-pressed={period === p} onClick={() => (p === period ? setRefresh((n) => n + 1) : setPeriod(p))}>{t(label)}</button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="pf-panel" role="tabpanel" id={`pf-panel-${tab}`} aria-labelledby={`pf-tab-${tab}`}>
+        {tab === 'overall' ? <OverallTab query={query} refresh={refresh} /> : <StaffTab />}
+      </div>
+
+      <p className="pf-foot">{t('analytics.foot')}</p>
+    </div>
+  );
+}
+
+// 직원별 성과 탭 (#574 후속): 직원별 성과 API(#573)와 원장 전용 잠금(#572)이 들어온 뒤 채운다
+function StaffTab() {
+  return (
+    <section className="pf-card" aria-label={t('analytics.tab.staff')}>
+      <h2>{t('analytics.tab.staff')}</h2>
+      <p className="pf-note">{t('analytics.staffPreparing')}</p>
+    </section>
+  );
+}
+
+// 전체 매출 탭: 원래 성과 분석 화면의 지표를 그대로 둔다
+function OverallTab(props: { query: string | null; refresh: number }) {
+  const { query } = props;
+  // 같은 기간을 다시 눌렀을 때(refresh)도 다른 조회로 보아 「불러오는 중」부터 다시 보인다
+  const key = query && `${query}#${props.refresh}`;
   // 요약 · 예측 정확도는 따로 받는다. 정확도만 실패해도 매출 · 방문 · 신규 고객은 보인다 (#487)
   const [summaryRes, setSummaryRes] = useState<{ q: string; value?: Summary; error?: string } | null>(null);
   const [accuracyRes, setAccuracyRes] = useState<{ q: string; value?: Accuracy; error?: string } | null>(null);
@@ -83,26 +170,26 @@ function Body() {
 
   // 기간 지표 (FR-ANL-05 · 06 · 07)
   useEffect(() => {
-    if (!query) return;
+    if (!key) return;
     let cancelled = false;
     api<Summary>(`/api/analytics/summary?${query}`, { silent: true })
-      .then((value) => !cancelled && setSummaryRes({ q: query, value }))
-      .catch((err) => !cancelled && setSummaryRes({ q: query, error: errorText(err) }));
+      .then((value) => !cancelled && setSummaryRes({ q: key, value }))
+      .catch((err) => !cancelled && setSummaryRes({ q: key, error: errorText(err) }));
     api<Accuracy>(`/api/analytics/prediction-accuracy?${query}`, { silent: true })
-      .then((value) => !cancelled && setAccuracyRes({ q: query, value }))
-      .catch((err) => !cancelled && setAccuracyRes({ q: query, error: errorText(err) }));
+      .then((value) => !cancelled && setAccuracyRes({ q: key, value }))
+      .catch((err) => !cancelled && setAccuracyRes({ q: key, error: errorText(err) }));
     return () => { cancelled = true; };
-  }, [query, reload]);
+  }, [key, query, reload]);
 
   // 기간 안에 발송한 캠페인의 퍼널 · 연결 매출과 전체 합계 (FR-ANL-01 · 02)
   useEffect(() => {
-    if (!query) return;
+    if (!key) return;
     let cancelled = false;
     api<Campaigns>(`/api/analytics/campaigns?${query}&page=0&size=${CAMP_SIZE}`, { silent: true })
-      .then((data) => !cancelled && setCampRes({ q: query, data }))
-      .catch((err) => !cancelled && setCampRes({ q: query, error: errorText(err) }));
+      .then((data) => !cancelled && setCampRes({ q: key, data }))
+      .catch((err) => !cancelled && setCampRes({ q: key, error: errorText(err) }));
     return () => { cancelled = true; };
-  }, [query, reload]);
+  }, [key, query, reload]);
 
   // 고른 캠페인의 대조군 비교 (FR-ANL-09)
   useEffect(() => {
@@ -114,8 +201,8 @@ function Body() {
     return () => { cancelled = true; };
   }, [sel, controlTry]);
 
-  const sum = summaryRes && summaryRes.q === query ? summaryRes : null;
-  const acc = accuracyRes && accuracyRes.q === query ? accuracyRes : null;
+  const sum = summaryRes && summaryRes.q === key ? summaryRes : null;
+  const acc = accuracyRes && accuracyRes.q === key ? accuracyRes : null;
   function retry() {
     setSummaryRes(null);
     setAccuracyRes(null);
@@ -125,7 +212,7 @@ function Body() {
   const retryBtn = (onClick: () => void) => (
     <button type="button" className="btn btn-sm" onClick={onClick}>{t('common.retry')}</button>
   );
-  const campCur = campRes && campRes.q === query ? campRes : null;
+  const campCur = campRes && campRes.q === key ? campRes : null;
   const camps = campCur?.data?.items;
   // 기간을 바꿔 고른 캠페인이 목록에서 빠졌으면 「전체」로 본다
   const selId = camps?.some((c) => c.id === sel) ? sel : 'all';
@@ -139,30 +226,7 @@ function Body() {
   ];
 
   return (
-    <div className="pf-wrap">
-      {/* 왼쪽: 제목 · 설명 (다른 화면과 같은 자리 · 간격). 오른쪽: 기간 버튼 · 직접 지정 날짜. 날짜가 없을 때도 날짜 줄 높이를 유지해 아무것도 움직이지 않는다 (#424) */}
-      <div className="pf-head" data-guide="analytics-period">
-        <div>
-          <h1 className="pf-h1">{t('shell.nav.performance')}</h1>
-          <p className="pf-sub">{t('analytics.sub')}</p>
-        </div>
-        <div className="pf-head-side">
-        <div className="pf-seg" role="group" aria-label={t('dashboard.channels.period')}>
-          {PERIODS.map(([p, label]) => (
-            <button type="button" key={p} aria-pressed={period === p} onClick={() => (p === period ? retry() : setPeriod(p))}>{t(label)}</button>
-          ))}
-        </div>
-        <div className="pf-range">
-          {period === 'CUSTOM' ? (
-            <>
-              <input type="date" className="inp" aria-label={t('analytics.from')} value={from} onChange={(e) => setFrom(e.target.value)} />~
-              <input type="date" className="inp" aria-label={t('analytics.to')} value={to} onChange={(e) => setTo(e.target.value)} />
-            </>
-          ) : null}
-        </div>
-        </div>
-      </div>
-
+    <div className="pf-tabbody">
       <section className="pf-kpis pf-card" aria-label={t('analytics.kpiLabel')} data-guide="analytics-kpis">
         {!query ? (
           <p className="pf-note" style={{ padding: '12px 24px' }}>{t('analytics.pickDates')}</p>
@@ -355,7 +419,6 @@ function Body() {
         </div>
       </section>
 
-      <p className="pf-foot">{t('analytics.foot')}</p>
     </div>
   );
 }
