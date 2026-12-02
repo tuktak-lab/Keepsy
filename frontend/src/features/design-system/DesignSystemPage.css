@@ -13,7 +13,7 @@ h1,h2,h3,p{margin:0}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;box-sizing:border-box;padding:0 16px;border-radius:6px;border:1px solid #D4CEC7;background:linear-gradient(135deg,#FFFFFF 0%,#FCF7F5 100%);color:#221D1B;font:500 13px 'Noto Sans KR',sans-serif;white-space:nowrap}
 .btn-p{background:#7A4450;border-color:#7A4450;color:#fff}
 .fld{box-sizing:border-box;width:100%;min-height:40px;padding:0 12px;border:1px solid #D4CEC7;border-radius:6px;background:#FFFFFF;font:400 13.5px 'Noto Sans KR',sans-serif;color:#221D1B;display:flex;align-items:center}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:1px 8px;border-radius:4px;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:calc(1px - var(--ink-lift) / 2) 8px calc(1px + var(--ink-lift) / 2);border-radius:4px;white-space:nowrap}
 .chip i{width:6px;height:6px;border-radius:50%;background:currentColor}
 .state{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:end}
 .state>div{display:flex;flex-direction:column;gap:8px}

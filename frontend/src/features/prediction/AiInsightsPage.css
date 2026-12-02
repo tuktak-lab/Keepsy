@@ -26,7 +26,7 @@ a{color:#7A4450;text-decoration:none}
 /* 탭 */
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .tabs{display:inline-flex;padding:3px}
-.tabs button{border:0;background:transparent;height:34px;padding:0 16px;font:500 13.5px 'Noto Sans KR',sans-serif;cursor:pointer}
+.tabs button{border:0;background:transparent;height:34px;padding:0 16px var(--ink-lift);font:500 13.5px 'Noto Sans KR',sans-serif;cursor:pointer}
 .tabs button .num{margin-left:2px;opacity:.75}
 .rule-toggle{border:0;background:transparent;padding:0;font:500 13px 'Noto Sans KR',sans-serif;color:#7A4450;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .rules{padding:20px 24px}

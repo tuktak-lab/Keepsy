@@ -369,7 +369,7 @@
 
 .tag {
   flex: none;
-  padding: 6px 14px;
+  padding: calc(6px - var(--ink-lift) / 2) 14px calc(6px + var(--ink-lift) / 2);
   border-radius: 999px;
   background: #f9e3e7;
   font-size: 13px;
@@ -446,7 +446,7 @@
 .tab,
 .tabOn {
   height: 50px;
-  padding: 0 30px;
+  padding: 0 30px var(--ink-lift);
   border: 0;
   border-radius: 999px;
   font: inherit;
@@ -705,7 +705,7 @@
   justify-content: space-between;
   align-items: center;
   width: 100%;
-  padding: 26px 32px;
+  padding: calc(26px - var(--ink-lift) / 2) 32px calc(26px + var(--ink-lift) / 2);
   border: 0;
   background: none;
   font: inherit;

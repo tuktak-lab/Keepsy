@@ -237,7 +237,7 @@
 
 .segment button {
   height: 36px;
-  padding: 0 14px;
+  padding: 0 14px var(--ink-lift);
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -263,7 +263,7 @@
 
 .vars button {
   height: 30px;
-  padding: 0 12px;
+  padding: 0 12px var(--ink-lift);
   border: 1.5px solid var(--wine-line);
   border-radius: 999px;
   background: var(--surface-ghost);
@@ -334,6 +334,13 @@
   cursor: pointer;
 }
 
+/* <a>는 높이를 내용 기준(content-box)으로 재서, 아래 안쪽 여백(--ink-lift)만큼 높이를 빼 버튼과 같은 크기로 (#600) */
+a.primary,
+a.secondary,
+a.danger {
+  height: calc(44px - var(--ink-lift));
+}
+
 .primary,
 .secondary,
 .danger {
@@ -341,7 +348,7 @@
   align-items: center;
   justify-content: center;
   height: 44px;
-  padding: 0 24px;
+  padding: 0 24px var(--ink-lift);
   border-radius: 999px;
   font: inherit;
   font-size: 14px;

@@ -18,11 +18,11 @@ const divider = { width: '1px', height: '16px', background: 'rgba(122,68,80,0.22
 const pillBtn = {
   display: 'inline-flex',
   alignItems: 'center',
-  gap: '5px',
-  height: '24px',
-  padding: '0 11px',
+  gap: '6px',
+  height: '26px',
+  padding: '0 12px var(--ink-lift)', // 글씨를 눈으로 보이는 가운데에 (base.css --ink-lift, #600)
   borderRadius: '999px',
-  font: "500 12px 'Noto Sans KR', sans-serif",
+  font: "500 12.5px 'Noto Sans KR', sans-serif",
   cursor: 'pointer',
 } as const;
 
@@ -38,7 +38,7 @@ function LockButton() {
         onBlur={() => setTip(false)}
         aria-label={t('shell.topbar.lock')}
         aria-describedby="kp-lock-tip"
-        style={{ ...pillBtn, width: '28px', padding: 0, justifyContent: 'center', border: 0, background: 'linear-gradient(180deg, #8c5262 0%, #74404c 100%)', color: '#fff', boxShadow: '0 4px 10px -4px rgba(122,68,80,0.5)' }}
+        style={{ ...pillBtn, width: '30px', padding: 0, justifyContent: 'center', border: 0, background: 'linear-gradient(180deg, #8c5262 0%, #74404c 100%)', color: '#fff', boxShadow: '0 4px 10px -4px rgba(122,68,80,0.5)' }}
       >
         {/* 자물쇠 (Lucide lock, ISC) */}
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -167,7 +167,7 @@ export function Topbar() {
   const menuItem: React.CSSProperties = {
     display: 'block',
     width: '100%',
-    padding: '10px 16px',
+    padding: 'calc(10px - var(--ink-lift) / 2) 16px calc(10px + var(--ink-lift) / 2)',
     border: 0,
     background: 'transparent',
     textAlign: 'left',
@@ -261,7 +261,8 @@ export function Topbar() {
             style={{ ...pillBtn, border: '1px solid #E3C9CE', background: 'rgba(255,255,255,0.7)', color: '#7A4450' }}
           >
             {/* 시계 (Lucide clock, ISC) */}
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {/* 글씨만 올리고 아이콘은 제자리에: 아래 여백(--ink-lift)으로 같이 올라간 만큼 다시 내린다 (#600) */}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ marginTop: 'var(--ink-lift)' }}>
               <circle cx="12" cy="12" r="10" />
               <path d="M12 6v6l4 2" />
             </svg>
@@ -337,7 +338,7 @@ export function Topbar() {
           onClick={() => void refreshSession()}
           style={{
             height: '24px',
-            padding: '0 10px',
+            padding: '0 10px var(--ink-lift)',
             border: 0,
             borderRadius: '999px',
             background: '#7A4450',

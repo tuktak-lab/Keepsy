@@ -167,7 +167,7 @@
   align-items: center;
   gap: 10px;
   height: 52px;
-  padding: 0 28px;
+  padding: 0 28px var(--ink-lift);
   border: 1.5px solid rgba(255, 255, 255, 0.7);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.04);
@@ -312,6 +312,7 @@
   justify-content: center;
   gap: 10px;
   height: 56px;
+  padding: 0 6px var(--ink-lift);
   margin-top: 6px;
   border: 0;
   border-radius: 999px;
@@ -323,6 +324,10 @@
   color: #fff;
   cursor: pointer;
   transition: filter 0.15s, transform 0.15s;
+}
+/* 아래 여백(--ink-lift)으로 글씨와 같이 올라간 화살표를 다시 내려 제자리에 (#600) */
+.submit > svg {
+  margin-top: var(--ink-lift);
 }
 .submit:hover:not(:disabled) {
   filter: brightness(1.07);

@@ -124,6 +124,7 @@ export function PinForm(props: { title: string; owner?: boolean; message?: strin
         disabled={busy}
         style={{
           height: '46px',
+          padding: '0 6px var(--ink-lift)', // 글씨를 눈으로 보이는 가운데에 (base.css --ink-lift, #600)
           border: '1px solid rgba(255,255,255,0.18)',
           borderRadius: '12px',
           background: 'linear-gradient(180deg, #8c5262 0%, #74404c 100%)',
