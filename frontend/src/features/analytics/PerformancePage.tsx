@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppLink } from '@/components/common/AppLink';
 import { PinGate } from '@/components/common/PinGate';
 import { CountUp } from '@/components/common/CountUp';
 import { ApiError, api } from '@/lib/api';
-import { PERIODS, periodQuery, type Funnel, type Period } from '@/lib/analytics';
+import { PERIODS, periodQuery, revenueParts, shareOf, type Funnel, type Period, type RevenuePart, type StaffAnalytics, type StaffRow } from '@/lib/analytics';
 import { rateText } from '@/lib/campaignResult';
 import { formatDateTime } from '@/lib/format';
 import { CATEGORY_LABEL, type Category } from '@/lib/menus';
@@ -80,6 +80,11 @@ function Body() {
   // 같은 기간 버튼을 다시 누르면 늘려 지금 탭의 데이터를 다시 받는다
   const [refresh, setRefresh] = useState(0);
   const [tab, setTab] = useState<Tab>('overall');
+  // 직원 고르기: 탭 줄(「직원별 성과」 오른쪽)에 두고, 목록은 직원별 탭이 받은 응답으로 채운다.
+  // 「전체 직원」 없이 늘 한 명을 고른다. 처음이나 고른 직원이 이 기간 목록에 없으면 첫 직원(원장이 먼저)
+  const [staffPick, setStaffPick] = useState<number | null>(null);
+  const [staffList, setStaffList] = useState<StaffRow[]>([]);
+  const pickId = staffList.find((s) => s.id === staffPick)?.id ?? staffList[0]?.id ?? null;
 
   // 주소 해시로 탭을 연다 (처음 들어올 때 · 뒤로 가기 등으로 해시만 바뀔 때)
   useEffect(() => {
@@ -101,8 +106,9 @@ function Body() {
         <p className="pf-sub">{t('analytics.sub')}</p>
       </div>
 
-      {/* 탭 줄: 왼쪽 탭, 오른쪽 기간 버튼(직접 지정이면 그 왼쪽에 날짜). 좁은 폭에서는 기간이 탭 위 줄로 올라간다 */}
+      {/* 탭 줄: 왼쪽 탭(직원별 탭이면 그 오른쪽에 직원 고르기), 오른쪽 기간 버튼(직접 지정이면 그 왼쪽에 날짜). 좁은 폭에서는 기간이 탭 위 줄로 올라간다 */}
       <div className="pf-tabbar">
+        <div className="pf-tabbar-left">
         <div className="pf-tabs" role="tablist" aria-label={t('analytics.tab.label')}>
           {TABS.map(([id, label, icon]) => (
             <button key={id} type="button" role="tab" id={`pf-tab-${id}`} aria-selected={tab === id} aria-controls={`pf-panel-${id}`} onClick={() => pick(id)}>
@@ -110,6 +116,10 @@ function Body() {
               {t(label)}
             </button>
           ))}
+        </div>
+        {tab === 'staff' && staffList.length > 0 ? (
+          <StaffPicker staff={staffList} value={pickId} onChange={setStaffPick} />
+        ) : null}
         </div>
         <div className="pf-period" data-guide="analytics-period">
           {period === 'CUSTOM' ? (
@@ -127,7 +137,7 @@ function Body() {
       </div>
 
       <div className="pf-panel" role="tabpanel" id={`pf-panel-${tab}`} aria-labelledby={`pf-tab-${tab}`}>
-        {tab === 'overall' ? <OverallTab query={query} refresh={refresh} /> : <StaffTab />}
+        {tab === 'overall' ? <OverallTab query={query} refresh={refresh} /> : <StaffTab query={query} refresh={refresh} pick={pickId} onStaff={setStaffList} />}
       </div>
 
       <p className="pf-foot">{t('analytics.foot')}</p>
@@ -135,13 +145,230 @@ function Body() {
   );
 }
 
-// 직원별 성과 탭 (#574 후속): 직원별 성과 API(#573)와 원장 전용 잠금(#572)이 들어온 뒤 채운다
-function StaffTab() {
+// 직원 고르기 (#574): 「직원별 성과」 탭 옆에 짧은 선으로 이어 붙인 하위 필터. 탭과 같은 와인색 · 한 단계 작은 글자, 누르면 상단바 근무자 메뉴 같은 흰 메뉴
+function StaffPicker(props: { staff: StaffRow[]; value: number | null; onChange: (id: number) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  const current = props.staff.find((s) => s.id === props.value);
+
+  // 메뉴 밖을 누르거나 Esc면 닫는다
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
   return (
-    <section className="pf-card" aria-label={t('analytics.tab.staff')}>
-      <h2>{t('analytics.tab.staff')}</h2>
-      <p className="pf-note">{t('analytics.staffPreparing')}</p>
-    </section>
+    <span className="pf-staff-sel" ref={box}>
+      <span className="pf-staff-dash" aria-hidden="true" />
+      <button type="button" className="pf-staff-btn" aria-haspopup="menu" aria-expanded={open} aria-label={t('analytics.staff.pick')} onClick={() => setOpen((o) => !o)}>
+        <span className="pf-staff-cur">{current?.name ?? ''}</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      {open ? (
+        <span className="pf-staff-menu" role="menu">
+          {props.staff.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={s.id === props.value}
+              onClick={() => {
+                props.onChange(s.id);
+                setOpen(false);
+              }}
+            >
+              {s.name}
+            </button>
+          ))}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+// 직원별 성과 탭 (#574, API #573): 매출 귀속(혼자 담당 · 공동 시술 · 미귀속)과 시술 · 방문 · 고객 실적.
+// 매출은 결제일, 실적은 방문일 기준이다. 공동 시술 매출은 나누지 않는다. 비중은 화면에서 계산한다 (매장 전체 매출 대비).
+// 직원 고르기(탭 줄, 늘 한 명)는 표를 그 직원으로 좁히고, 요약 · 차트는 매장 전체를 그대로 보이며 고른 직원만 강조한다.
+const STAFF_COLOR = '#7A4450';
+// 매출 구성: 직원마다 와인 계열 다른 색, 공동 · 미귀속은 회색 계열 (직원이 많으면 색을 돌려 쓴다)
+const SHARE_COLORS = ['#7A4450', '#C48A93', '#5E3440', '#A9707A', '#E2B9B3', '#93525E', '#D29A8F'];
+const JOINT_COLOR = '#A99A95';
+const UNATTR_COLOR = '#D8CCC8';
+
+function StaffTab(props: { query: string | null; refresh: number; pick: number | null; onStaff: (list: StaffRow[]) => void }) {
+  const { query, onStaff } = props;
+  // 같은 기간을 다시 눌렀을 때(refresh)도 다른 조회로 보아 「불러오는 중」부터 다시 보인다
+  const key = query && `${query}#${props.refresh}`;
+  const [res, setRes] = useState<{ q: string; data?: StaffAnalytics; error?: string } | null>(null);
+  const [reload, setReload] = useState(0);
+  const [grown, setGrown] = useState(false);
+  const [hover, setHover] = useState('');
+
+  useEffect(() => {
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setGrown(true)); });
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
+  }, []);
+
+  useEffect(() => {
+    if (!key) return;
+    let cancelled = false;
+    api<StaffAnalytics>(`/api/analytics/staff?${query}`, { silent: true })
+      .then((data) => {
+        if (cancelled) return;
+        setRes({ q: key, data });
+        onStaff(data.staff);
+      })
+      .catch((err) => !cancelled && setRes({ q: key, error: errorText(err) }));
+    return () => { cancelled = true; };
+  }, [key, query, reload, onStaff]);
+
+  const cur = res && res.q === key ? res : null;
+  const d = cur?.data;
+  const retryBtn = <button type="button" className="btn btn-sm" onClick={() => setReload((n) => n + 1)}>{t('common.retry')}</button>;
+  const pctText = (n: number | null) => (n === null ? '-' : `${n}%`);
+
+  if (!query) return <section className="pf-card"><p className="pf-note">{t('analytics.pickDates')}</p></section>;
+  if (cur?.error) return <section className="pf-card"><p className="pf-note" role="alert">{t('prediction.loadFailed', { reason: cur.error })} {retryBtn}</p></section>;
+  if (!d) return <section className="pf-card"><p className="pf-note">{t('common.loading')}</p></section>;
+
+  // 표는 고른 직원 한 명만. 고른 직원이 이 기간 목록에 없으면 첫 직원 (탭 줄의 고르기와 같은 규칙)
+  const pickId = d.staff.find((s) => s.id === props.pick)?.id ?? d.staff[0]?.id ?? null;
+  const rows = d.staff.filter((s) => s.id === pickId);
+  const picked = rows[0];
+  const empty = d.revenue === 0 && d.staff.every((s) => s.serviceCount === 0);
+  const maxRevenue = Math.max(0, ...d.staff.map((s) => s.revenue));
+  const parts = revenueParts(d);
+  const partLabel = (p: RevenuePart) => (p.kind === 'staff' ? p.name ?? '' : t(p.kind === 'joint' ? 'analytics.staff.joint' : 'analytics.staff.unattributed'));
+  const staffIndex = new Map(d.staff.map((s, i) => [s.id, i]));
+  const partColor = (p: RevenuePart) =>
+    p.kind === 'staff' ? SHARE_COLORS[(staffIndex.get(p.id ?? -1) ?? 0) % SHARE_COLORS.length] : p.kind === 'joint' ? JOINT_COLOR : UNATTR_COLOR;
+  const dim = (p: { kind?: string; id?: number }) => pickId !== null && (p.kind ?? 'staff') === 'staff' && p.id !== pickId;
+  const nameCell = (s: StaffRow) => (
+    <>
+      {s.name}
+      {s.owner ? <span className="pf-tag">{t('analytics.staff.owner')}</span> : null}
+      {s.status !== 'ACTIVE' ? <span className="pf-tag pf-tag-off">{t('analytics.staff.deleted')}</span> : null}
+    </>
+  );
+
+  const cards: [string, number, string][] = [
+    [t('analytics.staff.total'), d.revenue, `${d.from} ~ ${d.to}`],
+    // 고른 직원 한 명의 매출: 혼자 담당한 결제의 합, 그리고 다른 직원과 함께 한 시술 결제의 전액 (나누지 않는다, 직원끼리 더하지 않는다)
+    [t('analytics.staff.pickedRevenue', { name: picked?.name ?? '' }), picked?.revenue ?? 0, pctText(shareOf(picked?.revenue ?? 0, d.revenue))],
+    [t('analytics.staff.pickedJoint', { name: picked?.name ?? '' }), picked?.jointRevenue ?? 0, t('analytics.staff.pickedJointSub', { n: picked?.jointPaymentCount ?? 0 })],
+    [t('analytics.staff.joint'), d.jointRevenue, pctText(shareOf(d.jointRevenue, d.revenue))],
+    [t('analytics.staff.unattributed'), d.unattributedRevenue, pctText(shareOf(d.unattributedRevenue, d.revenue))],
+  ];
+
+  return (
+    <div className="pf-tabbody">
+      <section className="pf-kpis pf-card" aria-label={t('analytics.staff.summary')}>
+        {cards.map(([label, amount, sub]) => (
+          <div className="pf-kpi" key={label}><span>{label}</span><b className="num"><CountUp value={amount} format={formatWon} /></b><em className="num">{sub}</em></div>
+        ))}
+      </section>
+
+      {empty ? (
+        <section className="pf-card"><p className="pf-note">{t('analytics.staff.empty')}</p></section>
+      ) : (
+        <>
+          <div className="pf-two">
+            <section className="pf-card" aria-label={t('analytics.staff.compare')}>
+              <div>
+                <h2>{t('analytics.staff.compare')}</h2>
+                <span className="pf-note">{t('analytics.staff.compareNote')}</span>
+              </div>
+              <div>
+                {d.staff.map((s) => (
+                  <div className={`pf-frow${dim(s) ? ' pf-dim' : ''}`} key={s.id} style={{ gridTemplateColumns: '110px 1fr 110px' }} onMouseEnter={() => setHover('c' + s.id)} onMouseLeave={() => setHover('')}>
+                    <span className="pf-staff-name">{s.name}</span>
+                    <Bar w={maxRevenue ? (s.revenue / maxRevenue) * 100 : 0} color={STAFF_COLOR} grown={grown} show={hover === 'c' + s.id} tip={<>{s.name} <b>{formatWon(s.revenue)}</b></>} />
+                    <span style={{ textAlign: 'right' }}>
+                      <b className="num">{formatWon(s.revenue)}</b>
+                      {s.jointRevenue ? <span className="num pf-note pf-joint-line">{t('analytics.staff.compareJoint', { amount: formatWon(s.jointRevenue) })}</span> : null}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="pf-card" aria-label={t('analytics.staff.share')}>
+              <div>
+                <h2>{t('analytics.staff.share')}</h2>
+                <span className="pf-note">{t('analytics.staff.shareNote')}</span>
+              </div>
+              <div className="pf-stack" role="img" aria-label={parts.map((p) => `${partLabel(p)} ${pctText(shareOf(p.amount, d.revenue))}`).join(', ')}>
+                {parts.filter((p) => p.amount > 0).map((p) => (
+                  <i key={p.kind + (p.id ?? '')} className={dim(p) ? 'pf-dim' : undefined} style={{ width: grown ? `${shareOf(p.amount, d.revenue) ?? 0}%` : '0%', background: partColor(p) }} title={`${partLabel(p)} ${pctText(shareOf(p.amount, d.revenue))}`} />
+                ))}
+              </div>
+              <div>
+                {parts.map((p) => (
+                  <div className={`pf-frow${dim(p) ? ' pf-dim' : ''}`} key={p.kind + (p.id ?? '')} style={{ gridTemplateColumns: '14px 1fr auto 56px' }}>
+                    <span className="pf-dot" style={{ background: partColor(p) }} />
+                    <span className="pf-staff-name">{partLabel(p)}</span>
+                    <span className="num pf-note" style={{ textAlign: 'right' }}>{formatWon(p.amount)}</span>
+                    <b className="num" style={{ textAlign: 'right' }}>{pctText(shareOf(p.amount, d.revenue))}</b>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+
+          <section className="pf-card" aria-label={t('analytics.staff.detail')}>
+            <h2>{t('analytics.staff.detail')}</h2>
+            <div style={{ overflowX: 'auto' }}>
+              <table className="pf-tbl">
+                <thead>
+                  <tr>
+                    <th>{t('analytics.staff.colName')}</th>
+                    <th>{t('analytics.staff.colRevenue')}</th>
+                    <th>{t('analytics.staff.colShare')}</th>
+                    <th>{t('analytics.staff.colJoint')}</th>
+                    <th>{t('analytics.staff.colServices')}</th>
+                    <th>{t('analytics.staff.colVisits')}</th>
+                    <th>{t('analytics.staff.colCustomers')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((s) => (
+                    <tr key={s.id}>
+                      <td>{nameCell(s)}</td>
+                      <td className="num">{formatWon(s.revenue)}</td>
+                      <td className="num">{pctText(shareOf(s.revenue, d.revenue))}</td>
+                      <td className="num">{s.jointRevenue ? t('analytics.staff.jointCell', { amount: formatWon(s.jointRevenue), n: s.jointPaymentCount ?? 0 }) : '-'}</td>
+                      <td className="num">{t('analytics.staff.cases', { n: s.serviceCount })}</td>
+                      <td className="num">{t('analytics.staff.cases', { n: s.visitCount })}</td>
+                      <td className="num">{t('common.persons', { n: s.customerCount })}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="pf-box">
+              <ul style={{ margin: 0 }}>
+                <li>{t('analytics.staff.note1')}</li>
+                <li>{t('analytics.staff.note2')}</li>
+                <li>{t('analytics.staff.note3')}</li>
+                <li>{t('analytics.staff.note4')}</li>
+              </ul>
+            </div>
+          </section>
+        </>
+      )}
+    </div>
   );
 }
 
