@@ -35,7 +35,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 class DashboardTodayTest {
 
-    /** 2026-12-02 수요일 14:00. 이번 주는 11-30(월) ~ 12-06(일) */
+    /** 2026-12-02 수요일 14:00. 이번 주는 11-29(일) ~ 12-05(토) */
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 2, 14, 0);
 
     @Autowired MockMvc mvc;
@@ -107,33 +107,33 @@ class DashboardTodayTest {
     }
 
     @Test
-    void 이번_주는_월요일부터_7일_상태별_건수() {
-        reservation(shop, null, LocalDateTime.of(2026, 11, 29, 11, 0), "CONFIRMED"); // 지난주 일요일
-        reservation(shop, null, LocalDateTime.of(2026, 11, 30, 11, 0), "COMPLETED");
-        reservation(shop, null, LocalDateTime.of(2026, 11, 30, 13, 0), "NO_SHOW");
+    void 이번_주는_일요일부터_7일_상태별_건수() {
+        reservation(shop, null, LocalDateTime.of(2026, 11, 28, 11, 0), "CONFIRMED"); // 지난주 토요일
+        reservation(shop, null, LocalDateTime.of(2026, 11, 29, 11, 0), "COMPLETED");
+        reservation(shop, null, LocalDateTime.of(2026, 11, 29, 13, 0), "NO_SHOW");
         reservation(shop, null, NOW.withHour(11), "CONFIRMED");
         reservation(shop, null, NOW.withHour(12), "CONFIRMED");
         reservation(shop, null, NOW.withHour(13), "CANCELED");
-        reservation(shop, null, LocalDateTime.of(2026, 12, 6, 18, 0), "CONFIRMED");
-        reservation(shop, null, LocalDateTime.of(2026, 12, 7, 11, 0), "CONFIRMED"); // 다음 주
+        reservation(shop, null, LocalDateTime.of(2026, 12, 5, 18, 0), "CONFIRMED");
+        reservation(shop, null, LocalDateTime.of(2026, 12, 6, 11, 0), "CONFIRMED"); // 다음 주
 
         List<DashboardTodayQuery.Day> week = query.find(shop, NOW).week();
 
         assertThat(week)
                 .extracting(DashboardTodayQuery.Day::date)
                 .containsExactly(
+                        LocalDate.of(2026, 11, 29),
                         LocalDate.of(2026, 11, 30),
                         LocalDate.of(2026, 12, 1),
                         LocalDate.of(2026, 12, 2),
                         LocalDate.of(2026, 12, 3),
                         LocalDate.of(2026, 12, 4),
-                        LocalDate.of(2026, 12, 5),
-                        LocalDate.of(2026, 12, 6));
+                        LocalDate.of(2026, 12, 5));
         assertThat(week.get(0).counts())
                 .isEqualTo(Map.of("CONFIRMED", 0, "COMPLETED", 1, "CANCELED", 0, "NO_SHOW", 1));
         assertThat(week.get(1).counts())
                 .isEqualTo(Map.of("CONFIRMED", 0, "COMPLETED", 0, "CANCELED", 0, "NO_SHOW", 0));
-        assertThat(week.get(2).counts())
+        assertThat(week.get(3).counts())
                 .isEqualTo(Map.of("CONFIRMED", 2, "COMPLETED", 0, "CANCELED", 1, "NO_SHOW", 0));
         assertThat(week.get(6).counts().get("CONFIRMED")).isEqualTo(1);
     }
@@ -155,7 +155,7 @@ class DashboardTodayTest {
 
         assertThat(result.today()).isEmpty();
         assertThat(result.unclosed()).isEmpty();
-        assertThat(result.week().get(2).counts().get("CONFIRMED")).isZero();
+        assertThat(result.week().get(3).counts().get("CONFIRMED")).isZero();
     }
 
     @Test

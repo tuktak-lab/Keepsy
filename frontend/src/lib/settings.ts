@@ -1,7 +1,7 @@
 // 매장 설정 화면 계산 (순수 함수). 요청 규칙은 docs CONTRACTS 6장 「매장 설정 (SET)」
 // PUT /api/shop (FR-SET-01, F39) · PUT /api/settings (FR-SET-03 · 04 · 06, F40). 서버가 다시 검사한다 (NFR-08).
 import type { OpeningHour } from './calendar';
-import { dowLabel } from './calendar.ts';
+import { DAY_OF_WEEK, dowLabel } from './calendar.ts';
 import { intlLocale, t } from './i18n.ts';
 import type { MessageKey } from './messages/ko.ts';
 
@@ -77,9 +77,9 @@ export function validateShop(v: ShopValues): string | null {
   ] as const) {
     if (value.trim() && !PHONE_FORMAT.test(value.trim())) return t('settings.v.phoneFormat', { label });
   }
-  for (const [i, row] of v.hours.entries()) {
+  for (const row of v.hours) {
     if (row.off || row.allDay) continue;
-    const day = dowLabel(i);
+    const day = dowLabel(DAY_OF_WEEK.indexOf(row.dayOfWeek));
     if (!/^\d{2}:\d{2}$/.test(row.open) || !/^\d{2}:\d{2}$/.test(row.close)) return t('settings.v.hoursBoth', { day });
     if (minutes(row.open) % 30 !== 0 || minutes(row.close) % 30 !== 0) return t('settings.v.hoursStep', { day });
     if (minutes(row.open) >= minutes(row.close)) return t('settings.v.hoursOrder', { day });

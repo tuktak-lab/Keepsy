@@ -28,8 +28,8 @@ export const CHANNEL_LABEL: Record<Channel, string> = {
   },
 };
 
-const DOW_KEYS: MessageKey[] = ['reservation.dow.mon', 'reservation.dow.tue', 'reservation.dow.wed', 'reservation.dow.thu', 'reservation.dow.fri', 'reservation.dow.sat', 'reservation.dow.sun'];
-/** 월~일 요일 이름 (0 = 월) */
+const DOW_KEYS: MessageKey[] = ['reservation.dow.sun', 'reservation.dow.mon', 'reservation.dow.tue', 'reservation.dow.wed', 'reservation.dow.thu', 'reservation.dow.fri', 'reservation.dow.sat'];
+/** 일~토 요일 이름 (0 = 일, 한 주는 일요일 시작 F10 변경 #575) */
 export const dowLabel = (i: number): string => t(DOW_KEYS[i]);
 export const dowLabels = (): string[] => DOW_KEYS.map((k) => t(k));
 
@@ -37,8 +37,8 @@ export const dowLabels = (): string[] => DOW_KEYS.map((k) => t(k));
 export const monthDayText = (d: DateStr): string => t('reservation.date.monthDay', { month: Number(d.slice(5, 7)), day: Number(d.slice(8, 10)) });
 /** '2026년 11월 27일' */
 export const fullDateText = (d: DateStr): string => t('reservation.date.full', { year: d.slice(0, 4), month: Number(d.slice(5, 7)), day: Number(d.slice(8, 10)) });
-export const DAY_OF_WEEK = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
-
+/** 화면 요일 순서(`dayIndex`, 0 = 일). API 배열은 MONDAY부터라(F20) 요일 이름으로 찾고, 이 순서로 보내지 않는다 */
+export const DAY_OF_WEEK = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 const seoul = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Seoul',
   year: 'numeric',
@@ -76,17 +76,17 @@ export function addDays(date: DateStr, days: number): DateStr {
   return t.toISOString().slice(0, 10);
 }
 
-/** 0 = 월요일 … 6 = 일요일 */
-export const dayIndex = (date: DateStr): number => (utc(date).getUTCDay() + 6) % 7;
+/** 0 = 일요일 … 6 = 토요일 */
+export const dayIndex = (date: DateStr): number => utc(date).getUTCDay();
 
-/** 그 날짜가 속한 주의 월요일 (주간은 월요일부터 7일, F10) */
+/** 그 날짜가 속한 주의 일요일 (주간은 일요일부터 7일, F10 변경 #575) */
 export const weekStart = (date: DateStr): DateStr => addDays(date, -dayIndex(date));
 
 export const weekDates = (start: DateStr): DateStr[] => Array.from({ length: 7 }, (_, i) => addDays(start, i));
 
 export const dayOfMonth = (date: DateStr): number => Number(date.slice(8, 10));
 
-/** 미니 달력 칸 (월요일 시작) */
+/** 미니 달력 칸 (일요일 시작) */
 export function monthCells(year: number, month0: number): { date: DateStr; day: number; inMonth: boolean }[] {
   const first: DateStr = `${year}-${String(month0 + 1).padStart(2, '0')}-01`;
   const start = weekStart(first);
@@ -222,7 +222,7 @@ export function closedRanges(
   return ranges;
 }
 
-/** 그 요일(0 = 월요일)의 영업시간만 */
+/** 그 요일(0 = 일요일)의 영업시간만 */
 export const hoursOfDay = (hours: OpeningHour[], index: number): OpeningHour[] => hours.filter((h) => h.dayOfWeek === DAY_OF_WEEK[index]);
 
 export type StaffCol = { id: number; name: string };

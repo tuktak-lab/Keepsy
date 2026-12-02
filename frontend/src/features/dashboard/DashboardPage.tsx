@@ -6,7 +6,7 @@ import { useStyleSheet } from '@/hooks/useStyleSheet';
 import { CountUp } from '@/components/common/CountUp';
 import { api, type Page } from '@/lib/api';
 import { PERIODS, type Period } from '@/lib/analytics';
-import { CHANNEL_LABEL, dowLabel, hmOf, withAllDay, type Channel, type OpeningHour } from '@/lib/calendar';
+import { CHANNEL_LABEL, dayIndex, dowLabel, hmOf, withAllDay, type Channel, type OpeningHour } from '@/lib/calendar';
 import { rateText } from '@/lib/campaignResult';
 import { bookedCount, closedDays, isActive, ratioText } from '@/lib/dashboard';
 import { nextActionLabel, STATUS_TABS } from '@/lib/insights';
@@ -309,7 +309,7 @@ export default function DashboardPage() {
             {!today ? (
               <p className="kp-card-sub">{loadingText('today')}</p>
             ) : (
-              <div className="kp-line" role="img" aria-label={weekPts.map((p, i) => `${dowLabel(i)} ${md(p.date)} ${p.closed ? t('reservation.dayOff') : p.n}`).join(', ')}>
+              <div className="kp-line" role="img" aria-label={weekPts.map((p) => `${dowLabel(dayIndex(p.date))} ${md(p.date)} ${p.closed ? t('reservation.dayOff') : p.n}`).join(', ')}>
                 <div className="kp-line-plot" aria-hidden="true">
                   {weekTicks.map((v) => (
                     <span key={v} className="kp-line-tick" style={{ top: `${weekY(v)}%` }}>
@@ -326,9 +326,9 @@ export default function DashboardPage() {
                   ))}
                 </div>
                 <div className="kp-line-x" aria-hidden="true">
-                  {weekPts.map((p, i) => (
+                  {weekPts.map((p) => (
                     <span key={p.date} className={p.today ? 'today' : p.closed ? 'closed' : undefined}>
-                      {dowLabel(i)} <span className="num">{md(p.date)}</span>
+                      {dowLabel(dayIndex(p.date))} <span className="num">{md(p.date)}</span>
                       {p.closed ? <em>{t('reservation.dayOff')}</em> : null}
                     </span>
                   ))}
