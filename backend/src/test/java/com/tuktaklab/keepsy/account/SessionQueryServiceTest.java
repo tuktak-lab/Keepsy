@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.tuktaklab.keepsy.account.SessionQueryService.PinStaffRef;
 import com.tuktaklab.keepsy.account.SessionQueryService.SessionView;
 import com.tuktaklab.keepsy.account.SessionQueryService.StaffRef;
 import com.tuktaklab.keepsy.common.security.FeatureGuard;
@@ -60,6 +61,7 @@ class SessionQueryServiceTest {
                 .thenReturn(Optional.of(Shop.create("owner@example.com", "hash", "테스트 네일")));
         Staff worker = staff(10L, "근무자");
         Staff owner = staff(20L, "원장");
+        when(owner.isOwner()).thenReturn(true);
         when(staffRepository.findByIdAndShopId(10L, SHOP)).thenReturn(Optional.of(worker));
         when(staffRepository.findByIdAndShopId(20L, SHOP)).thenReturn(Optional.of(owner));
         when(featureGuard.accessByFeature(SHOP)).thenReturn(FEATURES);
@@ -90,7 +92,7 @@ class SessionQueryServiceTest {
         SessionView view = service.current(session);
 
         assertThat(view.currentStaff()).isEqualTo(new StaffRef(10L, "근무자"));
-        assertThat(view.pinStaff()).isEqualTo(new StaffRef(20L, "원장"));
+        assertThat(view.pinStaff()).isEqualTo(new PinStaffRef(20L, "원장", true));
         assertThat(view.pinExpiresAt()).isEqualTo(TimeConfig.offset(NOW.plusMinutes(3)));
         assertThat(shopSession.pinExpiresAt(session)).isEqualTo(NOW.plusMinutes(3));
     }

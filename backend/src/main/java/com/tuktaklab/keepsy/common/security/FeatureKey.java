@@ -13,7 +13,8 @@ public enum FeatureKey {
     CONSENT(Access.PUBLIC),
     CONTACT_FULL(null),
     CUSTOMER_EDIT(null),
-    SALES_ANALYTICS(null),
+    /** 매출 · 성과 분석은 원장만 본다 (Keepsy #572) */
+    SALES_ANALYTICS(Access.OWNER_PIN),
     PAYMENT_EDIT(null),
     CAMPAIGN_VIEW(null),
     CAMPAIGN_SEND(null),

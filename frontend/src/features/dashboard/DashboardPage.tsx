@@ -12,7 +12,7 @@ import { bookedCount, closedDays, isActive, ratioText } from '@/lib/dashboard';
 import { nextActionLabel, STATUS_TABS } from '@/lib/insights';
 import { seoulToday } from '@/lib/customerDetail';
 import { CATEGORY_LABEL, type Category } from '@/lib/menus';
-import { useSession } from '@/lib/session';
+import { canOpen, useSession } from '@/lib/session';
 import { t } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/messages/ko';
 
@@ -107,7 +107,7 @@ function Card(props: { title: string; sub?: string; head?: ReactNode; className?
 export default function DashboardPage() {
   useStyleSheet('DashboardPage', styleText);
   const session = useSession();
-  const open = (key: string) => !!session && (session.features[key] === 'PUBLIC' || session.pinStaff !== null);
+  const open = (key: string) => canOpen(session, key);
   const insightOpen = open('INSIGHT');
   const campaignOpen = open('CAMPAIGN_VIEW');
   const customerOpen = open('CUSTOMER_VIEW');

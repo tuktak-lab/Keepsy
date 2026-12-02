@@ -44,6 +44,7 @@ class CustomerPaymentTest {
     private TestShopData data;
     private long shop;
     private long staff;
+    private long owner;
     private long menu;
     private long customer;
 
@@ -52,6 +53,7 @@ class CustomerPaymentTest {
         data = new TestShopData(jdbc);
         shop = data.shop();
         staff = data.staff(shop, "ACTIVE", false);
+        owner = data.staff(shop, "ACTIVE", true);
         menu = data.menu(shop, 60);
         customer = data.customer(shop, false, null);
     }
@@ -124,7 +126,7 @@ class CustomerPaymentTest {
                         + " AND target_type = 'CUSTOMER' AND target_id = ? AND action = 'VIEW'",
                 Integer.class,
                 shop,
-                staff,
+                owner,
                 customerId);
     }
 
@@ -137,10 +139,13 @@ class CustomerPaymentTest {
     }
 
     @Test
-    void 매출_성과_분석이_PIN_잠금이면_PIN_인증_없이_pin_required() throws Exception {
+    void 원장_PIN_인증이_없으면_허용_직원_PIN이어도_owner_pin_required() throws Exception {
         mvc.perform(get("/api/customers/{id}/payments", customer).session(session(shop, false)))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("pin_required"));
+                .andExpect(jsonPath("$.error.code").value("owner_pin_required"));
+        mvc.perform(get("/api/customers/{id}/payments", customer).session(staffPinSession()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("owner_pin_required"));
     }
 
     @Test
@@ -162,7 +167,7 @@ class CustomerPaymentTest {
                 .andExpect(jsonPath("$.error.code").value("invalid"));
     }
 
-    /** 매출 · 성과 분석 조회는 기본 PIN 잠금이라 PIN 인증을 함께 채운다 (명세서 2장, FR-ACC-08) */
+    /** 매출 · 성과 분석 조회는 원장 PIN 고정이라 원장 PIN 인증을 함께 채운다 (FR-ACC-08, Keepsy #572) */
     private MockHttpSession session(long shopId, boolean pin) {
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(
@@ -172,8 +177,15 @@ class CustomerPaymentTest {
                                 shopId, null, List.of())));
         shopSession.setCurrentStaffId(session, staff);
         if (pin) {
-            shopSession.setPin(session, staff, LocalDateTime.now().plusMinutes(5));
+            shopSession.setPin(session, owner, LocalDateTime.now().plusMinutes(5));
         }
+        return session;
+    }
+
+    /** 잠긴 기능 허용 직원(원장 아님)의 PIN 인증 */
+    private MockHttpSession staffPinSession() {
+        MockHttpSession session = session(shop, false);
+        shopSession.setPin(session, staff, LocalDateTime.now().plusMinutes(5));
         return session;
     }
 

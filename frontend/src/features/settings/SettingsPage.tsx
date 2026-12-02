@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { PinGate } from '@/components/common/PinGate';
 import { useStyleSheet } from '@/hooks/useStyleSheet';
-import { useSession } from '@/lib/session';
+import { canOpen, useSession } from '@/lib/session';
 import { FeatureLockSection, OwnerPinSection } from './AccessSection';
 import { DayOffSection, StaffRegularOffSection } from './DayOffSection';
 import { MenuSection } from './MenuSection';
@@ -57,7 +57,7 @@ export default function SettingsPage() {
   const [industries, setIndustries] = useState<string[] | null | undefined>(undefined);
   const [tab, setTab] = useState<Tab>('shop');
   const session = useSession();
-  const unlocked = session !== null && (session.features.OWNER_PIN === 'PUBLIC' || session.pinStaff !== null);
+  const unlocked = canOpen(session, 'OWNER_PIN');
 
   // 주소의 #st-…: 그 탭을 열고, 그려진 뒤 그 구역으로 내려간다 (처음 들어올 때 · 같은 화면에서 주소만 바뀔 때)
   useEffect(() => {

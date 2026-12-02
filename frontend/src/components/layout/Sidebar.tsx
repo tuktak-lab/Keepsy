@@ -90,6 +90,13 @@ export function Sidebar() {
                 </svg>
               </span>
               <span style={{ flex: 1 }}>{t(label)}</span>
+              {/* 성과 분석은 원장 PIN 고정 잠금 (#572). 표시일 뿐이고 검사는 API가 한다 */}
+              {id === 'performance' && (
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" role="img" aria-label={t('shell.nav.ownerOnly')}>
+                  <title>{t('shell.nav.ownerOnly')}</title>
+                  <path d="M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3"></path>
+                </svg>
+              )}
             </AppLink>
           );
         })}

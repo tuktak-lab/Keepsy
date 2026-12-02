@@ -56,7 +56,7 @@ export const FEATURES: { key: string; label: string; fixed: boolean }[] = [
   feature('CONSENT', 'settings.feature.consent', true),
   feature('CONTACT_FULL', 'settings.feature.contactFull', false),
   feature('CUSTOMER_EDIT', 'settings.feature.customerEdit', false),
-  feature('SALES_ANALYTICS', 'settings.feature.sales', false),
+  feature('SALES_ANALYTICS', 'settings.feature.sales', true),
   feature('PAYMENT_EDIT', 'settings.feature.paymentEdit', false),
   feature('CAMPAIGN_VIEW', 'settings.feature.campaignView', false),
   feature('CAMPAIGN_SEND', 'settings.feature.campaignSend', false),

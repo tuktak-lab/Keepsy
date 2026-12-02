@@ -226,6 +226,23 @@ class FeatureGuardTest {
     }
 
     @Test
+    void 매출_성과_분석은_잠금_목록과_상관없이_원장_PIN_고정_Keepsy_572() {
+        assertThat(errorOf(FeatureKey.SALES_ANALYTICS)).isEqualTo(ErrorCode.OWNER_PIN_REQUIRED);
+
+        // 잠긴 기능 허용 직원의 PIN으로는 열리지 않는다. 잠금 목록에서 빠져도 공용이 되지 않는다
+        pin(PIN_STAFF, NOW.plusMinutes(3));
+        assertThat(errorOf(FeatureKey.SALES_ANALYTICS)).isEqualTo(ErrorCode.OWNER_PIN_REQUIRED);
+        when(settings.lockedFeatures(SHOP)).thenReturn(EnumSet.noneOf(FeatureKey.class));
+        assertThat(errorOf(FeatureKey.SALES_ANALYTICS)).isEqualTo(ErrorCode.OWNER_PIN_REQUIRED);
+
+        pin(OWNER, NOW.plusMinutes(3));
+        assertThat(errorOf(FeatureKey.SALES_ANALYTICS)).isNull();
+        // 만료되면 다시 잠긴다 (F82)
+        assertThat(errorAt(NOW.plusMinutes(3), FeatureKey.SALES_ANALYTICS))
+                .isEqualTo(ErrorCode.OWNER_PIN_REQUIRED);
+    }
+
+    @Test
     void 기록에_남는_사람은_공용이면_현재_근무자_잠긴_기능이면_PIN_인증_스탭() {
         pin(PIN_STAFF, NOW.plusMinutes(3));
 

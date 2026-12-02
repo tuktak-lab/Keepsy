@@ -11,6 +11,8 @@ import { CATEGORY_LABEL, type Category } from '@/lib/menus';
 import type { ReservationStatus } from '../customer/types';
 import styleText from '../reservation/SchedulePage.css?inline';
 import { t } from '@/lib/i18n';
+import { canOpen, useSession } from '@/lib/session';
+import { openPinDialog } from '@/components/common/PinDialog';
 
 // 캠페인 결과 (FR-ANL-01 · 04 · 09, FR-CMP-10). 경로: /campaigns/detail?id=
 // API (docs CONTRACTS 4장): GET /api/campaigns/{id} (고객별 발송 결과 · 귀속 예약 · 방문) · …/funnel · …/control-comparison (CAMPAIGN_VIEW), …/revenue (SALES_ANALYTICS)
@@ -74,7 +76,8 @@ export default function CampaignDetailPage() {
   const wantedPage = useRef(0); // 빠르게 여러 번 눌렀을 때 마지막에 고른 페이지 응답만 쓴다
   const [moreBusy, setMoreBusy] = useState(false);
   const [moreError, setMoreError] = useState('');
-  // 연결 매출은 「매출 · 성과 분석」 기능 키라 따로 읽는다. PIN을 취소하면 이 칸만 비운다
+  // 연결 매출은 「매출 · 성과 분석」 기능 키(원장 PIN 고정, #572)라 원장 인증 중에만 따로 읽는다.
+  // 잠금 · 만료 · 근무자 전환으로 풀리면 화면에서 지우고, 다시 인증하면 다시 읽는다
   const [revenue, setRevenue] = useState<{ id: number; value: number | null; error?: string } | null>(null);
   // 고객별 연결 매출 (FR-ANL-04). 받은 페이지만큼 쌓는다
   const [byCustomer, setByCustomer] = useState<{ id: number; won: Map<number, number> } | null>(null);
@@ -82,6 +85,24 @@ export default function CampaignDetailPage() {
   const [funnel, setFunnel] = useState<Part<Funnel> | null>(null);
   const [control, setControl] = useState<Part<Control> | null>(null);
   const [partsTry, setPartsTry] = useState(0);
+  const salesOpen = canOpen(useSession(), 'SALES_ANALYTICS');
+  const campaign = loaded?.id === id ? loaded.campaign : undefined;
+
+  // 연결 매출은 첫 페이지 고객의 값과 함께 받는다
+  useEffect(() => {
+    if (!campaign || !salesOpen) return;
+    let cancelled = false;
+    api<Revenue>(revenuePath(id, campaign.messages.items.map((m) => m.customerId)), { silent: true })
+      .then((r) => {
+        if (cancelled) return;
+        setRevenue({ id, value: r.revenue });
+        setByCustomer({ id, won: new Map((r.customers ?? []).map((x) => [x.customerId, x.revenue])) });
+      })
+      .catch((err) => !cancelled && setRevenue({ id, value: null, error: errorText(err) }));
+    return () => {
+      cancelled = true;
+    };
+  }, [id, campaign, salesOpen]);
 
   useEffect(() => {
     if (!validId) return;
@@ -92,14 +113,6 @@ export default function CampaignDetailPage() {
         setLoaded({ id, campaign });
         setMessages(campaign.messages.items);
         setMsgPage(0);
-        // 연결 매출은 첫 페이지 고객의 값과 함께 받는다
-        return api<Revenue>(revenuePath(id, campaign.messages.items.map((m) => m.customerId)), { silent: true })
-          .then((r) => {
-            if (cancelled) return;
-            setRevenue({ id, value: r.revenue });
-            setByCustomer({ id, won: new Map((r.customers ?? []).map((x) => [x.customerId, x.revenue])) });
-          })
-          .catch((err) => !cancelled && setRevenue({ id, value: null, error: errorText(err) }));
       })
       .catch((err) => !cancelled && setLoaded({ id, error: err instanceof ApiError && err.code === 'not_found' ? 'notfound' : errorText(err) }));
     return () => {
@@ -150,8 +163,8 @@ export default function CampaignDetailPage() {
       </div>
     );
   const c = current?.campaign;
-  const rev = revenue?.id === id ? revenue : null;
-  const won = byCustomer?.id === id ? byCustomer.won : null;
+  const rev = !salesOpen ? { id, value: null } : revenue?.id === id ? revenue : null;
+  const won = salesOpen && byCustomer?.id === id ? byCustomer.won : null;
 
   // 고객별 결과 페이지 이동 (#541, 10명씩)
   async function goPage(n: number) {
@@ -238,6 +251,13 @@ export default function CampaignDetailPage() {
                 <span className="lbl">{t('campaign.detail.revenue')}</span>
                 {!rev ? (
                   <p className="meta">{t('common.loading')}</p>
+                ) : !salesOpen ? (
+                  <p className="meta">
+                    {t('campaign.detail.revenueOwnerOnly')}{' '}
+                    <button type="button" className="btn btn-sm" onClick={() => void openPinDialog({ owner: true, message: t('campaign.detail.revenueOwnerOnly') })}>
+                      {t('campaign.detail.revenueUnlock')}
+                    </button>
+                  </p>
                 ) : rev.value === null ? (
                   <p className="meta">{t('campaign.detail.revenueLocked', { reason: rev.error ?? '' })}</p>
                 ) : (

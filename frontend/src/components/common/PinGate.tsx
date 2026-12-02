@@ -3,7 +3,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { PinForm } from '@/components/common/PinDialog';
 import { t } from '@/lib/i18n';
-import { refreshSession, useSession, useSessionFailed } from '@/lib/session';
+import { canOpen, refreshSession, useSession, useSessionFailed } from '@/lib/session';
 
 // 잠긴 기능 화면에 들어갈 때 PIN 입력 창을 먼저 보여 준다 (FR-ACC-08).
 // 화면을 가리는 것은 표시일 뿐이고, 권한 검사는 API가 한다 (NFR-04). 화면의 API가 pin_required ·
@@ -26,10 +26,10 @@ export function PinGate(props: { id: string; title: string; children: ReactNode 
   // 세션을 읽는 중에는 아무것도 열지 않는다. 읽기에 실패했으면 「다시 시도」 (#489)
   if (!session) return failed ? <SessionRetry /> : null;
 
-  const access = session.features[FEATURE[props.id] ?? props.id];
-  // 원장 PIN 화면도 PIN 인증 여부까지만 본다: GET /api/session에 원장 여부가 없어서,
-  // 원장이 아닌 스탭이면 화면의 API가 owner_pin_required를 주고 그때 원장 PIN을 받는다.
-  const open = access === 'PUBLIC' || session.pinStaff !== null;
+  const feature = FEATURE[props.id] ?? props.id;
+  const access = session.features[feature];
+  // 원장 PIN 화면은 원장이 PIN 인증했을 때만 연다. 잠금 · 만료 · 근무자 전환으로 풀리면 닫혀서 화면 값이 사라진다 (#572)
+  const open = canOpen(session, feature);
 
   if (open) return <>{props.children}</>;
 

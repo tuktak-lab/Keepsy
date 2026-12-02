@@ -11,12 +11,13 @@ import { PaymentList } from '../../reservation/PaymentList';
 import type { HistoryVisit } from '../types';
 import { AreaError, errorText } from './common';
 import { t } from '@/lib/i18n';
+import { canOpen, useSession } from '@/lib/session';
 import { VisitEditor } from './VisitEditor';
 
 // 시술 히스토리북 (FR-CUS-07 · 08, C6, A13). 방문별 시술 · 담당 · 사진 · 메모를 최신순으로, 사진만 모아 보는 갤러리 보기.
 // 사진은 사진 동의 고객만 올린다 (서버가 consent_required). JPG · PNG, 장당 10MB, 방문당 10장은 서버가 다시 검사한다.
 // 방문 수정 · 삭제(FR-VIS-03, CUSTOMER_EDIT)와 결제 이력 · 정정(FR-ANL-04 · FR-PAY-02, SALES_ANALYTICS · PAYMENT_EDIT)도 여기서 한다 (F76).
-// 결제 이력은 매출 정보라 「결제 이력 보기」를 누를 때만 불러온다 (잠겨 있으면 그때 PIN).
+// 결제 이력은 매출 정보라 「결제 이력 보기」를 누를 때만 불러온다 (원장 PIN 전용, #572). 원장 인증이 풀리면 비운다.
 
 const PAGE = 10;
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -35,6 +36,13 @@ export function HistoryTab(props: { customerId: number; photoAgreed: boolean | n
   const [deleting, setDeleting] = useState<number | null>(null);
   const [payments, setPayments] = useState<PaymentRecord[] | null>(null);
   const [paymentsError, setPaymentsError] = useState('');
+  // 잠금 · 만료 · 근무자 전환으로 원장 인증이 풀리면 불러 둔 결제 이력을 비운다 (#572)
+  const salesOpen = canOpen(useSession(), 'SALES_ANALYTICS');
+  const [prevSalesOpen, setPrevSalesOpen] = useState(salesOpen);
+  if (prevSalesOpen !== salesOpen) {
+    setPrevSalesOpen(salesOpen);
+    if (!salesOpen) setPayments(null);
+  }
   // 지금까지 펼친 페이지 수. 서명 URL이 5분 뒤 만료되므로 더 보기 · 올린 뒤에는 처음부터 그만큼 다시 받는다
   const pages = useRef(1);
 
