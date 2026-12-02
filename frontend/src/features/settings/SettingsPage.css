@@ -15,7 +15,7 @@ h1,h2,h3,p,dl{margin:0}
 :root .st-nav a:focus{display:inline-flex;align-items:center;height:38px;padding:0 18px;border-radius:999px;background:rgba(255,255,255,.4);border:1.5px solid rgba(122,68,80,.36);box-shadow:0 1px 3px rgba(122,68,80,.08);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#6B3F4A;font:500 13.5px 'Noto Sans KR',sans-serif;text-decoration:none;transition:background .18s ease,color .18s ease,border-color .18s ease}
 :root .st-nav a:hover{background:var(--wine-grad);border-color:#7A4450;color:#fff;text-decoration:none}
 /* 탭 (#543): 바로가기와 같은 모양, 고른 탭은 와인색으로 채운다 */
-:root .st-nav button{display:inline-flex;align-items:center;height:38px;padding:0 18px;border-radius:999px;background:rgba(255,255,255,.4);border:1.5px solid rgba(122,68,80,.36);box-shadow:0 1px 3px rgba(122,68,80,.08);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#6B3F4A;font:500 13.5px 'Noto Sans KR',sans-serif;cursor:pointer;transition:background .18s ease,color .18s ease,border-color .18s ease}
+:root .st-nav button{display:inline-flex;align-items:center;height:38px;padding:0 18px var(--ink-lift);border-radius:999px;background:rgba(255,255,255,.4);border:1.5px solid rgba(122,68,80,.36);box-shadow:0 1px 3px rgba(122,68,80,.08);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#6B3F4A;font:500 13.5px 'Noto Sans KR',sans-serif;cursor:pointer;transition:background .18s ease,color .18s ease,border-color .18s ease}
 :root .st-nav button:hover{border-color:#7A4450;background:rgba(255,255,255,.7)}
 :root .st-nav button[aria-pressed="true"]{background:var(--wine-grad);border-color:#7A4450;color:#fff}
 /* 바로가기를 누르면 미끄러지듯 내려가고, 구역 제목이 상단바(92px) 밑에 가리지 않게 멈춘다. 움직임 줄이기 설정이면 base.css 가 끈다 */

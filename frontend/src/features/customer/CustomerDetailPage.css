@@ -18,10 +18,10 @@ a{color:#7A4450;text-decoration:none}a:hover{text-decoration:underline}
 .btn-p{background:#7A4450;border-color:#7A4450;color:#fff}
 .btn-p:hover{background:#683945;text-decoration:none}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;padding:3px 11px;border-radius:999px;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;padding:calc(3px - var(--ink-lift) / 2) 11px calc(3px + var(--ink-lift) / 2);border-radius:999px;white-space:nowrap}
 .chip i{width:6px;height:6px;border-radius:50%;background:currentColor}
 .tabs{display:inline-flex;flex-wrap:wrap;padding:4px;border-radius:999px;background:#F8EDEA;align-self:flex-start}
-.tabs button{border:0;background:transparent;min-height:40px;padding:0 20px;border-radius:999px;font:400 14.5px 'Noto Sans KR',sans-serif;color:#4A3F3B;cursor:pointer}
+.tabs button{border:0;background:transparent;min-height:40px;padding:0 20px var(--ink-lift);border-radius:999px;font:400 14.5px 'Noto Sans KR',sans-serif;color:#4A3F3B;cursor:pointer}
 .tabs button[aria-selected="true"],.tabs button[aria-checked="true"]{background:#7A4450;color:#fff;font-weight:500}
 .sel,.fld{min-height:40px;box-sizing:border-box;padding:0 12px;border:1px solid #EBD9D5;border-radius:12px;background:#fff;font:400 13px 'Noto Sans KR',sans-serif;color:#221D1B}
 .fld{width:100%}.fld:focus{outline:2px solid #7A4450;outline-offset:1px}

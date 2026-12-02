@@ -55,7 +55,7 @@ function SessionRetry() {
         <button
           type="button"
           onClick={() => void refreshSession()}
-          style={{ height: '32px', padding: '0 14px', border: 0, borderRadius: '999px', background: '#7A4450', color: '#fff', font: "500 13px 'Noto Sans KR', sans-serif", cursor: 'pointer' }}
+          style={{ height: '32px', padding: '0 14px var(--ink-lift)', border: 0, borderRadius: '999px', background: '#7A4450', color: '#fff', font: "500 13px 'Noto Sans KR', sans-serif", cursor: 'pointer' }}
         >
           {t('common.retry')}
         </button>

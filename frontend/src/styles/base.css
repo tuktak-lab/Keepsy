@@ -65,6 +65,10 @@ html {
   --radius-card: 22px;
   --radius-ctl: 12px;
   --wine-grad: linear-gradient(180deg, #8c5262 0%, #74404c 100%);
+  /* 한 줄 버튼 · 탭 · 칩 글씨를 눈으로 보이는 세로 가운데에 (#600). Noto Sans KR은 글씨 상자 안에서 글자 모양이
+     약 0.06em 아래에 있어, 높이가 정해진 요소는 아래 안쪽 여백에 이만큼 더하고(글씨가 절반만큼 올라감),
+     높이가 내용대로인 요소는 위에서 절반 빼고 아래에 절반 더한다 (크기 그대로) */
+  --ink-lift: 0.12em;
 }
 
 :root body {
@@ -192,7 +196,7 @@ html {
   cursor: pointer;
   height: 38px;
   min-height: 38px;
-  padding: 0 16px;
+  padding: 0 16px var(--ink-lift);
   gap: 6px;
   border-radius: var(--radius-ctl);
   border: 1px solid rgba(255, 255, 255, 0.85);
@@ -235,7 +239,7 @@ html {
 :root .btn-sm {
   height: 32px;
   min-height: 32px;
-  padding: 0 12px;
+  padding: 0 12px var(--ink-lift);
   font-size: 12.5px;
   border-radius: 10px;
 }
@@ -379,6 +383,10 @@ html {
 :root .staff button {
   transition: background-color var(--t-hover) var(--ease), border-color var(--t-hover) var(--ease),
     color var(--t-hover) var(--ease), box-shadow var(--t-hover) var(--ease), transform var(--t-press) var(--ease);
+}
+/* 아래 여백(--ink-lift)으로 글씨를 올린 버튼 · 탭 안의 아이콘은 같이 올라간 만큼 다시 내려 제자리에 (#600) */
+:root :is(.btn, .st-btn, .cp-btn, .pf-btn, .kp-btn, .kp-more, .kp-cta, .pf-tabs button) > svg {
+  margin-top: var(--ink-lift);
 }
 :root .btn:active:not([disabled]),
 :root .st-btn:active:not([disabled]),

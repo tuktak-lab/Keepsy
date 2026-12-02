@@ -17,7 +17,7 @@ a{color:#7A4450;text-decoration:none}
 /* 탭 (#574): 가로 탭, 아이콘 + 글자, 고른 탭은 와인색 글자와 밑줄. 좁은 폭에서는 가로로 밀어 본다 */
 .pf-tabs{display:flex;align-items:flex-end;gap:4px;min-width:0;border-bottom:1px solid #D9C5BF;overflow-x:auto;scrollbar-width:none}
 .pf-tabs::-webkit-scrollbar{display:none}
-.pf-tabs button{position:relative;display:inline-flex;align-items:center;gap:8px;flex:none;height:46px;--tab-pad:18px;padding:0 var(--tab-pad);border:0;background:transparent;font:500 14.5px 'Noto Sans KR',sans-serif;color:#8A7D78;cursor:pointer;transition:color 160ms ease}
+.pf-tabs button{position:relative;display:inline-flex;align-items:center;gap:8px;flex:none;height:46px;--tab-pad:18px;padding:0 var(--tab-pad) var(--ink-lift);border:0;background:transparent;font:500 14.5px 'Noto Sans KR',sans-serif;color:#8A7D78;cursor:pointer;transition:color 160ms ease}
 .pf-tabs button:hover{color:#4A3F3B}
 /* 탭 사이 세로 구분선 */
 .pf-tabs button+button::before{content:'';position:absolute;left:-2.5px;top:15px;bottom:15px;width:1px;background:#C9B2AB}
