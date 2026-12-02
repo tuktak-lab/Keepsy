@@ -91,7 +91,8 @@ export default function CustomerNewPage() {
 
         <section className={styles.card} aria-labelledby="basic">
           <h2 id="basic" className={styles.cardTitle}>{t('customer.new.basic')}</h2>
-          <div className={styles.grid}>
+          {/* 이름 · 휴대폰 · 성별 / 출생 연도 · 유입 경로 (#606) */}
+          <div className={styles.basicGrid}>
             <label className={styles.field}>
               <span className={styles.label}>
                 {t('customer.new.name')} <em>{t('customer.required')}</em>
@@ -116,12 +117,13 @@ export default function CustomerNewPage() {
               {fieldError('phone')}
             </label>
             <div className={styles.field}>
-              <span className={styles.label}>{t('customer.new.gender')}</span>
-              <div className={styles.segment} role="radiogroup" aria-label={t('customer.new.gender')}>
+              <span className={styles.label} id="gender-label">{t('customer.new.gender')}</span>
+              <div className={styles.radios} role="radiogroup" aria-labelledby="gender-label">
                 {([['', 'customer.new.notSelected'], ...GENDERS] as [Gender | '', MessageKey][]).map(([value, label]) => (
-                  <button key={value} type="button" role="radio" aria-checked={gender === value} onClick={() => setGender(value)}>
+                  <label key={value} className={styles.radio}>
+                    <input type="radio" name="gender" checked={gender === value} onChange={() => setGender(value)} />
                     {t(label)}
-                  </button>
+                  </label>
                 ))}
               </div>
             </div>
@@ -152,30 +154,29 @@ export default function CustomerNewPage() {
         <section className={styles.card} aria-labelledby="consent">
           <h2 id="consent" className={styles.cardTitle}>{t('customer.new.consentTitle')}</h2>
 
-          <label className={`${styles.consent} ${styles.required}`}>
-            <input type="checkbox" checked={privacy && privacyText !== null} disabled={!privacyText} onChange={(e) => setPrivacy(e.target.checked)} />
-            <span>
-              <b>
-                {privacyLabel()} <em>{t('customer.required')}</em>
-              </b>
-              <span className={styles.consentDesc}>
-                {privacyText ??
-                  (shop === undefined ? (
-                    t('customer.new.retentionLoading')
-                  ) : (
-                    <>
-                      {t('customer.new.retentionFailed')}{' '}
-                      <button type="button" className={styles.secondary} onClick={() => setShopTry((n) => n + 1)}>
-                        {t('common.retry')}
-                      </button>
-                    </>
-                  ))}
-              </span>
-            </span>
-          </label>
-          {fieldError('consents')}
-
+          {/* 필수 동의 · 선택 동의 4개 · 동의 받은 방법을 같은 2열 칸에 (폭 · 높이 · 정렬선 통일, #606) */}
           <div className={styles.consentGrid}>
+            <label className={`${styles.consent} ${styles.required}`}>
+              <input type="checkbox" checked={privacy && privacyText !== null} disabled={!privacyText} onChange={(e) => setPrivacy(e.target.checked)} />
+              <span>
+                <b>
+                  {privacyLabel()} <em>{t('customer.required')}</em>
+                </b>
+                <span className={styles.consentDesc}>
+                  {privacyText ??
+                    (shop === undefined ? (
+                      t('customer.new.retentionLoading')
+                    ) : (
+                      <>
+                        {t('customer.new.retentionFailed')}{' '}
+                        <button type="button" className={styles.secondary} onClick={() => setShopTry((n) => n + 1)}>
+                          {t('common.retry')}
+                        </button>
+                      </>
+                    ))}
+                </span>
+              </span>
+            </label>
             {OPTIONAL_CONSENTS.map(([item, label, desc]) => (
               <label key={item} className={styles.consent}>
                 <input type="checkbox" checked={consents.includes(item)} onChange={() => toggle(item)} />
@@ -185,21 +186,22 @@ export default function CustomerNewPage() {
                 </span>
               </label>
             ))}
-          </div>
-
-          <div className={styles.field}>
-            <span className={styles.label}>
-              {t('customer.new.method')} <em>{t('customer.required')}</em>
-            </span>
-            <div className={styles.segment} role="radiogroup" aria-label={t('customer.new.method')}>
-              {CONSENT_METHODS.map(([value, label]) => (
-                <button key={value} type="button" role="radio" aria-checked={method === value} onClick={() => setMethod(value)}>
-                  {t(label)}
-                </button>
-              ))}
+            <div className={styles.methodBox}>
+              <span className={styles.label} id="method-label">
+                {t('customer.new.method')} <em>{t('customer.required')}</em>
+              </span>
+              <div className={styles.radios} role="radiogroup" aria-labelledby="method-label">
+                {CONSENT_METHODS.map(([value, label]) => (
+                  <label key={value} className={styles.radio}>
+                    <input type="radio" name="consentMethod" checked={method === value} onChange={() => setMethod(value)} />
+                    {t(label)}
+                  </label>
+                ))}
+              </div>
             </div>
-            {fieldError('consentMethod')}
           </div>
+          {fieldError('consents')}
+          {fieldError('consentMethod')}
         </section>
 
         {error && (

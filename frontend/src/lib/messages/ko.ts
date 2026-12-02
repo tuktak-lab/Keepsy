@@ -509,7 +509,7 @@ export const ko = {
   'customer.new.phoneFormat': '휴대폰 번호는 010으로 시작하는 11자리입니다',
   'customer.new.needPrivacy': '개인정보 수집 · 이용 동의를 받아야 등록할 수 있어요',
   'customer.consent.privacy': '개인정보 수집 · 이용 동의',
-  'customer.consent.privacyDesc': '이름 · 휴대폰 번호와 방문 · 시술 기록을 고객 관리와 예약 안내에 씁니다. 마지막 방문 후 매장이 정한 보관 기간({years}년)이 지나면 파기합니다.',
+  'customer.consent.privacyDesc': '이름 · 휴대폰 번호와 방문 · 시술 기록을 고객 관리와 예약 안내에 씁니다.\n마지막 방문 후 매장이 정한 보관 기간({years}년)이 지나면 파기합니다.',
   'customer.retention.baseVisit': '마지막 방문',
   'customer.retention.baseResv': '마지막 예약',
   'customer.retention.baseReg': '등록일',

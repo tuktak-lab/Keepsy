@@ -3,6 +3,8 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  word-break: keep-all; /* 문장을 단어 단위로 줄바꿈 (#606) */
+  overflow-wrap: break-word;
   width: 100%;
   padding: 28px 40px 56px;
   box-sizing: border-box;
@@ -52,16 +54,29 @@
   color: var(--ink);
 }
 
-.grid {
+/* 기본 정보: 이름 · 휴대폰 · 성별 / 출생 연도 · 유입 경로 (#606) */
+.basicGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-  gap: 16px 20px;
+  /* 세 열이 카드 폭을 나눠 쓰고, 열 사이를 넓혀 입력칸이 너무 길지 않게 */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px 56px;
+}
+@media (max-width: 1000px) {
+  .basicGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+  }
+}
+@media (max-width: 600px) {
+  .basicGrid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .label {
@@ -111,41 +126,60 @@
   color: #8a2f3f;
 }
 
-/* 하나만 고르는 버튼 묶음 (성별 · 동의 방법) */
-.segment {
+/* 하나만 고르는 라디오 묶음 (성별 · 동의 받은 방법, #606). 줄 높이는 입력칸(44px)과 같게 */
+.radios {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  min-height: 44px;
+}
+
+.radio {
   display: inline-flex;
-  flex-wrap: nowrap;
-  align-self: flex-start;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 999px;
-  background: #f5ede8;
-}
-
-.segment button {
-  height: 36px;
-  padding: 0 12px var(--ink-lift);
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  color: var(--ink);
   white-space: nowrap;
-  font: inherit;
-  font-size: 13px;
-  color: var(--body);
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
 }
 
-.segment button[aria-checked='true'] {
-  background: var(--wine);
-  color: #fff;
+.radio input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--wine);
+  cursor: pointer;
+}
+
+.radio:has(input:checked) {
   font-weight: 600;
+  color: var(--wine);
 }
 
+/* 동의 카드 6칸(필수 · 선택 4 · 동의 받은 방법)을 2열로, 모든 줄 높이를 가장 긴 카드에 맞춘다 (#606) */
 .consentGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 10px;
+}
+@media (max-width: 720px) {
+  .consentGrid {
+    grid-template-columns: 1fr;
+    grid-auto-rows: auto;
+  }
+}
+
+/* 동의 받은 방법: 동의 카드와 같은 테두리 · 여백 */
+.methodBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
 }
 
 .consent {
@@ -186,6 +220,7 @@
 .consentDesc {
   display: block;
   margin-top: 2px;
+  white-space: pre-line; /* 문장 사이 줄바꿈 (#606) */
   font-size: 12.5px;
   color: var(--muted);
   line-height: 1.55;
