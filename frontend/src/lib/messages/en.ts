@@ -981,7 +981,6 @@ export const en: Record<MessageKey, string> = {
   'campaign.tpl.vars': 'Insert variable',
   'campaign.tpl.wrongVars': 'Variables that cannot be used for this purpose: {vars}',
   'campaign.tpl.chars': '{n} / {max} characters',
-  'campaign.tpl.sendWarn': 'This text is {n} bytes, so it cannot be sent as a message. Messages can be up to {max} bytes (about 1,000 Korean characters).',
   'campaign.tpl.askDelete': 'Delete this template?',
   'campaign.tpl.doDelete': 'Delete it',
   'campaign.tpl.keep': 'Keep',

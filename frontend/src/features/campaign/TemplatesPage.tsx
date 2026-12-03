@@ -5,12 +5,10 @@ import { toast } from '@/components/common/Toast';
 import { api, ApiError, type Page } from '@/lib/api';
 import {
   allowedVariables,
-  countBytes,
   countChars,
   disallowedVariables,
   MAX_BODY_CHARS,
   messageKind,
-  SEND_MAX_BYTES,
   PURPOSES,
   purposeLabel,
   type MessageKind,
@@ -148,11 +146,9 @@ export default function TemplatesPage() {
     }
   }
 
-  // 입력 상한은 글자 수(2,000자), 문자로 보낼 수 있는지는 바이트(2,000바이트)로 따로 본다 (#639).
-  // 바이트를 넘어도 저장은 되고, 발송 미리보기에서 「발송 불가」가 되므로 미리 안내만 한다
+  // 입력 상한은 글자 수(1,000자 = 발송 길이 2,000바이트 ÷ 2) (#639)
   const chars = countChars(form.body);
   const tooLong = chars > MAX_BODY_CHARS;
-  const bytes = countBytes(form.body);
   const wrongVars = disallowedVariables(form.body, form.purpose);
   const kind = messageKind(form.purpose);
 
@@ -288,11 +284,6 @@ export default function TemplatesPage() {
                       {tr('campaign.tpl.chars', { n: chars.toLocaleString(), max: MAX_BODY_CHARS.toLocaleString() })}
                     </span>
                   </div>
-                  {!tooLong && bytes > SEND_MAX_BYTES && (
-                    <span className={styles.hint} role="status">
-                      {tr('campaign.tpl.sendWarn', { n: bytes.toLocaleString(), max: SEND_MAX_BYTES.toLocaleString() })}
-                    </span>
-                  )}
                   {errors.body && <span className={styles.fieldError}>{errors.body}</span>}
                 </div>
 

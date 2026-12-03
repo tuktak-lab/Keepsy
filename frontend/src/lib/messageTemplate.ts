@@ -24,14 +24,11 @@ export const purposeLabel = (purpose: string): string => {
   return found ? t(found[1]) : purpose;
 };
 
-/** 템플릿 본문 입력 상한: 2,000자. 한글 · 영문 · 이모지 모두 한 글자 (#639) */
-export const MAX_BODY_CHARS = 2000;
-
 /**
- * 문자로 보낼 수 있는 최종 본문 길이: 2,000바이트(LMS). 발송 길이는 문자 규격이라 바이트 그대로 센다 (FR-CMP-05, CONTRACTS 2장).
- * 본문이 2,000자 이하여도 한글이 많으면(약 1,000자 넘게) 이 길이를 넘어 발송 미리보기에서 「발송 불가」가 된다 (#639)
+ * 템플릿 본문 입력 상한: 1,000자. 한글 · 영문 · 이모지 모두 한 글자 (#639).
+ * 문자 발송 길이 2,000바이트(LMS, FR-CMP-05)를 한 글자 최대 2바이트로 나눈 값이라 어떤 글자로 채워도 2,000바이트를 넘지 않는다
  */
-export const SEND_MAX_BYTES = 2000;
+export const MAX_BODY_CHARS = 1000;
 
 /** 동의 재확인만 안내, 나머지(기타 포함)는 광고 (FR-CMP-03) */
 export function messageKind(purpose: TemplatePurpose): MessageKind {
