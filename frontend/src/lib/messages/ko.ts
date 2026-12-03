@@ -983,7 +983,7 @@ export const ko = {
   'campaign.tpl.body': '본문',
   'campaign.tpl.vars': '변수 넣기',
   'campaign.tpl.wrongVars': '이 용도에서 쓸 수 없는 변수: {vars}',
-  'campaign.tpl.bytes': '{n} / {max}바이트',
+  'campaign.tpl.chars': '{n} / {max}자',
   'campaign.tpl.askDelete': '이 템플릿을 지울까요?',
   'campaign.tpl.doDelete': '지우기',
   'campaign.tpl.keep': '그대로 두기',

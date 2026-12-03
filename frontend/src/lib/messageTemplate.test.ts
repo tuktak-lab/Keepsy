@@ -1,13 +1,31 @@
 // 실행: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countBytes, disallowedVariables, messageKind } from './messageTemplate.ts';
+import { countBytes, countChars, disallowedVariables, MAX_BODY_CHARS, messageKind } from './messageTemplate.ts';
 
 test('바이트: ASCII 1, 한글 2, 줄바꿈 1', () => {
   assert.equal(countBytes('abc'), 3);
   assert.equal(countBytes('안녕'), 4);
   assert.equal(countBytes('a\r\nb'), 3);
   assert.equal(countBytes('a\nb'), 3);
+});
+
+test('글자 수 (#639): 한글 · 영문 · 이모지 모두 1자, 줄바꿈 \\r\\n도 1자', () => {
+  assert.equal(countChars('abc'), 3);
+  assert.equal(countChars('안녕'), 2);
+  assert.equal(countChars('👍'), 1); // 서로게이트 쌍이어도 한 글자
+  assert.equal(countChars('안녕👍a'), 4);
+  assert.equal(countChars('a\r\nb'), 3);
+  assert.equal(countChars(''), 0);
+});
+
+test('글자 수 경계 (#639): 1,000자까지 입력, 한도를 어떤 글자로 채워도 발송 길이 2,000바이트 이하', () => {
+  assert.equal(MAX_BODY_CHARS, 1000);
+  assert.ok(countChars('가'.repeat(1000)) <= MAX_BODY_CHARS);
+  assert.ok(countChars('가'.repeat(1001)) > MAX_BODY_CHARS);
+  assert.equal(countBytes('가'.repeat(MAX_BODY_CHARS)), 2000);
+  assert.equal(countBytes('👍'.repeat(MAX_BODY_CHARS)), 2000);
+  assert.equal(countBytes('a'.repeat(MAX_BODY_CHARS)), 1000);
 });
 
 test('메시지 종류: 동의 재확인만 안내', () => {

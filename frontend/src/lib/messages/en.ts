@@ -983,7 +983,7 @@ export const en: Record<MessageKey, string> = {
   'campaign.tpl.body': 'Body',
   'campaign.tpl.vars': 'Insert variable',
   'campaign.tpl.wrongVars': 'Variables that cannot be used for this purpose: {vars}',
-  'campaign.tpl.bytes': '{n} / {max} bytes',
+  'campaign.tpl.chars': '{n} / {max} characters',
   'campaign.tpl.askDelete': 'Delete this template?',
   'campaign.tpl.doDelete': 'Delete it',
   'campaign.tpl.keep': 'Keep',

@@ -132,12 +132,18 @@ class MessageTemplateWriteTest {
     }
 
     @Test
-    void 본문이_2000바이트를_넘으면_invalid() throws Exception {
+    void 본문이_1000자를_넘으면_invalid() throws Exception {
         write(post("/api/message-templates"), "긴 글", "가".repeat(1000), "ETC")
+                .andExpect(status().isCreated());
+        write(post("/api/message-templates"), "이모지 글", "👍".repeat(1000), "ETC")
                 .andExpect(status().isCreated());
         write(post("/api/message-templates"), "너무 긴 글", "가".repeat(1001), "ETC")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("invalid"));
+                .andExpect(jsonPath("$.error.code").value("invalid"))
+                .andExpect(jsonPath("$.error.details[0].field").value("body"));
+        // 영문도 1자씩 센다: 1,001바이트라도 1,001자면 거부
+        write(post("/api/message-templates"), "너무 긴 영문", "a".repeat(1001), "ETC")
+                .andExpect(status().isBadRequest());
     }
 
     @Test

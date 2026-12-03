@@ -24,8 +24,11 @@ export const purposeLabel = (purpose: string): string => {
   return found ? t(found[1]) : purpose;
 };
 
-/** 본문 상한 (CONTRACTS 2장 「2,000바이트 초과 메시지」) */
-export const MAX_BODY_BYTES = 2000;
+/**
+ * 템플릿 본문 입력 상한: 1,000자. 한글 · 영문 · 이모지 모두 한 글자 (#639).
+ * 문자 발송 길이 2,000바이트(LMS, FR-CMP-05)를 한 글자 최대 2바이트로 나눈 값이라 어떤 글자로 채워도 2,000바이트를 넘지 않는다
+ */
+export const MAX_BODY_CHARS = 1000;
 
 /** 동의 재확인만 안내, 나머지(기타 포함)는 광고 (FR-CMP-03) */
 export function messageKind(purpose: TemplatePurpose): MessageKind {
@@ -39,7 +42,12 @@ export function allowedVariables(purpose: TemplatePurpose): string[] {
     : ['고객명', '최근시술', '경과일', '매장명'];
 }
 
-/** ASCII 1바이트, 그 밖의 문자 2바이트, 줄바꿈은 1바이트 (서버 MessageComposer.countBytes와 같다) */
+/** 글자 수: 유니코드 코드 포인트 하나가 한 글자 (한글 · 영문 · 이모지 1자), 줄바꿈 \r\n은 \n 하나로 1자 (#639) */
+export function countChars(text: string): number {
+  return [...text.replace(/\r\n?/g, '\n')].length;
+}
+
+/** ASCII 1바이트, 그 밖의 문자 2바이트, 줄바꿈은 1바이트 (서버 MessageComposer.countBytes와 같다). 발송 길이(SMS/LMS) 계산용 */
 export function countBytes(text: string): number {
   let bytes = 0;
   for (const ch of text.replace(/\r\n?/g, '\n')) bytes += ch.codePointAt(0)! < 0x80 ? 1 : 2;
