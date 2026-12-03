@@ -104,10 +104,10 @@ export function DayOffSection() {
 
       <div>
         {/* 등록 줄과 목록 사이 얇은 구분선. 제목이 「임시 휴무일」이라 같은 문구는 다시 쓰지 않는다 (#643) */}
-        <div className="st-row" style={{ borderTop: '1px solid #F1E4E0', marginTop: 14, paddingTop: 12, justifyContent: 'flex-end' }}>
+        <div className="st-row" style={{ borderTop: '1px solid #F1E4E0', marginTop: 14, paddingTop: 12 }}>
           {month ? (
-            // 오른쪽 아래에 떠 있는 [맨 위로] 버튼과 겹치지 않게 오른쪽을 띄운다
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginRight: 56 }}>
+            // 월 이동은 목록 머리에 왼쪽 정렬로 둔다 (#643)
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
               <button type="button" className="st-btn" aria-label={t('settings.dayoff.prevMonth')} onClick={() => setMonth(shiftMonth(month.year, month.month0, -1))}>
                 ‹
               </button>
