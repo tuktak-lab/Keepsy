@@ -23,7 +23,7 @@ import {
 } from '@/lib/campaignNew';
 import { formatWon } from '@/lib/format';
 import { CATEGORY_LABEL, enabledCategories, type Category } from '@/lib/menus';
-import { purposeLabel, type TemplatePurpose } from '@/lib/messageTemplate';
+import { countChars, purposeLabel, type TemplatePurpose } from '@/lib/messageTemplate';
 import styleText from './CampaignsPage.css?inline';
 import { useIndustries } from '@/hooks/useIndustries';
 import { useStyleSheet } from '@/hooks/useStyleSheet';
@@ -517,7 +517,8 @@ function SendStep({ id }: { id: number }) {
                 {item && (
                   <div className="cp-box">
                     <span style={{ fontSize: 13 }} className="num">
-                      {item.messageType ?? tr('campaign.new.statUnsendable')} · {tr('campaign.new.bytesUnit', { n: item.bytes ?? '—' })}
+                      {item.messageType ?? tr('campaign.new.statUnsendable')} · {/* 표기는 글자 수. SMS/LMS 구분 · 발송 불가는 서버가 바이트로 정한 값(messageType) 그대로 */}
+                      {tr('campaign.new.charsUnit', { n: item.text === null ? '—' : countChars(item.text).toLocaleString() })}
                     </span>
                     {item.missingVariables.length > 0 && <span className="cp-note">{tr('campaign.new.missingVars', { vars: item.missingVariables.join(', ') })}</span>}
                     <span className="cp-note">
