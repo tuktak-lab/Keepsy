@@ -225,12 +225,21 @@ public class ReservationAppService {
             String memo,
             StaffView staff,
             List<ServiceView> services,
+            List<ActualServiceView> actualServices,
             CustomerView customer,
             Long visitId) {}
 
     public record StaffView(long id, String name) {}
 
     public record ServiceView(long serviceMenuId, String name, int price) {}
+
+    /**
+     * 실제 받은 시술 한 건 (#641, F94). 이름은 지금 메뉴 이름, 가격은 마감 때 남긴 메뉴 가격(원)이라 결제 금액과 다를 수 있다.
+     *
+     * @param price 가격을 남기기 전에 마감한 시술이면 null
+     */
+    public record ActualServiceView(
+            long serviceMenuId, String name, Integer price, StaffView staff) {}
 
     public record CustomerView(long id, String name, String serviceCaution, String healthCaution) {}
 
@@ -267,8 +276,24 @@ public class ReservationAppService {
                 menuIds.stream()
                         .map(id -> new ServiceView(id, menus.get(id).name(), menus.get(id).price()))
                         .toList(),
+                actualServices(shopId, r),
                 customer,
                 r.getVisitId());
+    }
+
+    /** 완료된 예약만 실제 받은 시술을 보인다. 그 밖의 상태면 빈 목록 (#641) */
+    private List<ActualServiceView> actualServices(long shopId, Reservation r) {
+        if (r.getStatus() != ReservationStatus.COMPLETED) {
+            return List.of();
+        }
+        return refs.actualServices(shopId, r.getId()).stream()
+                .map(a ->
+                        new ActualServiceView(
+                                a.serviceMenuId(),
+                                a.name(),
+                                a.price(),
+                                new StaffView(a.staffId(), a.staffName())))
+                .toList();
     }
 
     /**

@@ -36,6 +36,9 @@ public class VisitService {
     /** 가져온 방문이면 null (메뉴 미상) */
     private Long serviceMenuId;
 
+    /** 마감 · 방문 수정 때의 메뉴 가격(원). 이 칸이 생기기 전 시술 · 가져온 방문이면 null (#641, F94) */
+    private Integer price;
+
     // ponytail: 카테고리는 CONTRACTS 3장 「시술 카테고리」 enum 이름 문자열. 공용 enum이 생기면 그 타입으로 바꾼다
     private String category;
 
@@ -53,6 +56,7 @@ public class VisitService {
             Long shopId,
             Long reservationId,
             Long serviceMenuId,
+            Integer price,
             String category,
             Long staffId,
             boolean cycleExcluded) {
@@ -60,6 +64,7 @@ public class VisitService {
         this.shopId = shopId;
         this.reservationId = reservationId;
         this.serviceMenuId = serviceMenuId;
+        this.price = price;
         this.category = category;
         this.staffId = staffId;
         this.cycleExcluded = cycleExcluded;
@@ -70,7 +75,7 @@ public class VisitService {
         this.attributedMessageId = messageId;
     }
 
-    /** 방문 수정: 메뉴는 그대로 두고 담당 스탭 · 주기 계산 제외만 바꾼다 (귀속 유지, F25) */
+    /** 방문 수정: 메뉴 · 가격은 그대로 두고 담당 스탭 · 주기 계산 제외만 바꾼다 (귀속 유지, F25 · F94) */
     void edit(long staffId, boolean cycleExcluded) {
         this.staffId = staffId;
         this.cycleExcluded = cycleExcluded;

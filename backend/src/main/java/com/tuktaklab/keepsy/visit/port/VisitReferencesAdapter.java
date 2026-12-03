@@ -99,16 +99,18 @@ class VisitReferencesAdapter implements VisitReferences {
     }
 
     @Override
-    public Map<Long, String> menuCategories(long shopId, Collection<Long> serviceMenuIds) {
-        Map<Long, String> result = new HashMap<>();
+    public Map<Long, Menu> menus(long shopId, Collection<Long> serviceMenuIds) {
+        Map<Long, Menu> result = new HashMap<>();
         if (serviceMenuIds.isEmpty()) {
             return result;
         }
         jdbc.query(
-                "SELECT id, category FROM service_menu WHERE shop_id = :shopId AND id IN (:ids)",
+                "SELECT id, category, price FROM service_menu WHERE shop_id = :shopId AND id IN (:ids)",
                 Map.of("shopId", shopId, "ids", serviceMenuIds),
                 rs -> {
-                    result.put(rs.getLong("id"), rs.getString("category"));
+                    result.put(
+                            rs.getLong("id"),
+                            new Menu(rs.getString("category"), rs.getInt("price")));
                 });
         return result;
     }

@@ -72,7 +72,7 @@ public class Visit {
                 || services.stream().anyMatch(s -> s.getCategory().equals(category))) {
             return false;
         }
-        services.add(new VisitService(this, shopId, null, null, category, null, false));
+        services.add(new VisitService(this, shopId, null, null, null, category, null, false));
         return true;
     }
 
@@ -95,6 +95,7 @@ public class Visit {
                                 shopId,
                                 reservationId,
                                 a.serviceMenuId(),
+                                a.price(),
                                 a.category(),
                                 a.staffId(),
                                 a.cycleExcluded())));
@@ -125,6 +126,7 @@ public class Visit {
                                 shopId,
                                 newReservationId,
                                 a.serviceMenuId(),
+                                a.price(),
                                 a.category(),
                                 a.staffId(),
                                 a.cycleExcluded()));
@@ -134,7 +136,7 @@ public class Visit {
         services.addAll(added);
     }
 
-    /** 실제 시술 한 건: 메뉴, 그 메뉴의 시술 카테고리, 시술 담당 스탭, 이번 주기 계산 제외 (A13, FR-VIS-05) */
+    /** 실제 시술 한 건: 메뉴, 그 메뉴의 지금 가격(원, F94), 시술 카테고리, 시술 담당 스탭, 이번 주기 계산 제외 (A13, FR-VIS-05) */
     public record ActualService(
-            long serviceMenuId, String category, long staffId, boolean cycleExcluded) {}
+            long serviceMenuId, int price, String category, long staffId, boolean cycleExcluded) {}
 }

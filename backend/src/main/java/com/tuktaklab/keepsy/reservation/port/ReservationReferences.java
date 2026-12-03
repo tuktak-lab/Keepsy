@@ -50,6 +50,9 @@ public interface ReservationReferences {
     /** 예약 상세에 보일 메뉴 이름 · 지금 가격. 다른 매장 · 없는 메뉴는 결과에서 빠진다 */
     Map<Long, MenuSummary> menuSummaries(long shopId, Collection<Long> serviceMenuIds);
 
+    /** 이 예약으로 마감한 실제 시술(방문 시술 중 이 예약의 것), 기록 순서 (#641, F94). 메뉴 이름 · 스탭 이름은 지금 값, 가격은 마감 때 남긴 값 */
+    List<ActualServiceSummary> actualServices(long shopId, long reservationId);
+
     /** 예약 상세에 보일 고객 이름 · 주의사항 (FR-CUS-05). 삭제된 고객도 돌려준다 (이름 null, C12) */
     Optional<CustomerSummary> customerSummary(long shopId, long customerId);
 
@@ -58,6 +61,12 @@ public interface ReservationReferences {
     record CustomerState(boolean restricted, String restrictReason) {}
 
     record MenuSummary(String name, int price) {}
+
+    /**
+     * @param price 마감 때 남긴 메뉴 가격(원). 남기기 전에 마감한 시술이면 null
+     */
+    record ActualServiceSummary(
+            long serviceMenuId, String name, Integer price, long staffId, String staffName) {}
 
     record CustomerSummary(String name, String serviceCaution, String healthCaution) {}
 }

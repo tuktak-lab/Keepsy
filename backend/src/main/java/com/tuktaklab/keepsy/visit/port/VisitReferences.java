@@ -24,8 +24,11 @@ public interface VisitReferences {
     void completeReservation(
             long shopId, long reservationId, long visitId, boolean confirmServices);
 
-    /** 그 매장 메뉴의 시술 카테고리. 다른 매장 · 없는 메뉴는 결과에서 빠진다 */
-    Map<Long, String> menuCategories(long shopId, Collection<Long> serviceMenuIds);
+    /** 그 매장 메뉴의 시술 카테고리 · 지금 가격. 다른 매장 · 없는 메뉴는 결과에서 빠진다 */
+    Map<Long, Menu> menus(long shopId, Collection<Long> serviceMenuIds);
+
+    /** 메뉴의 시술 카테고리와 지금 가격(원). 마감 때 시술마다 가격을 남긴다 (F94) */
+    record Menu(String category, int price) {}
 
     /**
      * 고객 행을 트랜잭션 끝까지 잠근다. 같은 고객 · 같은 날 방문이 동시에 두 건 생기지 않게 하고 (C6), 고객 삭제와 메모 추가의 차례를 정한다 (F61).
