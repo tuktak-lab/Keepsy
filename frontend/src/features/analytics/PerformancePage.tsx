@@ -3,7 +3,7 @@ import { AppLink } from '@/components/common/AppLink';
 import { PinGate } from '@/components/common/PinGate';
 import { CountUp } from '@/components/common/CountUp';
 import { ApiError, api } from '@/lib/api';
-import { PERIODS, periodQuery, revenueParts, revisitDelta, revisitRate, shareOf, type Funnel, type Period, type RevenuePart, type StaffAnalytics, type StaffRow } from '@/lib/analytics';
+import { PERIODS, jointTotal, periodQuery, revenueParts, revisitDelta, revisitRate, shareOf, type Funnel, type JointPayment, type Period, type RevenuePart, type StaffAnalytics, type StaffRow } from '@/lib/analytics';
 import { rateText } from '@/lib/campaignResult';
 import { formatDateTime } from '@/lib/format';
 import { CATEGORY_LABEL, type Category } from '@/lib/menus';
@@ -108,7 +108,7 @@ function Body() {
 
       {/* 탭 줄: 왼쪽 탭(직원별 탭이면 그 오른쪽에 직원 고르기), 오른쪽 기간 버튼(직접 지정이면 그 왼쪽에 날짜). 좁은 폭에서는 기간이 탭 위 줄로 올라간다 */}
       <div className="pf-tabbar">
-        <div className="pf-tabbar-left">
+        <div className="pf-tabbar-left" data-guide="analytics-staff-tabs">
         <div className="pf-tabs" role="tablist" aria-label={t('analytics.tab.label')}>
           {TABS.map(([id, label, icon]) => (
             <button key={id} type="button" role="tab" id={`pf-tab-${id}`} aria-selected={tab === id} aria-controls={`pf-panel-${id}`} onClick={() => pick(id)}>
@@ -213,6 +213,8 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
   const [reload, setReload] = useState(0);
   const [grown, setGrown] = useState(false);
   const [hover, setHover] = useState('');
+  // 「함께 한 시술」 금액을 누르면 그 직원의 공동 시술 결제 목록 창 (#612)
+  const [jointOf, setJointOf] = useState<StaffRow | null>(null);
 
   useEffect(() => {
     let r2 = 0;
@@ -275,20 +277,37 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
       {s.status !== 'ACTIVE' ? <span className="pf-tag pf-tag-off">{t('analytics.staff.deleted')}</span> : null}
     </>
   );
+  // 「함께 한 시술」 금액: 공동 시술이 있으면 눌러서 결제 목록 창을 연다 (#612). 0건이면 누를 수 없는 그냥 글자
+  const jointLink = (s: StaffRow | undefined, content: ReactNode, className = '') =>
+    s && (s.jointPaymentCount ?? 0) > 0 ? (
+      <button type="button" className={`pf-joint-btn ${className}`} aria-haspopup="dialog" title={t('analytics.joint.open')} onClick={() => setJointOf(s)}>
+        {content}
+      </button>
+    ) : className ? (
+      <span className={className}>{content}</span>
+    ) : (
+      // 요약 카드 금액은 감싸지 않는다 (.pf-kpi span 제목 스타일이 걸리지 않게)
+      content
+    );
 
-  const cards: [string, number, string][] = [
-    [t('analytics.staff.total'), d.revenue, `${d.from} ~ ${d.to}`],
+  // [이름, 금액, 아래 줄, 누르면 결제 목록을 여는 직원, 사용 가이드 대상]
+  const cards: [string, number, string, StaffRow | undefined, string | undefined][] = [
+    [t('analytics.staff.total'), d.revenue, `${d.from} ~ ${d.to}`, undefined, undefined],
     // 고른 직원 한 명의 매출: 혼자 담당한 결제의 합, 그리고 다른 직원과 함께 한 시술 결제의 전액 (나누지 않는다, 직원끼리 더하지 않는다)
-    [t('analytics.staff.pickedRevenue', { name: picked?.name ?? '' }), picked?.revenue ?? 0, pctText(shareOf(picked?.revenue ?? 0, d.revenue))],
-    [t('analytics.staff.pickedJoint', { name: picked?.name ?? '' }), picked?.jointRevenue ?? 0, t('analytics.staff.pickedJointSub', { n: picked?.jointPaymentCount ?? 0 })],
-    [t('analytics.staff.joint'), d.jointRevenue, pctText(shareOf(d.jointRevenue, d.revenue))],
+    [t('analytics.staff.pickedRevenue', { name: picked?.name ?? '' }), picked?.revenue ?? 0, pctText(shareOf(picked?.revenue ?? 0, d.revenue)), undefined, undefined],
+    [t('analytics.staff.pickedJoint', { name: picked?.name ?? '' }), picked?.jointRevenue ?? 0, t('analytics.staff.pickedJointSub', { n: picked?.jointPaymentCount ?? 0 }), picked, 'analytics-staff-joint'],
+    [t('analytics.staff.joint'), d.jointRevenue, pctText(shareOf(d.jointRevenue, d.revenue)), undefined, 'analytics-staff-shared'],
   ];
 
   return (
     <div className="pf-tabbody">
-      <section className="pf-kpis pf-card" aria-label={t('analytics.staff.summary')}>
-        {cards.map(([label, amount, sub]) => (
-          <div className="pf-kpi" key={label}><span>{label}</span><b className="num"><CountUp value={amount} format={formatWon} /></b><em className="num">{sub}</em></div>
+      <section className="pf-kpis pf-card" aria-label={t('analytics.staff.summary')} data-guide="analytics-staff-kpis">
+        {cards.map(([label, amount, sub, opens, guide]) => (
+          <div className="pf-kpi" key={label} data-guide={guide}>
+            <span>{label}</span>
+            <b className="num">{opens ? jointLink(opens, <CountUp value={amount} format={formatWon} />) : <CountUp value={amount} format={formatWon} />}</b>
+            <em className="num">{sub}</em>
+          </div>
         ))}
       </section>
 
@@ -297,19 +316,19 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
       ) : (
         <>
           <div className="pf-two">
-            <section className="pf-card" aria-label={t('analytics.staff.compare')}>
+            <section className="pf-card" aria-label={t('analytics.staff.compare')} data-guide="analytics-staff-compare">
               <div>
                 <h2>{t('analytics.staff.compare')}</h2>
                 <span className="pf-note">{t('analytics.staff.compareNote')}</span>
               </div>
               <div>
                 {d.staff.map((s) => (
-                  <div className={`pf-frow${dim(s) ? ' pf-dim' : ''}`} key={s.id} style={{ gridTemplateColumns: '110px 1fr 110px' }} onMouseEnter={() => setHover('c' + s.id)} onMouseLeave={() => setHover('')}>
+                  <div className={`pf-frow pf-cmp-row${dim(s) ? ' pf-dim' : ''}`} key={s.id} onMouseEnter={() => setHover('c' + s.id)} onMouseLeave={() => setHover('')}>
                     <span className="pf-staff-name">{s.name}</span>
                     <Bar w={maxRevenue ? (s.revenue / maxRevenue) * 100 : 0} color={STAFF_COLOR} grown={grown} show={hover === 'c' + s.id} tip={<>{s.name} <b>{formatWon(s.revenue)}</b></>} />
                     <span style={{ textAlign: 'right' }}>
                       <b className="num">{formatWon(s.revenue)}</b>
-                      {s.jointRevenue ? <span className="num pf-note pf-joint-line">{t('analytics.staff.compareJoint', { amount: formatWon(s.jointRevenue) })}</span> : null}
+                      {s.jointRevenue ? jointLink(s, t('analytics.staff.compareJoint', { amount: formatWon(s.jointRevenue) }), 'num pf-note pf-joint-line') : null}
                     </span>
                   </div>
                 ))}
@@ -339,7 +358,7 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
             </section>
           </div>
 
-          <section className="pf-card" aria-label={t('analytics.staff.detail')}>
+          <section className="pf-card" aria-label={t('analytics.staff.detail')} data-guide="analytics-staff-detail">
             <h2>{t('analytics.staff.detail')}</h2>
             <div style={{ overflowX: 'auto' }}>
               <table className="pf-tbl">
@@ -363,7 +382,7 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
                       <td>{nameCell(s)}</td>
                       <td className="num">{formatWon(s.revenue)}</td>
                       <td className="num">{pctText(shareOf(s.revenue, d.revenue))}</td>
-                      <td className="num">{s.jointRevenue ? t('analytics.staff.jointCell', { amount: formatWon(s.jointRevenue), n: s.jointPaymentCount ?? 0 }) : '-'}</td>
+                      <td className="num">{s.jointRevenue ? jointLink(s, t('analytics.staff.jointCell', { amount: formatWon(s.jointRevenue), n: s.jointPaymentCount ?? 0 })) : '-'}</td>
                       <td className="num">{t('analytics.staff.cases', { n: s.serviceCount })}</td>
                       <td className="num">{t('analytics.staff.cases', { n: s.visitCount })}</td>
                       <td className="num">{t('common.persons', { n: s.customerCount })}</td>
@@ -382,13 +401,85 @@ function StaffTab(props: { query: string | null; refresh: number; pick: number |
                 <li>{t('analytics.staff.note3')}</li>
                 <li>{t('analytics.staff.note4')}</li>
                 <li>{t('analytics.staff.revisitNote1', { days: d.observationDays ?? 60 })}</li>
-                <li>{t('analytics.staff.revisitNote2', { days: d.observationDays ?? 60, from: d.previousFrom ?? '-', to: d.previousTo ?? '-' })}</li>
+                <li>{t('analytics.staff.revisitNote2', { days: d.observationDays ?? 60 })}</li>
                 <li>{t('analytics.staff.revisitNote3')}</li>
               </ul>
             </div>
           </section>
         </>
       )}
+      {jointOf ? <JointPaymentsDialog key={`${jointOf.id}#${key}`} staff={jointOf} query={query} from={d.from} to={d.to} onClose={() => setJointOf(null)} /> : null}
+    </div>
+  );
+}
+
+// 「함께 한 시술」 결제 목록 창 (#612, API #611). 예약 캘린더의 겹친 예약 「+N건」 창(OverlapDialog)과 같은 모양:
+// 바깥을 누르거나 Esc · 닫기로 닫히고, 행을 누르면 예약 상세로. 금액은 나누지 않은 결제 전액이고, 합계는 화면의 「함께 한 시술」과 같다
+function JointPaymentsDialog(props: { staff: StaffRow; query: string; from: string; to: string; onClose: () => void }) {
+  const { staff, query, onClose } = props;
+  const [res, setRes] = useState<{ list?: JointPayment[]; error?: string } | null>(null);
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api<JointPayment[]>(`/api/analytics/staff/${staff.id}/joint-payments?${query}`, { silent: true })
+      .then((list) => !cancelled && setRes({ list }))
+      .catch((err) => !cancelled && setRes({ error: errorText(err) }));
+    return () => { cancelled = true; };
+  }, [staff.id, query, reload]);
+
+  const list = res?.list;
+  const customerOf = (p: JointPayment) =>
+    p.customerDeleted ? t('campaign.list.deletedCustomer') : p.customerId === null ? t('analytics.joint.noCustomer') : p.customerName ?? t('reservation.noName');
+
+  return (
+    <div className="pf-jp-bg" onClick={onClose}>
+      <div className="pf-jp-modal" role="dialog" aria-modal="true" aria-labelledby="pf-jp-title" onClick={(e) => e.stopPropagation()}>
+        <div className="pf-jp-head">
+          <div>
+            <h2 id="pf-jp-title">{t('analytics.joint.title', { name: staff.name })}</h2>
+            <span className="pf-note num">
+              {props.from} ~ {props.to}
+              {list ? ` · ${t('analytics.joint.summary', { n: list.length, amount: formatWon(jointTotal(list)) })}` : ''}
+            </span>
+          </div>
+          <button type="button" className="btn btn-sm pf-jp-close" onClick={onClose} autoFocus>
+            {t('common.close')}
+          </button>
+        </div>
+        <div className="pf-jp-list">
+          {res?.error ? (
+            <p className="pf-note" role="alert">
+              {t('prediction.loadFailed', { reason: res.error })}{' '}
+              <button type="button" className="btn btn-sm" onClick={() => (setRes(null), setReload((n) => n + 1))}>{t('common.retry')}</button>
+            </p>
+          ) : !list ? (
+            <p className="pf-note">{t('common.loading')}</p>
+          ) : list.length === 0 ? (
+            <p className="pf-note">{t('analytics.joint.empty')}</p>
+          ) : (
+            list.map((p) => (
+              <AppLink key={p.id} href={`/reservations/detail?id=${p.reservationId}`} className="pf-jp-row">
+                <span className="pf-jp-time num">{formatDateTime(p.paidAt)}</span>
+                <span className="pf-jp-main">
+                  <b>{customerOf(p)}</b>
+                  <span className="pf-note">{p.staff.map((s) => s.name).join(' · ')}</span>
+                </span>
+                <b className="pf-jp-amount num">{formatWon(p.amount)}</b>
+              </AppLink>
+            ))
+          )}
+        </div>
+        <p className="pf-jp-foot pf-note">{t('analytics.joint.note')}</p>
+      </div>
     </div>
   );
 }

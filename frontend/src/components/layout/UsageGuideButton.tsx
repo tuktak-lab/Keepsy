@@ -7,7 +7,7 @@ import 'driver.js/dist/driver.css';
 import '@/styles/usageGuide.css';
 import { t } from '@/lib/i18n';
 import { activeMenu } from '@/lib/shellNav';
-import { availableSteps, guideSelector } from '@/lib/usageGuide';
+import { availableSteps, currentTab, guideSelector } from '@/lib/usageGuide';
 
 // 상단바 [사용 가이드] (#468). 누를 때만 지금 탭의 안내를 Driver.js로 띄운다 (자동 실행 · 진행 저장 없음).
 // 안내형이라 강조한 버튼과 배경을 누를 수 없고(disableActiveInteraction · 오버레이 클릭 무시), 화면을 옮기면 끝낸다.
@@ -17,6 +17,16 @@ function visible(target: string): boolean {
   const el = document.querySelector<HTMLElement>(guideSelector(target));
   return !!el && el.getClientRects().length > 0;
 }
+
+/** 다른 탭의 단계로 가기 전에 그 탭을 연다. 화면(성과 분석)은 hashchange로 탭을 바꾼다. 방문 기록은 늘리지 않는다 */
+function openTab(tab: string | undefined) {
+  if (!tab || currentTab(window.location.hash) === tab) return;
+  window.history.replaceState(null, '', tab);
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+}
+
+// 탭을 바꾼 뒤 그 탭 내용(API 응답)이 그려질 때까지 기다리는 최대 시간. 끝내 없으면 그 단계는 건너뛴다
+const WAIT_MS = 4000;
 
 export function UsageGuideButton() {
   const pathname = usePathname();
@@ -34,8 +44,21 @@ export function UsageGuideButton() {
     tour.current?.destroy();
     // DOM을 쓰는 라이브러리라 누른 뒤에 클라이언트에서만 불러온다 (정적 빌드, ARCHITECTURE 3장)
     const { driver } = await import('driver.js');
-    const steps = availableSteps(activeMenu(pathname), visible);
+    const steps = availableSteps(activeMenu(pathname), visible, currentTab(window.location.hash));
+    // 다음 · 이전으로 갈 단계가 다른 탭이면 먼저 그 탭을 연다 (성과 분석: 전체 매출 → 직원별 성과)
+    const go = (dir: 1 | -1) => {
+      const next = steps[(d.getActiveIndex() ?? 0) + dir];
+      if (!next) return d.destroy();
+      openTab(next.tab);
+      if (dir === 1) d.moveNext();
+      else d.movePrevious();
+    };
+    openTab(steps[0]?.tab);
     const d = driver({
+      waitForElement: WAIT_MS,
+      skipMissingElement: true,
+      onNextClick: () => go(1),
+      onPrevClick: () => go(-1),
       overlayOpacity: 0.5,
       stagePadding: 6,
       stageRadius: 14,
