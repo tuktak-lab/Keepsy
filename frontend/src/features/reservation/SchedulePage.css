@@ -104,13 +104,13 @@ a{color:#7A4450;text-decoration:none}
 .grid{position:relative}
 .g-head{display:flex;position:sticky;top:0;z-index:3;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid #F0E6E6}
 .axis-sp{flex:none;width:52px}
-.col-h{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0 10px;border:0;border-left:1px solid #F3EAEA;background:transparent;cursor:pointer;font-family:inherit;color:#221D1B;transition:background .15s}
+.col-h{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 6px;border:0;border-left:1px solid #F3EAEA;background:transparent;cursor:pointer;font-family:inherit;color:#221D1B;transition:background .15s}
 .col-h:hover{background:#FBF6F6}
 .col-h.static{cursor:default;flex-direction:row;justify-content:center;gap:8px;font-size:14px}
 .col-h.static:hover{background:transparent}
 .col-h.static .num{font-size:12.5px;color:#6B605B}
 .ch-w{font-size:12.5px;font-weight:500;color:#6B605B}
-.ch-d{display:inline-flex;align-items:center;justify-content:center;min-width:56px;height:28px;padding:0 8px;box-sizing:border-box;border-radius:999px;font-size:15px;font-weight:600;color:#221D1B}
+.ch-d{display:inline-flex;align-items:center;justify-content:center;min-width:56px;height:24px;padding:0 8px;box-sizing:border-box;border-radius:999px;font-size:15px;font-weight:600;color:#221D1B}
 /* 오늘 날짜만 강조 (#617). 고른 날은 미니 달력에서 표시 */
 
 .col-h.today .ch-d{background:#F7E3E8;color:#8F4A5C}
