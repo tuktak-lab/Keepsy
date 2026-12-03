@@ -30,6 +30,8 @@ export function canOpen(s: Session | null, feature: string): boolean {
 
 let current: Session | null = null;
 let loading: Promise<Session | null> | null = null;
+/** 마지막으로 출발한 세션 읽기의 순번. 이보다 먼저 출발한 응답은 늦게 도착해도 반영하지 않는다 (#680) */
+let latest = 0;
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 /** 마지막 세션 읽기가 실패했는지 (500 · 네트워크 등, #489). 다시 읽어 성공하거나 로그아웃하면 false */
 let failed = false;
@@ -52,32 +54,43 @@ function set(next: Session | null): void {
 function scheduleExpiryCheck(s: Session | null): void {
   clearTimeout(expiryTimer);
   if (!s?.pinExpiresAt) return;
-  expiryTimer = setTimeout(() => void refreshSession(), expiryDelay(s.pinExpiresAt, Date.now()));
+  expiryTimer = setTimeout(() => void refreshSession({ fresh: true }), expiryDelay(s.pinExpiresAt, Date.now()));
 }
 
-/** 서버에서 세션을 다시 읽는다. 로그인이 안 됐으면 api.ts 규칙대로 /login으로 가고 null */
-export function refreshSession(): Promise<Session | null> {
-  loading ??= api<Session>('/api/session')
+/**
+ * 서버에서 세션을 다시 읽는다. 로그인이 안 됐으면 api.ts 규칙대로 /login으로 가고 null.
+ *
+ * 기본은 진행 중인 읽기가 있으면 그 결과를 같이 받는다 (화면 여러 곳이 처음 읽을 때 한 번만 보낸다).
+ * 근무자 · PIN 인증 · 잠금 설정을 바꾼 뒤에는 `fresh`로 새로 읽는다. 바꾸기 전에 출발한 읽기의 응답(바꾸기 전 상태)을
+ * 받으면 잠금 · 전환 뒤에도 이전 PIN 표시와 열어 둔 전체 연락처가 남기 때문이다 (#680). 늦게 도착한 먼저 출발한 응답은 버린다.
+ */
+export function refreshSession(options?: { fresh?: boolean }): Promise<Session | null> {
+  if (loading && !options?.fresh) return loading;
+  const seq = ++latest;
+  const request: Promise<Session | null> = api<Session>('/api/session')
     .then((s) => {
+      if (seq !== latest) return loading ?? current; // 더 나중에 출발한 읽기가 있다: 그 결과를 따른다
       set(s);
       return s;
     })
     .catch(() => {
+      if (seq !== latest) return loading ?? current;
       // 지금 값은 그대로 두고 실패만 알린다. 화면은 useSessionFailed()로 「다시 시도」를 보여 준다
       failed = true;
       notify();
       return null;
     })
     .finally(() => {
-      loading = null;
+      if (loading === request) loading = null;
     });
-  return loading;
+  loading = request;
+  return request;
 }
 
 /** 잠긴 기능 PIN 인증 (POST /api/session/pin). 실패하면 ApiError를 던진다 (pin_invalid · pin_locked · invalid) */
 export async function authenticatePin(pin: string): Promise<void> {
   await api('/api/session/pin', { method: 'POST', body: { pin }, silent: true });
-  await refreshSession();
+  await refreshSession({ fresh: true });
 }
 
 /** [연장]: PIN 재입력 없이 지금부터 10분으로 (PUT /api/session/pin, F82).
@@ -88,7 +101,7 @@ export async function extendPin(): Promise<void> {
   } catch {
     // 오류 안내 · PIN 입력 창은 api.ts가 했다. 취소했으면 만료된 표시를 내리려고 아래에서 다시 읽는다
   }
-  await refreshSession();
+  await refreshSession({ fresh: true });
 }
 
 /** [잠금]: PIN 인증만 해제하고 현재 근무자는 그대로 둔다 */
@@ -98,7 +111,7 @@ export async function lockPin(): Promise<void> {
   } catch {
     return; // 오류 안내는 api.ts가 했다
   }
-  await refreshSession();
+  await refreshSession({ fresh: true });
 }
 
 /** 로그아웃: 근무자 · PIN 인증도 함께 해제된다 (FR-ACC-02 · 10). 실패해도 던지지 않는다 (오류 안내는 api.ts) */
@@ -107,6 +120,9 @@ export async function logout(): Promise<void> {
   loggingOut = true;
   try {
     await api('/api/session', { method: 'DELETE' });
+    // 로그아웃 전에 출발한 읽기가 늦게 도착해도 세션을 되살리지 않게 한다 (#680)
+    latest++;
+    loading = null;
     set(null);
     navigate('/login');
   } catch {

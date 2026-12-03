@@ -37,7 +37,7 @@ export default function ShiftPage() {
       const body: WorkerRequest = { pin };
       // 오류(pin_invalid · pin_locked 등)는 전역 토스트 대신 폼 안에 보여 준다 (silent)
       await api<WorkerResponse>('/api/session/worker', { method: 'PUT', body, silent: true });
-      await refreshSession(); // 상단 근무자 표시를 맞춘다 (lib/session.ts)
+      await refreshSession({ fresh: true }); // 상단 근무자 표시를 맞춘다. 전환 전에 출발한 읽기를 받지 않게 새로 읽는다 (lib/session.ts, #680)
       router.replace('/dashboard');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('common.pin.tryLater'));

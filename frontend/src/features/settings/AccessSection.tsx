@@ -31,7 +31,7 @@ export function FeatureLockSection() {
     setError('');
     try {
       await api('/api/feature-locks', { method: 'PUT', body: { features: changes }, silent: true });
-      await refreshSession();
+      await refreshSession({ fresh: true });
       toast(t('settings.lock.savedToast', { label, access: ACCESS_LABEL[access] }));
     } catch (err) {
       setError(errorText(err));
