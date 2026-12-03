@@ -28,7 +28,7 @@ const MAX_BYTES = 10 * 1024 * 1024;
  */
 const shown = (e: React.SyntheticEvent<HTMLImageElement>) => e.currentTarget.classList.remove('kp-img-wait');
 
-export function HistoryTab(props: { customerId: number; photoAgreed: boolean | null }) {
+export function HistoryTab(props: { customerId: number; photoAgreed: boolean | null; onChanged: () => void }) {
   const [actionError, setActionError] = useState('');
   const [gallery, setGallery] = useState(false);
   const [uploading, setUploading] = useState<number | null>(null);
@@ -107,6 +107,7 @@ export function HistoryTab(props: { customerId: number; photoAgreed: boolean | n
       await api(`/api/visits/${v.visitId}`, { method: 'DELETE', silent: true });
       toast(t('visit.delete.done'));
       await load(Math.ceil(visits.length / PAGE) || 1);
+      props.onChanged(); // 상위 고객 상세의 방문 요약도 다시 읽는다 (#678)
       if (payments !== null) await loadPayments();
     } catch (err) {
       setActionError(errorText(err));
@@ -186,7 +187,10 @@ export function HistoryTab(props: { customerId: number; photoAgreed: boolean | n
                   initial={visitRows(v.services, v.imported) ?? []}
                   onDone={(changed) => {
                     setEditing(null);
-                    if (changed) load(Math.ceil(visits.length / PAGE) || 1);
+                    if (changed) {
+                      load(Math.ceil(visits.length / PAGE) || 1);
+                      props.onChanged(); // 상위 고객 상세의 방문 요약도 다시 읽는다 (#678)
+                    }
                   }}
                 />
               ) : (
