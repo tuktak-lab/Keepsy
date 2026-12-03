@@ -3,7 +3,6 @@ import { PinGate } from '@/components/common/PinGate';
 import { useStyleSheet } from '@/hooks/useStyleSheet';
 import { canOpen, useSession } from '@/lib/session';
 import { FeatureLockSection, OwnerPinSection } from './AccessSection';
-import { ChangeLogSection } from './ChangeLogSection';
 import { DayOffSection, StaffRegularOffSection } from './DayOffSection';
 import { MenuSection } from './MenuSection';
 import { SettingsSections } from './SettingsSections';
@@ -20,12 +19,12 @@ import type { MessageKey } from '@/lib/messages/ko';
 // - 고객 관리: 예측 상태 기준, 발송 설정, 개인정보 보관 기간
 // - 스탭 관리: 스탭 등록 · 수정 · PIN, 스탭 정기 휴무 요일, 원장 PIN 재설정
 // - 권한 관리: 기능별 공용/PIN
-// - 변경 이력: 누가 어떤 데이터를 바꿨는지 변경 전후 (#577, 읽기 전용)
+// (「변경 이력」 탭은 #624에서 뺐다. 예전 주소 #st-change-log는 모르는 구역이라 첫 탭이 열린다)
 // 원장 PIN 재설정(FR-ACC-09)은 원장 PIN을 잊었을 때 쓰므로 PinGate 바깥에 둔다 (매장 세션이면 되는 API, PUT /api/owner-pin).
 // 그래서 잠겨 있을 때는 PIN 입력 아래에 보이고, 열려 있을 때는 「스탭 관리」 탭 안에 보인다.
 // 다른 화면 · 기능 검색의 `/settings#st-…` 주소는 그 구역이 있는 탭을 열고 그 구역으로 내려간다.
 
-type Tab = 'shop' | 'menu' | 'customer' | 'staff' | 'access' | 'changeLog';
+type Tab = 'shop' | 'menu' | 'customer' | 'staff' | 'access';
 
 const TABS: [Tab, MessageKey][] = [
   ['shop', 'settings.tab.shop'],
@@ -33,7 +32,6 @@ const TABS: [Tab, MessageKey][] = [
   ['customer', 'settings.tab.customer'],
   ['staff', 'settings.tab.staff'],
   ['access', 'settings.tab.access'],
-  ['changeLog', 'settings.tab.changeLog'],
 ];
 
 /** 구역 id → 그 구역이 있는 탭 (주소의 #st-… 처리) */
@@ -48,7 +46,6 @@ const TAB_OF: Record<string, Tab> = {
   'st-regular': 'staff',
   'st-owner-pin': 'staff',
   'st-lock': 'access',
-  'st-change-log': 'changeLog',
 };
 
 function tabOfHash(hash: string): Tab | null {
@@ -126,7 +123,6 @@ export default function SettingsPage() {
               </>
             ) : null}
             {tab === 'access' ? <FeatureLockSection /> : null}
-            {tab === 'changeLog' ? <ChangeLogSection /> : null}
           </div>
         </div>
       </PinGate>
