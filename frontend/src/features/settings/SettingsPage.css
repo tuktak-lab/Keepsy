@@ -216,8 +216,9 @@ html:has(.st-wrap){scroll-behavior:smooth}
 /* 왼쪽 마지막 안내(업종)가 오른쪽 영업시간 안내와 같은 높이에서 끝나게: 두 열을 같은 높이로 늘리고 왼쪽 업종 묶음을 아래로 붙인다 */
 .st-shop-col:first-child>:nth-last-child(2){margin-top:auto}
 /* 카테고리 묶음 상자: 인사이트 카드와 같은 유리 테두리(그림자 없음). 제목 줄(카테고리 · 기본값)과 아래 메뉴 줄 모두 같은 옅은 분홍 */
-.st-catbox{padding:0 0 10px;overflow:hidden;border-radius:18px;background:#F5EAEA;border:1px solid var(--glass-border);box-shadow:0 0 0 1px var(--glass-edge)}
-.st-catbox .st-cat{padding:12px 14px 8px;background:linear-gradient(180deg,rgba(247,236,236,.95),rgba(243,230,231,.85));border-bottom:1px solid rgba(122,68,80,.14)}
+/* 시술 메뉴 카테고리 박스 (#648): 유리 효과(반투명 흰 테두리 · 그라디언트) · 그림자 없이 은은한 분홍 단색 + 얇은 테두리 */
+.st-catbox{padding:0 0 10px;overflow:hidden;border-radius:18px;background:#FBF3F2;border:1px solid #EFDCD8;box-shadow:none}
+.st-catbox .st-cat{padding:12px 14px 8px;background:#F8ECEA;border-bottom:1px solid #EFDCD8}
 .st-catbox>:not(.st-cat){margin-left:14px;margin-right:14px}
 .st-catbox .st-row{gap:8px 12px}
 .st-catbox .st-cat+.st-row{border-top:0}
