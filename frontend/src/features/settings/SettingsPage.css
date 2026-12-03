@@ -34,6 +34,9 @@ html:has(.st-wrap){scroll-behavior:smooth}
 .st-btn:hover{background:#F8EDEA}
 .st-btn.p{background:#7A4450;border-color:#7A4450;color:#fff}
 .st-btn.p:hover{background:#683945}
+/* 임시 휴무일 월 이동 ‹ ›: 예약 관리 주간 캘린더의 이동 버튼(SchedulePage.css .c-nav .ib)과 같은 모양 (#643) */
+.st-mnav{width:36px;height:36px;border-radius:50%;border:1px solid transparent;background:rgba(255,255,255,.85);color:#4A3F3B;font-size:17px;line-height:1;cursor:pointer;transition:background .15s;box-shadow:0 0 0 1px rgba(150,100,108,.1),0 4px 12px -6px rgba(150,90,100,.3)}
+.st-mnav:hover{background:#F7F2EE}
 /* 시술 메뉴 「+ ○○ 메뉴 추가」: 커서를 올리면 진한 와인색 */
 :root .st-wrap .st-btn.add:hover:not([disabled]){background:#683945;border-color:#683945;color:#fff}
 .st-btn[disabled]{background:#F3EEEE;border-color:#F3EEEE;color:#6B605B;cursor:default}
