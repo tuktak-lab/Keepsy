@@ -184,9 +184,10 @@ function StaffRow(props: { staff: Staff; onChanged: (patch: Partial<Staff>) => v
         </span>
       )}
 
-      {mode === 'view' && active ? (
-        <label className="st-chk" title={s.owner ? t('settings.staff.ownerAlways') : undefined}>
-          <input type="checkbox" checked={s.lockedFeatureAllowed} disabled={s.owner || busy} onChange={(e) => void toggleLocked(e.target.checked)} />
+      {/* 원장은 항상 잠긴 기능을 열 수 있어 원장 줄에는 그리지 않는다 (#647) */}
+      {mode === 'view' && active && !s.owner ? (
+        <label className="st-chk">
+          <input type="checkbox" checked={s.lockedFeatureAllowed} disabled={busy} onChange={(e) => void toggleLocked(e.target.checked)} />
           {t('settings.staff.allowLocked')}
         </label>
       ) : null}

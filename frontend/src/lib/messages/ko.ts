@@ -1633,7 +1633,6 @@ export const ko = {
   'settings.staff.newNameAria': '{name} 새 이름',
   'settings.staff.owner': '원장',
   'settings.staff.inactive': '비활성',
-  'settings.staff.ownerAlways': '원장은 항상 잠긴 기능을 열 수 있어요',
   'settings.staff.allowLocked': '잠긴 기능 사용 허용',
   'settings.staff.newPin': '새 PIN',
   'settings.staff.newPinAria': '{name} 새 PIN',

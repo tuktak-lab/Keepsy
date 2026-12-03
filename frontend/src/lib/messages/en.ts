@@ -1633,7 +1633,6 @@ export const en: Record<MessageKey, string> = {
   'settings.staff.newNameAria': 'New name for {name}',
   'settings.staff.owner': 'Owner',
   'settings.staff.inactive': 'Inactive',
-  'settings.staff.ownerAlways': 'The owner can always open locked features',
   'settings.staff.allowLocked': 'Allow using locked features',
   'settings.staff.newPin': 'New PIN',
   'settings.staff.newPinAria': 'New PIN for {name}',
