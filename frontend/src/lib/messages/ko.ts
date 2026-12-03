@@ -1591,6 +1591,7 @@ export const ko = {
   'settings.dayoff.nextMonth': '다음 달',
   'settings.dayoff.monthLabel': '{year}년 {month}월',
   'settings.dayoff.emptyMonth': '이 달에 등록된 휴무일이 없어요.',
+  'settings.dayoff.emptyAll': '등록된 임시 휴무일이 없어요. 위에서 등록하면 달마다 볼 수 있어요.',
   'settings.dayoff.staffRegular': '스탭 정기 휴무 요일',
   'settings.dayoff.shopGroup': '매장 임시 휴무',
   'settings.dayoff.staffGroup': '스탭 개인 휴무',

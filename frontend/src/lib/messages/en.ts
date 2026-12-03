@@ -1591,6 +1591,7 @@ export const en: Record<MessageKey, string> = {
   'settings.dayoff.nextMonth': 'Next month',
   'settings.dayoff.monthLabel': '{month}/{year}',
   'settings.dayoff.emptyMonth': 'No days off registered this month.',
+  'settings.dayoff.emptyAll': 'No temporary days off yet. Once you add one, you can browse them by month.',
   'settings.dayoff.staffRegular': 'Staff regular days off',
   'settings.dayoff.shopGroup': 'Shop temporary closures',
   'settings.dayoff.staffGroup': 'Staff personal days off',

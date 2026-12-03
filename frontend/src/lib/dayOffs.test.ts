@@ -1,7 +1,17 @@
 // 실행: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDayOffDate, monthRange, sameDays, shiftMonth, toDayOffRequest, toggleDay, validateDayOff } from './dayOffs.ts';
+import { formatDayOffDate, monthRange, sameDays, shiftMonth, toDayOffRequest, toggleDay, upcomingMonthRanges, validateDayOff } from './dayOffs.ts';
+
+test('upcomingMonthRanges (#643): 이번 달부터 해를 넘겨 달마다 한 칸씩', () => {
+  const ranges = upcomingMonthRanges(2026, 11, 3);
+  assert.deepEqual(ranges, [
+    { from: '2026-12-01', to: '2026-12-31' },
+    { from: '2027-01-01', to: '2027-01-31' },
+    { from: '2027-02-01', to: '2027-02-28' },
+  ]);
+  assert.equal(upcomingMonthRanges(2026, 11, 12).length, 12);
+});
 
 test('monthRange: 그 달의 첫날부터 마지막 날까지 (31일을 넘지 않는다)', () => {
   assert.deepEqual(monthRange(2026, 10), { from: '2026-11-01', to: '2026-11-30' });

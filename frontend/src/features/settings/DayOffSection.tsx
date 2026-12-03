@@ -11,6 +11,7 @@ import {
   shiftMonth,
   toDayOffRequest,
   toggleDay,
+  upcomingMonthRanges,
   validateDayOff,
   type DayOffValues,
 } from '@/lib/dayOffs';
@@ -67,9 +68,28 @@ export function DayOffSection() {
     };
   }, [rangeKey, reload]);
 
+  // 이번 달부터 12개월 안에 임시 휴무일이 하나라도 있어야 월 이동을 보인다 (#643).
+  // GET /api/day-offs는 한 번에 31일까지라 달마다 묻는다. 못 받으면 있다고 보고 월 이동을 그대로 보인다
+  const thisMonth = today ? today.slice(0, 7) : null;
+  const [hasAny, setHasAny] = useState<boolean | null>(null);
+  const [anyReload, setAnyReload] = useState(0);
+  useEffect(() => {
+    if (!thisMonth) return;
+    let cancelled = false;
+    const ranges = upcomingMonthRanges(Number(thisMonth.slice(0, 4)), Number(thisMonth.slice(5, 7)) - 1, 12);
+    Promise.all(ranges.map((r) => api<DayOff[]>(`/api/day-offs?from=${r.from}&to=${r.to}`, { silent: true })))
+      .then((lists) => !cancelled && setHasAny(lists.some((l) => l.length > 0)))
+      .catch(() => !cancelled && setHasAny(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [thisMonth, anyReload]);
+
   const current = result && result.key === rangeKey ? result : null;
   const dayOffs = current?.list ?? null;
   const listFailed = current !== null && current.list === null;
+  // 휴무일이 하나도 없으면 월 이동 · 그룹 목록 대신 안내 한 줄만 (보고 있는 달에 있으면 늘 보인다)
+  const noneAtAll = hasAny === false && (dayOffs?.length ?? 0) === 0 && !listFailed;
   const setDayOffs = (update: (list: DayOff[]) => DayOff[]) => setResult((r) => (r && r.list ? { ...r, list: update(r.list) } : r));
   const setMonth = (m: { year: number; month0: number }) => setPicked(m);
   const retryList = () => {
@@ -96,6 +116,7 @@ export function DayOffSection() {
             const m0 = Number(date.slice(5, 7)) - 1;
             if (month && month.year === y && month.month0 === m0) retryList();
             else setMonth({ year: y, month0: m0 });
+            setHasAny(true);
           }}
         />
       ) : null}
@@ -105,7 +126,9 @@ export function DayOffSection() {
       <div>
         {/* 등록 줄과 목록 사이 얇은 구분선. 제목이 「임시 휴무일」이라 같은 문구는 다시 쓰지 않는다 (#643) */}
         <div className="st-row" style={{ borderTop: '1px solid #F1E4E0', marginTop: 14, paddingTop: 12 }}>
-          {month ? (
+          {noneAtAll ? (
+            <p className="st-meta" style={{ margin: 0 }}>{t('settings.dayoff.emptyAll')}</p>
+          ) : month ? (
             // 월 이동은 목록 머리에 왼쪽 정렬로 둔다 (#643)
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
               <button type="button" className="st-mnav" aria-label={t('settings.dayoff.prevMonth')} onClick={() => setMonth(shiftMonth(month.year, month.month0, -1))}>
@@ -120,7 +143,7 @@ export function DayOffSection() {
             </span>
           ) : null}
         </div>
-        {listFailed ? (
+        {noneAtAll ? null : listFailed ? (
           <p className="st-meta">
             {t('settings.loadFailedDot')}{' '}
             <button type="button" className="st-btn" onClick={retryList}>
@@ -150,7 +173,10 @@ export function DayOffSection() {
                     dayOff={d}
                     staffName={staffName(d.staffId)}
                     past={today !== null && d.date < today}
-                    onDeleted={() => setDayOffs((list) => list.filter((x) => x.id !== d.id))}
+                    onDeleted={() => {
+                      setDayOffs((list) => list.filter((x) => x.id !== d.id));
+                      setAnyReload((n) => n + 1); // 마지막 휴무일을 지웠으면 월 이동을 숨긴다
+                    }}
                   />
                 ))
               )}
