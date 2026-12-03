@@ -12,16 +12,26 @@ export const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SA
 export const DEFAULT_OPEN = '10:00';
 export const DEFAULT_CLOSE = '19:00';
 
-/** 화면의 요일 한 줄. 정기 휴무(`off`)나 24시간 영업(`allDay`, F85)이면 시각 칸은 쓰지 않는다. 둘은 함께 켜지지 않는다 */
-export type HoursRow = { dayOfWeek: string; off: boolean; allDay: boolean; open: string; close: string };
+/** 화면의 요일 한 줄. 정기 휴무(`off`)면 시각 칸은 쓰지 않는다. 자정에 닫으면 close "24:00" (24시간 영업은 00:00~24:00, #633) */
+export type HoursRow = { dayOfWeek: string; off: boolean; open: string; close: string };
+
+/** 30분 단위 시각 "HH:mm" 목록 (from · to 분, 둘 다 포함). 24:00은 "24:00" */
+const halfHours = (from: number, to: number): string[] =>
+  Array.from({ length: (to - from) / 30 + 1 }, (_, i) => {
+    const m = from + i * 30;
+    return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  });
+
+/** 여는 시각 선택지 00:00~23:30, 닫는 시각 선택지 00:30~24:00 (서버와 같은 범위, #632) */
+export const OPEN_TIMES = halfHours(0, 23 * 60 + 30);
+export const CLOSE_TIMES = halfHours(30, 24 * 60);
 
 /** 응답의 영업시간을 월~일 7줄로 맞춘다 (빠진 요일은 정기 휴무로) */
 export function toRows(hours: OpeningHour[]): HoursRow[] {
   return DAYS.map((day) => {
     const h = hours.find((x) => x.dayOfWeek === day);
-    const allDay = !!h?.allDay;
-    const off = !allDay && (!h || !h.open || !h.close);
-    return { dayOfWeek: day, off, allDay, open: h?.open ?? DEFAULT_OPEN, close: h?.close ?? DEFAULT_CLOSE };
+    const off = !h || !h.open || !h.close;
+    return { dayOfWeek: day, off, open: h?.open ?? DEFAULT_OPEN, close: h?.close ?? DEFAULT_CLOSE };
   });
 }
 
@@ -78,7 +88,7 @@ export function validateShop(v: ShopValues): string | null {
     if (value.trim() && !PHONE_FORMAT.test(value.trim())) return t('settings.v.phoneFormat', { label });
   }
   for (const row of v.hours) {
-    if (row.off || row.allDay) continue;
+    if (row.off) continue;
     const day = dowLabel(DAY_OF_WEEK.indexOf(row.dayOfWeek));
     if (!/^\d{2}:\d{2}$/.test(row.open) || !/^\d{2}:\d{2}$/.test(row.close)) return t('settings.v.hoursBoth', { day });
     if (minutes(row.open) % 30 !== 0 || minutes(row.close) % 30 !== 0) return t('settings.v.hoursStep', { day });
@@ -87,7 +97,7 @@ export function validateShop(v: ShopValues): string | null {
   return null;
 }
 
-/** 저장 본문: 매장명은 앞뒤 공백을 빼고, 빈 번호는 null, 정기 휴무 · 24시간 영업 요일은 시각을 모두 null로 */
+/** 저장 본문: 매장명은 앞뒤 공백을 빼고, 빈 번호는 null, 정기 휴무 요일은 시각을 모두 null로. 자정 마감은 "24:00" 그대로 */
 export function toShopRequest(v: ShopValues) {
   const num = (s: string) => s.trim() || null;
   return {
@@ -95,10 +105,7 @@ export function toShopRequest(v: ShopValues) {
     phone: num(v.phone),
     senderNumber: num(v.senderNumber),
     unsubscribeNumber: num(v.unsubscribeNumber),
-    openingHours: v.hours.map((h) => {
-      const noTime = h.off || h.allDay;
-      return { dayOfWeek: h.dayOfWeek, open: noTime ? null : h.open, close: noTime ? null : h.close, allDay: h.allDay };
-    }),
+    openingHours: v.hours.map((h) => ({ dayOfWeek: h.dayOfWeek, open: h.off ? null : h.open, close: h.off ? null : h.close })),
     industries: v.industries,
   };
 }

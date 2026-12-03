@@ -19,7 +19,6 @@ import {
   toneOf,
   weekDates,
   weekStart,
-  withAllDay,
   type OpeningHour,
 } from './calendar.ts';
 import { setLocale } from './i18n.ts';
@@ -184,13 +183,14 @@ test('영업시간 밖 구간: 앞뒤를 막고, 정기 휴무 요일은 하루 
   assert.deepEqual(closedRanges(hours('09:00', '21:00'), 6, axis), []); // 토요일
 });
 
-test('24시간 영업 (F85): 휴무가 아니라 00:00~24:00으로 읽는다', () => {
-  const raw: OpeningHour[] = [{ dayOfWeek: 'MONDAY', open: null, close: null, allDay: true }];
-  assert.deepEqual(closedRanges(raw, 1, { start: 9, end: 21 }), [[540, 1260]]); // 바꾸지 않으면 휴무로 보임
-  const day = withAllDay(raw);
-  assert.deepEqual(closedRanges(day, 1, { start: 9, end: 21 }), []);
-  assert.deepEqual(axisRange(day, []), { start: 0, end: 24 });
-  assert.deepEqual(withAllDay(hours(null, null)), hours(null, null)); // 정기 휴무는 그대로
+test('자정 마감 (#633): 서버의 close "24:00"을 그대로 하루 끝으로 읽는다', () => {
+  const allDay: OpeningHour[] = [{ dayOfWeek: 'MONDAY', open: '00:00', close: '24:00' }];
+  assert.deepEqual(closedRanges(allDay, 1, { start: 9, end: 21 }), []);
+  assert.deepEqual(axisRange(allDay, []), { start: 0, end: 24 });
+  // 10:00~24:00: 10시 전만 막히고, 시간축은 자정까지
+  const late: OpeningHour[] = [{ dayOfWeek: 'MONDAY', open: '10:00', close: '24:00' }];
+  assert.deepEqual(closedRanges(late, 1, { start: 9, end: 24 }), [[540, 600]]);
+  assert.deepEqual(axisRange(late, []), { start: 10, end: 24 });
 });
 
 test('그 요일의 영업시간만 고른다 (일간 보기 시간축)', () => {
