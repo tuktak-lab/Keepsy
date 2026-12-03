@@ -65,6 +65,18 @@ class AvailableTimesTest {
     }
 
     @Test
+    void 닫는_시각_00시는_24시라_10시_24시면_23시30분_시작_30분까지_나오고_자정을_넘지_않는다() {
+        Optional<OpeningHours> untilMidnight =
+                Optional.of(new OpeningHours(t(10, 0), LocalTime.MIDNIGHT));
+
+        assertThat(AvailableTimes.startTimes(untilMidnight, false, List.of(), 30))
+                .startsWith(t(10, 0))
+                .endsWith(t(23, 30));
+        assertThat(AvailableTimes.startTimes(untilMidnight, false, List.of(), 60))
+                .endsWith(t(23, 0));
+    }
+
+    @Test
     void 끝나는_시각에_바로_다음_예약은_가능하다() {
         List<Booking> bookings = List.of(booking(t(12, 0), t(13, 0), ReservationStatus.CONFIRMED));
 

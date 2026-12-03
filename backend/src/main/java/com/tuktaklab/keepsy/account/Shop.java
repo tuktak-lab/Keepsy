@@ -151,10 +151,15 @@ public class Shop {
         }
     }
 
-    /** 한 요일의 영업시간. 정기 휴무면 open · close가 null, 24시간 영업이면 00:00 · 00:00 (#537) */
+    /**
+     * 한 요일의 영업시간. 정기 휴무면 open · close가 null. 닫는 시각 00:00은 그날 자정(24:00)이다 (#632). 예: 10:00~24:00은
+     * 10:00 · 00:00, 24시간 영업(00:00~24:00)은 00:00 · 00:00 (#537)
+     */
     public record OpeningHours(DayOfWeek dayOfWeek, LocalTime open, LocalTime close) {
-        public boolean allDay() {
-            return LocalTime.MIDNIGHT.equals(open) && LocalTime.MIDNIGHT.equals(close);
+
+        /** 자정(24:00)에 닫는지 */
+        public boolean closesAtMidnight() {
+            return LocalTime.MIDNIGHT.equals(close);
         }
     }
 
@@ -187,8 +192,8 @@ public class Shop {
      *
      * @param phone 비었으면 null로 저장 (senderNumber · unsubscribeNumber도 같음)
      * @param hours 요일 7개를 한 번씩. open · close 둘 다 null이면 정기 휴무
-     * @throws ApiException 요일이 빠지거나 겹침, 하나만 null, 30분 단위가 아님, open ≥ close(24시간 영업 00:00 · 00:00은
-     *     제외)이면 {@code invalid}
+     * @throws ApiException 요일이 빠지거나 겹침, 하나만 null, 30분 단위가 아님, open ≥ close(close 00:00은 자정 24:00으로
+     *     비교, #632)이면 {@code invalid}
      */
     void changeInfo(
             String name,
@@ -213,7 +218,7 @@ public class Shop {
             if (!onUnit(h.open()) || !onUnit(h.close())) {
                 throw fieldInvalid(field, "영업시간은 30분 단위입니다");
             }
-            if (!h.allDay() && !h.open().isBefore(h.close())) {
+            if (minutes(h.open()) >= closeMinutes(h.close())) {
                 throw fieldInvalid(field, "영업 시작은 종료보다 빨라야 합니다");
             }
         }
@@ -229,7 +234,7 @@ public class Shop {
     /**
      * 예약이 지금 영업시간 안에 시작부터 종료까지 드는지. 예약 가능 시간 계산과 같은 기준이다 (FR-RSV-04, F39)
      *
-     * @return 정기 휴무 요일이거나, 날을 넘기거나, 영업시간 밖으로 나가면 false. 24시간 영업이면 자정(다음 날 00:00)까지 든다
+     * @return 정기 휴무 요일이거나, 날을 넘기거나, 영업시간 밖으로 나가면 false. 자정(24:00)에 닫으면 다음 날 00:00까지 든다 (#632)
      */
     boolean withinOpeningHours(LocalDateTime start, LocalDateTime end) {
         OpeningHours h = openingHours().get(start.getDayOfWeek().ordinal());
@@ -237,7 +242,8 @@ public class Shop {
             return false;
         }
         LocalDate day = start.toLocalDate();
-        LocalDateTime close = h.allDay() ? day.plusDays(1).atStartOfDay() : day.atTime(h.close());
+        LocalDateTime close =
+                h.closesAtMidnight() ? day.plusDays(1).atStartOfDay() : day.atTime(h.close());
         return !start.isBefore(day.atTime(h.open())) && !end.isAfter(close);
     }
 
@@ -276,6 +282,16 @@ public class Shop {
 
     private static boolean onUnit(LocalTime t) {
         return t.getSecond() == 0 && t.getNano() == 0 && t.getMinute() % HOURS_UNIT_MINUTES == 0;
+    }
+
+    private static int minutes(LocalTime t) {
+        return t.getHour() * 60 + t.getMinute();
+    }
+
+    /** 닫는 시각 00:00은 그날 자정(24:00)으로 센다 (#632, AvailableTimes와 같은 기준) */
+    private static int closeMinutes(LocalTime t) {
+        int m = minutes(t);
+        return m == 0 ? 24 * 60 : m;
     }
 
     private static String blankToNull(String s) {

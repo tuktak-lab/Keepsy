@@ -3,6 +3,9 @@ package com.tuktaklab.keepsy.account;
 import com.tuktaklab.keepsy.account.Shop.OpeningHours;
 import com.tuktaklab.keepsy.account.ShopInfoService.ShopInfo;
 import com.tuktaklab.keepsy.account.ShopInfoService.ShopInfoChange;
+import com.tuktaklab.keepsy.common.error.ApiException;
+import com.tuktaklab.keepsy.common.error.ErrorCode;
+import com.tuktaklab.keepsy.common.error.GlobalExceptionHandler.FieldViolation;
 import com.tuktaklab.keepsy.common.security.FeatureKey;
 import com.tuktaklab.keepsy.common.security.RequireFeature;
 import com.tuktaklab.keepsy.common.security.RequireWorker;
@@ -40,8 +43,8 @@ class ShopController {
     private final ShopInfoService infoService;
     private final ShopSession shopSession;
 
-    /** 24시간 영업이면 allDay true, open · close null (#537) */
-    record OpeningHoursResponse(DayOfWeek dayOfWeek, String open, String close, boolean allDay) {}
+    /** 정기 휴무면 open · close null. 자정에 닫으면 close "24:00" (24시간 영업은 "00:00" ~ "24:00", #632) */
+    record OpeningHoursResponse(DayOfWeek dayOfWeek, String open, String close) {}
 
     record ShopResponse(
             String name,
@@ -64,13 +67,10 @@ class ShopController {
                 info.unsubscribeNumber(),
                 info.openingHours().stream()
                         .map(h ->
-                                h.allDay()
-                                        ? new OpeningHoursResponse(h.dayOfWeek(), null, null, true)
-                                        : new OpeningHoursResponse(
-                                                h.dayOfWeek(),
-                                                hhmm(h.open()),
-                                                hhmm(h.close()),
-                                                false))
+                                new OpeningHoursResponse(
+                                        h.dayOfWeek(),
+                                        hhmm(h.open()),
+                                        h.closesAtMidnight() ? MIDNIGHT_CLOSE : hhmm(h.close())))
                         .toList(),
                 info.retentionYears(),
                 info.industries());
@@ -85,17 +85,36 @@ class ShopController {
 
     private static final String SHOP_NUMBER_MESSAGE = "전화번호 형식이 아닙니다 (예: 02-000-0000, 1588-0000)";
 
+    /** 자정에 닫는 시각. LocalTime으로는 못 읽어 문자열로 받고 00:00으로 저장한다 (#632) */
+    static final String MIDNIGHT_CLOSE = "24:00";
+
+    /**
+     * open · close는 "HH:mm". close만 "24:00"(자정)을 받는다. 둘 다 비우면 정기 휴무. 30분 단위 · open &lt; close 검사는
+     * {@link Shop}이 한다 (#632)
+     */
     record OpeningHoursRequest(
             @NotNull(message = "요일을 보내 주세요") DayOfWeek dayOfWeek,
-            LocalTime open,
-            LocalTime close,
-            // true면 open · close는 보지 않고 24시간 영업으로 저장한다 (#537)
-            Boolean allDay) {
+            @Pattern(regexp = "([01]\\d|2[0-3]):[0-5]\\d", message = "여는 시각은 00:00~23:30입니다")
+                    String open,
+            @Pattern(regexp = "([01]\\d|2[0-3]):[0-5]\\d|24:00", message = "닫는 시각은 00:30~24:00입니다")
+                    String close) {
 
         OpeningHours toDomain() {
-            return Boolean.TRUE.equals(allDay)
-                    ? new OpeningHours(dayOfWeek, LocalTime.MIDNIGHT, LocalTime.MIDNIGHT)
-                    : new OpeningHours(dayOfWeek, open, close);
+            // 자정은 24:00으로만 받는다. 00:00이 하루 시작인지 끝인지 헷갈리지 않게 (#632)
+            if ("00:00".equals(close)) {
+                String field = "openingHours." + dayOfWeek;
+                String reason = "자정에 닫으면 닫는 시각을 24:00으로 보내 주세요";
+                throw new ApiException(
+                        ErrorCode.INVALID, reason, List.of(new FieldViolation(field, reason)));
+            }
+            return new OpeningHours(
+                    dayOfWeek,
+                    open == null ? null : LocalTime.parse(open),
+                    close == null
+                            ? null
+                            : MIDNIGHT_CLOSE.equals(close)
+                                    ? LocalTime.MIDNIGHT
+                                    : LocalTime.parse(close));
         }
     }
 

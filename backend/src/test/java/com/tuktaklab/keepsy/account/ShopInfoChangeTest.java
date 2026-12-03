@@ -98,11 +98,44 @@ class ShopInfoChangeTest {
         hours.set(0, new OpeningHours(MONDAY, LocalTime.MIDNIGHT, LocalTime.MIDNIGHT));
         shop.changeInfo("모의 네일", null, null, null, hours);
 
-        assertThat(shop.openingHours().get(0).allDay()).isTrue();
+        assertThat(shop.openingHours().get(0).closesAtMidnight()).isTrue();
         assertThat(shop.withinOpeningHours(MON.atTime(0, 0), MON.atTime(1, 0))).isTrue();
         assertThat(shop.withinOpeningHours(MON.atTime(23, 0), MON.plusDays(1).atTime(0, 0)))
                 .isTrue();
         assertThat(shop.withinOpeningHours(MON.atTime(23, 30), MON.plusDays(1).atTime(0, 30)))
                 .isFalse();
+    }
+
+    @Test
+    void 닫는_시각_00시는_자정이라_10시부터_24시까지_영업으로_본다() {
+        List<OpeningHours> hours = week();
+        hours.set(0, new OpeningHours(MONDAY, LocalTime.of(10, 0), LocalTime.MIDNIGHT));
+        shop.changeInfo("모의 네일", null, null, null, hours);
+
+        assertThat(shop.openingHours().get(0))
+                .isEqualTo(new OpeningHours(MONDAY, LocalTime.of(10, 0), LocalTime.MIDNIGHT));
+        assertThat(shop.openingHours().get(0).closesAtMidnight()).isTrue();
+        assertThat(shop.withinOpeningHours(MON.atTime(23, 30), MON.plusDays(1).atTime(0, 0)))
+                .isTrue();
+        // 자정을 넘는 예약 · 여는 시각 전 예약은 안 된다
+        assertThat(shop.withinOpeningHours(MON.atTime(23, 30), MON.plusDays(1).atTime(0, 30)))
+                .isFalse();
+        assertThat(shop.withinOpeningHours(MON.atTime(9, 30), MON.atTime(10, 30))).isFalse();
+    }
+
+    @Test
+    void 여는_시각이_닫는_시각과_같거나_늦으면_invalid_자정_마감은_하루_끝으로_비교한다() {
+        List<OpeningHours> same = week();
+        same.set(0, new OpeningHours(MONDAY, LocalTime.of(18, 0), LocalTime.of(18, 0)));
+        assertInvalid(same);
+
+        List<OpeningHours> reversed = week();
+        reversed.set(0, new OpeningHours(MONDAY, LocalTime.of(19, 0), LocalTime.of(18, 0)));
+        assertInvalid(reversed);
+
+        List<OpeningHours> lateOpen = week();
+        lateOpen.set(0, new OpeningHours(MONDAY, LocalTime.of(23, 30), LocalTime.MIDNIGHT));
+        shop.changeInfo("모의 네일", null, null, null, lateOpen);
+        assertThat(shop.openingHours().get(0).open()).isEqualTo(LocalTime.of(23, 30));
     }
 }
