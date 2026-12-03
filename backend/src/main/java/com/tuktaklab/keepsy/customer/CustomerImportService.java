@@ -96,7 +96,8 @@ public class CustomerImportService {
                                     Set.of(Consent.Item.PRIVACY),
                                     Consent.Method.IMPORT,
                                     r.gender(),
-                                    r.birthYear(),
+                                    null,
+                                    r.birthDate(),
                                     null,
                                     null),
                             now);

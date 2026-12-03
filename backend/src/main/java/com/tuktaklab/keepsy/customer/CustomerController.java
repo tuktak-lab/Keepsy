@@ -23,6 +23,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -64,10 +65,22 @@ class CustomerController {
             @NotNull(message = "동의 방법을 골라 주세요") Consent.Method consentMethod,
             @NotNull(message = "성별을 골라 주세요") Customer.Gender gender,
             @Min(value = 1900, message = "출생 연도는 1900년 이후입니다") Integer birthYear,
+            @Pattern(regexp = "(\\d{8})?", message = "생년월일은 YYYYMMDD 8자리입니다") String birthDate,
             Customer.PreferredLanguage preferredLanguage,
             Customer.AcquisitionChannel acquisitionChannel) {}
 
     record RegisterResponse(long customerId) {}
+
+    /** {@code YYYYMMDD}를 날짜로. 없는 날짜(예: 20050230)면 {@code invalid} (Keepsy #636) */
+    private static LocalDate birthDate(String text) {
+        try {
+            return Customer.parseBirthDate(text);
+        } catch (IllegalArgumentException e) {
+            String reason = "생년월일은 실제 있는 날짜를 YYYYMMDD로 적어 주세요";
+            throw new ApiException(
+                    ErrorCode.INVALID, reason, List.of(new FieldViolation("birthDate", reason)));
+        }
+    }
 
     /** 등록 요청에서 동의 칸을 뺀 기본 정보. 통째로 보내되 번호 · 선호 언어는 없으면 그대로 둔다 (CONTRACTS 6장, F78) */
     record UpdateRequest(
@@ -77,6 +90,7 @@ class CustomerController {
                     String phone,
             Customer.Gender gender,
             @Min(value = 1900, message = "출생 연도는 1900년 이후입니다") Integer birthYear,
+            @Pattern(regexp = "(\\d{8})?", message = "생년월일은 YYYYMMDD 8자리입니다") String birthDate,
             Customer.PreferredLanguage preferredLanguage,
             Customer.AcquisitionChannel acquisitionChannel) {}
 
@@ -92,6 +106,7 @@ class CustomerController {
                         r.phone(),
                         r.gender(),
                         r.birthYear(),
+                        birthDate(r.birthDate()),
                         r.preferredLanguage(),
                         r.acquisitionChannel()));
     }
@@ -167,6 +182,7 @@ class CustomerController {
                                 r.consentMethod(),
                                 r.gender(),
                                 r.birthYear(),
+                                birthDate(r.birthDate()),
                                 r.preferredLanguage(),
                                 r.acquisitionChannel()));
         return new RegisterResponse(customerId);

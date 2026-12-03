@@ -35,7 +35,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @ExtendWith(OutputCaptureExtension.class)
 class CustomerConflictTest {
 
-    private static final String HEADER = "이름,휴대폰,성별,출생연도,메모,방문일,시술카테고리\n";
+    private static final String HEADER = "이름,휴대폰,성별,생년월일,메모,방문일,시술카테고리\n";
     private static final String PHONE = "010-0000-7001";
 
     @Autowired CustomerImportService imports;

@@ -52,6 +52,7 @@ class CustomerServiceTest {
                 Consent.Method.TABLET,
                 Customer.Gender.FEMALE,
                 1995,
+                null,
                 Customer.PreferredLanguage.KO,
                 Customer.AcquisitionChannel.INSTAGRAM);
     }
@@ -122,6 +123,7 @@ class CustomerServiceTest {
                         null,
                         null,
                         null,
+                        null,
                         null);
         NewCustomer future =
                 new NewCustomer(
@@ -131,6 +133,7 @@ class CustomerServiceTest {
                         Consent.Method.PAPER,
                         null,
                         2999,
+                        null,
                         null,
                         null);
 

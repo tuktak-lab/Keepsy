@@ -38,7 +38,7 @@ import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequ
 @AutoConfigureMockMvc
 class CustomerImportTest {
 
-    private static final String HEADER = "이름,휴대폰,성별,출생연도,메모,방문일,시술카테고리\n";
+    private static final String HEADER = "이름,휴대폰,성별,생년월일,메모,방문일,시술카테고리\n";
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
@@ -69,7 +69,7 @@ class CustomerImportTest {
     void 새_고객과_가져온_방문_상담_메모를_만들고_같은_파일을_다시_올리면_더하지_않는다() throws Exception {
         String csv =
                 HEADER
-                        + "모의 A,01000001001,여성,1990,\"첫 상담, 메모\",%s,네일\n".formatted(d1)
+                        + "모의 A,01000001001,여성,19900315,\"첫 상담, 메모\",%s,네일\n".formatted(d1)
                         + "모의 A,010-0000-1001,,,\"첫 상담, 메모\",%s,속눈썹\n".formatted(d1)
                         + "모의 A,010-0000-1001,,,,%s,네일\n".formatted(d1)
                         + "모의 B,010-0000-1002,,,,,\n"
@@ -175,7 +175,7 @@ class CustomerImportTest {
 
         upload(
                         HEADER
-                                + "바뀐 이름,%s,남성,1980,,%s,왁싱\n".formatted(phone, d1)
+                                + "바뀐 이름,%s,남성,19800101,,%s,왁싱\n".formatted(phone, d1)
                                 + "바뀐 이름,%s,,,새 메모,%s,네일\n".formatted(phone, d1)
                                 + "바뀐 이름,%s,,,,%s,반영구\n".formatted(phone, d2)
                                 + "모의 D,%s,,,,,\n".formatted(deletedPhone),

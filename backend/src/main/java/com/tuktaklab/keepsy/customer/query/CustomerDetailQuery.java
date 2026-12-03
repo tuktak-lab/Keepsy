@@ -5,6 +5,7 @@ import com.tuktaklab.keepsy.customer.Customer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -48,6 +49,7 @@ public class CustomerDetailQuery {
             String phone,
             Customer.Gender gender,
             Integer birthYear,
+            String birthDate,
             Customer.PreferredLanguage preferredLanguage,
             Customer.AcquisitionChannel acquisitionChannel,
             OffsetDateTime registeredAt,
@@ -61,6 +63,11 @@ public class CustomerDetailQuery {
             VisitSummary visitSummary) {}
 
     private final NamedParameterJdbcTemplate jdbc;
+
+    /** {@code YYYYMMDD}. 연도만 있는 기존 고객은 null (Keepsy #636) */
+    private static String birthDate(LocalDate d) {
+        return d == null ? null : d.format(DateTimeFormatter.BASIC_ISO_DATE);
+    }
 
     /** 다른 매장 · 삭제된 고객이면 비어 있다 */
     public Optional<Detail> find(long shopId, long customerId) {
@@ -89,6 +96,7 @@ public class CustomerDetailQuery {
                                     Customer.maskPhone(rs.getString("phone")),
                                     valueOf(Customer.Gender.class, rs.getString("gender")),
                                     rs.getObject("birth_year", Integer.class),
+                                    birthDate(rs.getObject("birth_date", LocalDate.class)),
                                     valueOf(
                                             Customer.PreferredLanguage.class,
                                             rs.getString("preferred_language")),

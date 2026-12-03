@@ -139,6 +139,44 @@ class CustomerUpdateTest {
     }
 
     @Test
+    void 생년월일을_저장하면_출생_연도도_맞추고_연도만_보내면_연도만_남는다() throws Exception {
+        update(
+                        shop,
+                        customer,
+                        "{\"name\":\"모의 고객\",\"birthDate\":\"19950315\",\"birthYear\":1980}",
+                        true)
+                .andExpect(status().isNoContent());
+        assertThat(row())
+                .containsEntry("birth_date", java.sql.Date.valueOf("1995-03-15"))
+                .containsEntry("birth_year", 1995);
+
+        // 연도만 있는 기존 고객: 화면이 연도를 다시 보내면 월일 없이 그대로 남는다 (월일을 지어내지 않는다)
+        update(shop, customer, "{\"name\":\"모의 고객\",\"birthYear\":1990}", true)
+                .andExpect(status().isNoContent());
+        assertThat(row()).containsEntry("birth_date", null).containsEntry("birth_year", 1990);
+
+        update(shop, customer, "{\"name\":\"모의 고객\",\"birthDate\":\"\"}", true)
+                .andExpect(status().isNoContent());
+        assertThat(row()).containsEntry("birth_date", null).containsEntry("birth_year", null);
+    }
+
+    @Test
+    void 생년월일이_8자리가_아니거나_없는_날짜거나_범위_밖이면_invalid() throws Exception {
+        for (String birthDate :
+                new String[] {"1995031", "1995-03-15", "20050230", "18991231", "29990101"}) {
+            update(
+                            shop,
+                            customer,
+                            "{\"name\":\"바뀐 고객\",\"birthDate\":\"%s\"}".formatted(birthDate),
+                            true)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("invalid"))
+                    .andExpect(jsonPath("$.error.details[0].field").value("birthDate"));
+        }
+        assertThat(row()).containsEntry("name", "모의 고객");
+    }
+
+    @Test
     void 다른_매장_고객과_삭제된_고객은_not_found() throws Exception {
         update(data.shop(), customer, BODY.formatted("모의 고객", "010-0000-9999"), true)
                 .andExpect(status().isNotFound());
@@ -151,7 +189,7 @@ class CustomerUpdateTest {
 
     private Map<String, Object> row() {
         return jdbc.queryForMap(
-                "SELECT name, phone, gender, birth_year, preferred_language, acquisition_channel"
+                "SELECT name, phone, gender, birth_year, birth_date, preferred_language, acquisition_channel"
                         + " FROM customer WHERE id = ?",
                 customer);
     }

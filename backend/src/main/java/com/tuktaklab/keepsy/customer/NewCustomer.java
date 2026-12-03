@@ -1,5 +1,6 @@
 package com.tuktaklab.keepsy.customer;
 
+import java.time.LocalDate;
 import java.util.Set;
 
 /**
@@ -13,5 +14,6 @@ public record NewCustomer(
         Consent.Method consentMethod,
         Customer.Gender gender,
         Integer birthYear,
+        LocalDate birthDate,
         Customer.PreferredLanguage preferredLanguage,
         Customer.AcquisitionChannel acquisitionChannel) {}
