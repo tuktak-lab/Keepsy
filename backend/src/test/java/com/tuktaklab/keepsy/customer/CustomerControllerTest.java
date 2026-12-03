@@ -1,7 +1,9 @@
 package com.tuktaklab.keepsy.customer;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -74,7 +76,7 @@ class CustomerControllerTest {
 
     private static final String BODY =
             """
-            {"name":"모의 고객","phone":"%s","consents":["PRIVACY","MARKETING"],"consentMethod":"TABLET"}
+            {"name":"모의 고객","phone":"%s","consents":["PRIVACY","MARKETING"],"consentMethod":"TABLET","gender":"FEMALE"}
             """;
 
     private MockHttpSession signIn() throws Exception {
@@ -111,6 +113,26 @@ class CustomerControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("invalid"))
                 .andExpect(jsonPath("$.error.details[0].field").value("phone"));
+    }
+
+    @Test
+    void 성별이_없거나_기타면_invalid와_gender_사유() throws Exception {
+        String female = "\"gender\":\"FEMALE\"";
+        for (String body :
+                List.of(
+                        BODY.formatted("010-0000-0000").replace("," + female, ""),
+                        BODY.formatted("010-0000-0000").replace(female, "\"gender\":\"OTHER\""))) {
+            mvc.perform(
+                            post("/api/customers")
+                                    .session(signIn())
+                                    .with(csrf())
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("invalid"))
+                    .andExpect(jsonPath("$.error.details[0].field").value("gender"));
+        }
+        verify(service, never()).register(anyLong(), anyLong(), any());
     }
 
     @Test
