@@ -11,6 +11,7 @@ import { useNowMs } from '@/lib/clock';
 import { formatWon } from '@/lib/format';
 import { ACTION_TEXT, actionPath, canClose, canMarkNoShow, closeTooEarly, confirmText, noShowTooEarly, type StatusAction } from '@/lib/reservationActions';
 import { CustomerSearch, type CustomerPick } from './CustomerSearch';
+import { ActualServices, type ActualService } from './ActualServices';
 import { PastVisits } from './PastVisits';
 import { ReservationForm } from './ReservationForm';
 import styleText from './SchedulePage.css?inline';
@@ -30,6 +31,8 @@ type Detail = {
   memo: string | null;
   staff: StaffRef;
   services: { serviceMenuId: number; name: string; price: number }[];
+  /** 완료된 예약만 값이 있다 (그 밖의 상태는 빈 배열). 마감 때 남긴 실제 시술 · 가격 (#641) */
+  actualServices?: ActualService[];
   customer: { id: number; name: string | null; serviceCaution: string | null; healthCaution: string | null } | null;
   visitId: number | null;
 };
@@ -351,7 +354,13 @@ export default function ReservationDetailPage() {
               </div>
             )}
           </section>
-          {detail?.customer?.name ? <PastVisits customerId={detail.customer.id} /> : null}
+          {/* 오른쪽 열: 지난 방문 바로 아래에 실제 받은 시술 (완료된 예약만) (#641) */}
+          {detail?.customer?.name || detail?.status === 'COMPLETED' ? (
+            <div className="detail-side">
+              {detail.customer?.name ? <PastVisits customerId={detail.customer.id} /> : null}
+              {detail.status === 'COMPLETED' ? <ActualServices items={detail.actualServices ?? []} /> : null}
+            </div>
+          ) : null}
         </div>
       </div>
 
