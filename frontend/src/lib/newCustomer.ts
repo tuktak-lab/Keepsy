@@ -17,12 +17,15 @@ export const CONSENT_METHODS: [ConsentMethod, MessageKey][] = [
 
 export const PHONE_FORMAT = /^010-?\d{4}-?\d{4}$/;
 
-/** 성별 · 유입 경로 선택지. 고객 등록과 기본 정보 수정이 같이 쓴다 */
+/** 성별 선택지 (기본 정보 수정). 이미 「기타」인 고객도 그대로 보이고 고칠 수 있게 기타를 둔다 (#635) */
 export const GENDERS: [Gender, MessageKey][] = [
   ['FEMALE', 'customer.gender.female'],
   ['MALE', 'customer.gender.male'],
   ['OTHER', 'customer.gender.other'],
 ];
+/** 새 고객 등록의 성별 선택지: 필수이고 기타는 없다 (#635, 서버도 OTHER를 거절) */
+export const NEW_GENDERS: [Gender, MessageKey][] = GENDERS.filter(([g]) => g !== 'OTHER');
+/** 유입 경로 선택지. 고객 등록과 기본 정보 수정이 같이 쓴다 */
 export const CHANNELS: [AcquisitionChannel, MessageKey][] = [
   ['INSTAGRAM', 'customer.channel.instagram'],
   ['NAVER_SEARCH', 'customer.channel.naver'],
@@ -34,6 +37,8 @@ export const CHANNELS: [AcquisitionChannel, MessageKey][] = [
 export type NewCustomerValues = {
   name: string;
   phone: string;
+  /** 필수 (#635). 고르기 전에는 '' */
+  gender: Gender | '';
   privacyAgreed: boolean;
   method: ConsentMethod;
 };
@@ -44,6 +49,7 @@ export function validateNewCustomer(v: NewCustomerValues): string | null {
   if (!name) return t('customer.new.needName');
   if (name.length > 50) return t('customer.new.nameMax');
   if (!PHONE_FORMAT.test(v.phone.trim())) return t('customer.new.phoneFormat');
+  if (!v.gender || v.gender === 'OTHER') return t('customer.new.needGender');
   if (!v.privacyAgreed) return t('customer.new.needPrivacy');
   return null;
 }
@@ -52,6 +58,7 @@ export function toNewCustomerRequest(v: NewCustomerValues) {
   return {
     name: v.name.trim(),
     phone: v.phone.trim(),
+    gender: v.gender,
     consents: ['PRIVACY'],
     consentMethod: v.method,
   };
