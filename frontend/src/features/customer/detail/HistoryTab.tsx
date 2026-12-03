@@ -1,5 +1,5 @@
 import { confirmDialog } from '@/components/common/ConfirmDialog';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLoad } from '@/hooks/useLoad';
 import { toast } from '@/components/common/Toast';
 import { api, apiFirst, type Page } from '@/lib/api';
@@ -43,6 +43,11 @@ export function HistoryTab(props: { customerId: number; photoAgreed: boolean | n
     setPrevSalesOpen(salesOpen);
     if (!salesOpen) setPayments(null);
   }
+  // 응답을 기다리는 동안 잠기거나 만료되면 늦게 도착한 결제 이력은 저장하지 않는다 (#677, #654와 같은 방식)
+  const salesOpenRef = useRef(salesOpen);
+  useEffect(() => {
+    salesOpenRef.current = salesOpen;
+  }, [salesOpen]);
   // 지금까지 펼친 페이지 수. 서명 URL이 5분 뒤 만료되므로 더 보기 · 올린 뒤에는 처음부터 그만큼 다시 받는다
   const pages = useRef(1);
 
@@ -85,6 +90,7 @@ export function HistoryTab(props: { customerId: number; photoAgreed: boolean | n
     setPaymentsError('');
     try {
       const page = await api<Page<PaymentRecord>>(`/api/customers/${props.customerId}/payments?size=100`, { silent: true });
+      if (!salesOpenRef.current) return;
       setPayments(page.items);
     } catch (err) {
       setPaymentsError(errorText(err));
@@ -232,7 +238,7 @@ export function HistoryTab(props: { customerId: number; photoAgreed: boolean | n
         )}
       </div>
       <AreaError text={paymentsError} onRetry={payments === null ? undefined : loadPayments} />
-      {payments === null ? (
+      {payments === null || !salesOpen ? (
         <p className="meta">{t('payment.history.note')}</p>
       ) : (
         <PaymentList payments={payments} onChanged={loadPayments} empty={t('payment.history.emptyCustomer')} />
