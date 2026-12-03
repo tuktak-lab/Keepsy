@@ -77,10 +77,10 @@ h1,h2,h3,p,dl{margin:0}
 .cp-lk{padding:0;border:0;background:transparent;font:500 13px "Noto Sans KR",sans-serif;color:#7A4450;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 /* 캠페인 목록 카드는 내용 높이만큼만 (공용 base.css의 창 바닥까지 채우기를 이 화면에서 끔. 따라오기 · 내부 스크롤은 그대로) */
 :root .cp-grid > .cp-list{min-height:0}
-/* 목록 칸(안쪽 약 300px)에 페이지 이동이 한 줄로 들어가게 간격만 줄인다 (공용 Pager: 알약 여백 12px · 번호 32px · 간격 4px · 이전/다음 여백 10px) */
+/* 목록 칸(안쪽 약 300px)에 페이지 이동이 한 줄로 들어가게 간격만 줄인다 (공용 Pager: 번호 36px · 간격 6px · 이전/다음 여백 8px) */
 :root .cp-list nav{gap:2px;padding:4px 6px}
 :root .cp-list nav>button:first-child,:root .cp-list nav>button:last-child{padding:0 4px;gap:3px}
 :root .cp-list nav>button:first-child{margin-right:2px}
 :root .cp-list nav>button:last-child{margin-left:2px}
-:root .cp-list nav>button:not(:first-child):not(:last-child){min-width:24px;padding:0 4px}
+:root .cp-list nav>button:not(:first-child):not(:last-child){min-width:27px;padding:0 4px var(--ink-lift)}
 :root .cp-list nav>span{margin-left:2px;padding-left:8px}

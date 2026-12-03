@@ -237,7 +237,7 @@ function CustomersPageBody() {
               />
             </div>
           )}
-          <div className="row between meta" style={{ padding: '10px 18px 8px', borderTop: '1px solid #F1E4E0' }}>
+          <div className="row between meta cl-foot" style={{ padding: '10px 18px 8px', borderTop: '1px solid #F1E4E0' }}>
             <span>
               {result
                 ? rows.length
