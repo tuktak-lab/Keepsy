@@ -24,7 +24,8 @@ export type CustomerCreateRequest = {
   phone: string;
   consents: ConsentItem[];
   consentMethod: ConsentMethod;
-  gender?: Gender;
+  /** 필수, FEMALE · MALE만 (#635, F90). OTHER는 서버가 invalid */
+  gender: Gender;
   birthYear?: number;
   preferredLanguage?: Language;
   acquisitionChannel?: AcquisitionChannel;

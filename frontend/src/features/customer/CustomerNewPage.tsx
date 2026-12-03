@@ -3,7 +3,7 @@ import { useRouter } from 'next/navigation';
 import { AppLink } from '@/components/common/AppLink';
 import { toast } from '@/components/common/Toast';
 import { api, ApiError } from '@/lib/api';
-import { CHANNELS, CONSENT_METHODS, GENDERS } from '@/lib/newCustomer';
+import { CHANNELS, CONSENT_METHODS, NEW_GENDERS } from '@/lib/newCustomer';
 import { OPTIONAL_CONSENTS, privacyDesc, privacyLabel } from '@/lib/consents';
 import { useShop } from '@/hooks/useIndustries';
 import type {
@@ -15,15 +15,15 @@ import type {
   Gender,
 } from './types';
 import styles from './CustomerNewPage.module.css';
-import type { MessageKey } from '@/lib/messages/ko';
 import { t } from '@/lib/i18n';
 import { formatPhone } from '@/lib/phone';
 
 // 고객 등록 (FR-CUS-01). POST /api/customers. 처리 스탭은 서버가 현재 근무자로 남긴다 (FR-ACC-10).
 // 개인정보 수집 · 이용 동의(PRIVACY)가 없으면 고객으로 등록하지 않는다 (E3) — 그런 손님은 고객 없는 예약으로 시간만 막는다.
 // 고객 선호 언어는 받지 않는다 (FR-I18N-01 범위 제외, F76). API 필드는 선택이라 보내지 않아도 된다.
+// 성별은 필수이고 여성 · 남성만 고른다 (#635, F90). 기존 「기타」 고객은 기본 정보 수정에서 그대로 보인다.
 
-type Field = 'name' | 'phone' | 'birthYear' | 'consents' | 'consentMethod';
+type Field = 'name' | 'phone' | 'gender' | 'birthYear' | 'consents' | 'consentMethod';
 
 export default function CustomerNewPage() {
   const router = useRouter();
@@ -48,7 +48,7 @@ export default function CustomerNewPage() {
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending || !privacy || !method || !privacyText) return;
+    if (pending || !gender || !privacy || !method || !privacyText) return;
     setError('');
     setErrors({});
     setPending(true);
@@ -57,7 +57,7 @@ export default function CustomerNewPage() {
       phone: phone.trim(),
       consents: ['PRIVACY', ...consents],
       consentMethod: method,
-      gender: gender || undefined,
+      gender,
       birthYear: birthYear ? Number(birthYear) : undefined,
       acquisitionChannel: channel || undefined,
     };
@@ -117,15 +117,18 @@ export default function CustomerNewPage() {
               {fieldError('phone')}
             </label>
             <div className={styles.field}>
-              <span className={styles.label} id="gender-label">{t('customer.new.gender')}</span>
-              <div className={styles.radios} role="radiogroup" aria-labelledby="gender-label">
-                {([['', 'customer.new.notSelected'], ...GENDERS] as [Gender | '', MessageKey][]).map(([value, label]) => (
+              <span className={styles.label} id="gender-label">
+                {t('customer.new.gender')} <em>{t('customer.required')}</em>
+              </span>
+              <div className={styles.radios} role="radiogroup" aria-labelledby="gender-label" aria-required="true" aria-invalid={Boolean(errors.gender)}>
+                {NEW_GENDERS.map(([value, label]) => (
                   <label key={value} className={styles.radio}>
                     <input type="radio" name="gender" checked={gender === value} onChange={() => setGender(value)} />
                     {t(label)}
                   </label>
                 ))}
               </div>
+              {fieldError('gender')}
             </div>
             <label className={styles.field}>
               <span className={styles.label}>{t('customer.new.birthYear')}</span>
@@ -211,7 +214,9 @@ export default function CustomerNewPage() {
         )}
 
         <div className={styles.actions}>
-          {!privacy ? (
+          {!gender ? (
+            <span className={styles.hint}>{t('customer.new.hintGender')}</span>
+          ) : !privacy ? (
             <span className={styles.hint}>{t('customer.new.hintNoPrivacy')}</span>
           ) : !method ? (
             <span className={styles.hint}>{t('customer.new.hintMethod')}</span>
@@ -219,7 +224,7 @@ export default function CustomerNewPage() {
           <AppLink href="/customers" className={styles.secondary}>
             {t('common.cancel')}
           </AppLink>
-          <button className={styles.primary} type="submit" disabled={pending || !privacy || !method || !privacyText}>
+          <button className={styles.primary} type="submit" disabled={pending || !gender || !privacy || !method || !privacyText}>
             {pending ? t('reservation.newCustomer.registering') : t('customer.new.title')}
           </button>
         </div>
