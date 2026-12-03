@@ -16,7 +16,6 @@ export function Pager(props: { page: number; pages: number; onChange: (page: num
   return (
     <nav className={styles.pager} aria-label={t('common.pager.label')}>
       <button type="button" className={`${styles.step} ${styles.prev}`} disabled={block.prev === null} onClick={() => block.prev !== null && onChange(block.prev)}>
-        <Chevron d="M15 18l-6-6 6-6" />
         {t('common.pager.prev')}
       </button>
       {block.numbers.map((n) => (
