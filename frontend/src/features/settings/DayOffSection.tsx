@@ -127,23 +127,32 @@ export function DayOffSection() {
       <PushedReservations title={pushed.title} items={pushed.items} onDismiss={() => setPushed({ title: '', items: [] })} />
 
       <div>
-        {/* 등록 줄과 목록 사이 얇은 구분선. 제목이 「임시 휴무일」이라 같은 문구는 다시 쓰지 않는다 (#643) */}
-        <div className="st-row" style={{ borderTop: '1px solid #F1E4E0', marginTop: 14, paddingTop: 12 }}>
+        {/* 머리글(매장 임시 휴무 · 월 이동) 아래 얇은 구분선. 제목이 「임시 휴무일」이라 같은 문구는 다시 쓰지 않는다 (#643 · #668) */}
+        <div className="st-row" style={{ borderBottom: '1px solid #F1E4E0', marginTop: 14, paddingBottom: 8, alignItems: 'flex-end', justifyContent: 'space-between' }}>
           {noneAtAll ? (
             <p className="st-meta" style={{ margin: 0 }}>{t('settings.dayoff.emptyAll')}</p>
           ) : month ? (
-            // 월 이동은 목록 머리에 왼쪽 정렬로 둔다 (#643)
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <button type="button" className="st-mnav" aria-label={t('settings.dayoff.prevMonth')} onClick={() => setMonth(shiftMonth(month.year, month.month0, -1))}>
-                ‹
-              </button>
-              <span className="num" style={{ minWidth: 92, textAlign: 'center', fontWeight: 600 }}>
-                {t('settings.dayoff.monthLabel', { year: month.year, month: month.month0 + 1 })}
+            <>
+              {/* 왼쪽: 「매장 임시 휴무 N」 머리글 (이번 달 휴무일이 있을 때), 오른쪽 끝: 월 이동 (#668) */}
+              <span className="st-meta" style={{ fontWeight: 600 }}>
+                {dayOffs && dayOffs.length > 0 ? (
+                  <>
+                    {t('settings.dayoff.shopGroup')} <span className="num">{dayOffs.filter((d) => d.staffId === null).length}</span>
+                  </>
+                ) : null}
               </span>
-              <button type="button" className="st-mnav" aria-label={t('settings.dayoff.nextMonth')} onClick={() => setMonth(shiftMonth(month.year, month.month0, 1))}>
-                ›
-              </button>
-            </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
+                <button type="button" className="st-mnav" aria-label={t('settings.dayoff.prevMonth')} onClick={() => setMonth(shiftMonth(month.year, month.month0, -1))}>
+                  ‹
+                </button>
+                <span className="num" style={{ minWidth: 92, textAlign: 'center', fontWeight: 600 }}>
+                  {t('settings.dayoff.monthLabel', { year: month.year, month: month.month0 + 1 })}
+                </span>
+                <button type="button" className="st-mnav" aria-label={t('settings.dayoff.nextMonth')} onClick={() => setMonth(shiftMonth(month.year, month.month0, 1))}>
+                  ›
+                </button>
+              </span>
+            </>
           ) : null}
         </div>
         {noneAtAll ? null : listFailed ? (
@@ -163,10 +172,13 @@ export function DayOffSection() {
             ['settings.dayoff.shopGroup', dayOffs.filter((d) => d.staffId === null)],
             ['settings.dayoff.staffGroup', dayOffs.filter((d) => d.staffId !== null)],
           ] as const).map(([title, list]) => (
-            <div key={title} style={{ marginTop: 12 }}>
-              <div className="st-meta" style={{ fontWeight: 600, paddingBottom: 6 }}>
-                {t(title)} <span className="num">{list.length}</span>
-              </div>
+            <div key={title} style={{ marginTop: title === 'settings.dayoff.shopGroup' ? 0 : 12 }}>
+              {/* 매장 그룹의 머리글은 위 월 이동 줄 왼쪽에 있다 (#668) */}
+              {title === 'settings.dayoff.shopGroup' ? null : (
+                <div className="st-meta" style={{ fontWeight: 600, paddingBottom: 8, borderBottom: '1px solid #F1E4E0' }}>
+                  {t(title)} <span className="num">{list.length}</span>
+                </div>
+              )}
               {list.length === 0 ? (
                 <p className="st-meta">{t('settings.dayoff.noneInGroup')}</p>
               ) : (
@@ -385,6 +397,11 @@ function DayOffForm(props: { today: string; staff: Staff[]; onAdded: (pushed: Pu
   );
 }
 
+/** 휴무일 줄 안의 삭제 · 확인 버튼은 기본(36px)보다 살짝 작게 (#668) */
+const SMALL_BTN = { height: 30, minHeight: 30, padding: '0 12px', fontSize: 12 } as const;
+/** 삭제는 휴지통 아이콘 버튼 (글자는 aria-label · title) */
+const ICON_BTN = { width: 30, height: 30, minHeight: 30, padding: 0 } as const;
+
 /** 임시 휴무일 한 줄. 삭제는 한 번 더 확인한다 */
 function DayOffRow(props: { dayOff: DayOff; staffName: string | null; past: boolean; onDeleted: () => void }) {
   const { dayOff: d } = props;
@@ -420,16 +437,21 @@ function DayOffRow(props: { dayOff: DayOff; staffName: string | null; past: bool
       {confirm ? (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <span className="st-meta">{t('settings.dayoff.deleteNote')}</span>
-          <button type="button" className="st-btn" disabled={busy} onClick={() => setConfirm(false)}>
+          <button type="button" className="st-btn" style={SMALL_BTN} disabled={busy} onClick={() => setConfirm(false)}>
             {t('common.cancel')}
           </button>
-          <button type="button" className="st-btn p" disabled={busy} onClick={() => void remove()}>
+          <button type="button" className="st-btn p" style={SMALL_BTN} disabled={busy} onClick={() => void remove()}>
             {busy ? t('customer.deleting') : t('customer.delete')}
           </button>
         </span>
       ) : (
-        <button type="button" className="st-btn" onClick={() => setConfirm(true)}>
-          {t('customer.delete')}
+        <button type="button" className="st-btn" style={ICON_BTN} aria-label={t('customer.delete')} title={t('customer.delete')} onClick={() => setConfirm(true)}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 6h18" />
+            <path d="M8 6V4h8v2" />
+            <path d="M19 6l-1 14H6L5 6" />
+            <path d="M10 11v6M14 11v6" />
+          </svg>
         </button>
       )}
     </div>
