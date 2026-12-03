@@ -240,7 +240,7 @@ function SchedulePageBody() {
   const block = (b: Block, left: number, width: number, over = false, stacked = false) => {
     const { r, tone } = b;
     const h = cardHeight(b);
-    const lines = Math.min(3, Math.max(0, Math.floor((h - 8 - 17.5) / 16.2)));
+    const lines = Math.min(3, Math.max(0, Math.floor((h - 12 - 17.5) / 16.2))); // 12 = 카드 위아래 안쪽 여백 (6px × 2, #617)
     const route = CHANNEL_LABEL[r.channel] ?? r.channel;
     const treat = r.services.map((s) => s.name).join(' + ');
     const label = r.consultFirst ? `${toneLabel(tone)} · ${t('reservation.consultFirst')}` : toneLabel(tone);
@@ -516,7 +516,7 @@ function SchedulePageBody() {
                             aria-label={t('reservation.overlap.badgeTitle', { n })}
                             onClick={() => setOverlap({ col: b.col, start: b.start, end: b.end })}
                             // 카드 첫 줄(이름 줄) 높이에 맞춰 카드 오른쪽 안쪽. 카드는 그만큼 오른쪽 여백을 둔다 (.blk.stacked)
-                            style={{ top: topOf(b.start) + 2 + (cardHeight(b) < 44 ? (cardHeight(b) - 20) / 2 : 4), left: `calc(${(b.col + 1) * gW}% - 3px - 6px)` }}
+                            style={{ top: topOf(b.start) + 2 + (cardHeight(b) < 44 ? (cardHeight(b) - 20) / 2 : 6), left: `calc(${(b.col + 1) * gW}% - 3px - 8px)` }}
                           >
                             {t('reservation.overlap.tag', { n })}
                           </button>
