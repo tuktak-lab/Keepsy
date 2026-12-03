@@ -56,6 +56,24 @@ export type StaffAnalytics = {
   staff: StaffRow[];
 };
 
+/** GET /api/analytics/staff/{staffId}/joint-payments 한 줄 (Keepsy #611): 그 직원이 참여한 공동 시술 결제, 결제일시 최신순.
+ *  고객 없이 마감(E3)이면 customerId · customerName이 null, 삭제된 고객(C12)이면 customerDeleted. staff는 조회한 직원 포함 전원, 원장 먼저 */
+export type JointPayment = {
+  id: number;
+  paidAt: string;
+  amount: number;
+  reservationId: number;
+  customerId: number | null;
+  customerName: string | null;
+  customerDeleted: boolean;
+  staff: { id: number; name: string }[];
+};
+
+/** 결제 목록 합계. 직원별 성과의 그 직원 jointRevenue와 같아야 한다 */
+export function jointTotal(list: JointPayment[]): number {
+  return list.reduce((sum, p) => sum + p.amount, 0);
+}
+
 /** 매출 구성 한 줄: 직원별 귀속 매출 다음에 공동 시술. 금액이 0인 공동 시술 줄은 뺀다.
  *  담당 직원을 못 찾은 결제(데이터 오류)는 서버가 내부에서만 다루고 화면에 내보내지 않는다 */
 export type RevenuePart = { kind: 'staff' | 'joint'; id?: number; name?: string; amount: number };

@@ -1,7 +1,16 @@
 // 실행: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { periodQuery, revenueParts, revisitDelta, revisitRate, shareOf, type StaffAnalytics } from './analytics.ts';
+import { jointTotal, periodQuery, revenueParts, revisitDelta, revisitRate, shareOf, type JointPayment, type StaffAnalytics } from './analytics.ts';
+
+test('jointTotal: 공동 시술 결제 목록 합계 (나누지 않은 전액), 빈 목록은 0', () => {
+  const p = (id: number, amount: number): JointPayment => ({
+    id, paidAt: '2026-12-01T14:00:00', amount, reservationId: id, customerId: null, customerName: null, customerDeleted: false,
+    staff: [{ id: 1, name: '원장' }, { id: 2, name: '스탭' }],
+  });
+  assert.equal(jointTotal([p(1, 100000), p(2, 50000)]), 150000);
+  assert.equal(jointTotal([]), 0);
+});
 
 test('periodQuery: 고정 기간은 period만, 직접 지정은 날짜 검사', () => {
   assert.equal(periodQuery('THIS_MONTH', '', ''), 'period=THIS_MONTH');
