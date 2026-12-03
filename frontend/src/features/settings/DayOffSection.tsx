@@ -103,8 +103,8 @@ export function DayOffSection() {
       <PushedReservations title={pushed.title} items={pushed.items} onDismiss={() => setPushed({ title: '', items: [] })} />
 
       <div>
-        <div className="st-row" style={{ borderTop: 0, paddingTop: 10 }}>
-          <span className="st-lbl grow">{t('settings.dayoff.temp')}</span>
+        {/* 등록 줄과 목록 사이 얇은 구분선. 제목이 「임시 휴무일」이라 같은 문구는 다시 쓰지 않는다 (#643) */}
+        <div className="st-row" style={{ borderTop: '1px solid #F1E4E0', marginTop: 14, paddingTop: 12, justifyContent: 'flex-end' }}>
           {month ? (
             // 오른쪽 아래에 떠 있는 [맨 위로] 버튼과 겹치지 않게 오른쪽을 띄운다
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginRight: 56 }}>
