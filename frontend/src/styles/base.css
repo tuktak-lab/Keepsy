@@ -72,12 +72,9 @@ html {
 }
 
 :root body {
-  /* 로즈 한 계열의 그라데이션: 위쪽은 밝은 블러시, 아래로 갈수록 더스티 로즈.
+  /* 로즈 한 계열의 그라데이션(body::after): 위쪽은 밝은 블러시, 아래로 갈수록 더스티 로즈.
      그 위에 body::before 의 같은 계열 번짐이 깔려 반투명 카드 너머로 비친다 */
-  background:
-    radial-gradient(1100px 720px at 8% -4%, rgba(252, 249, 248, 0.9), transparent 60%),
-    linear-gradient(160deg, #f9f4f3 0%, #f2e8e7 45%, #e9dcdc 100%);
-  background-attachment: fixed;
+  background: #f2e8e7;
   color: var(--body);
   font-size: 14px;
   line-height: 1.6;
@@ -136,6 +133,20 @@ html {
     radial-gradient(34% 38% at 24% 92%, rgba(222, 204, 206, 0.45), transparent 72%),
     radial-gradient(26% 30% at 56% 46%, rgba(248, 242, 242, 0.6), transparent 70%);
   filter: blur(40px);
+  will-change: transform; /* 따로 합성해 스크롤할 때마다 흐림을 다시 그리지 않게 (#629) */
+}
+/* 바탕 그라데이션: 예전 body의 background-attachment: fixed 대신 화면에 고정된 층.
+   고정 배경은 스크롤마다 다시 그려져 sticky 사이드바 · 상단바의 유리 효과가 깜빡였다 (#629) */
+:root body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 720px at 8% -4%, rgba(252, 249, 248, 0.9), transparent 60%),
+    linear-gradient(160deg, #f9f4f3 0%, #f2e8e7 45%, #e9dcdc 100%);
+  will-change: transform;
 }
 
 /* ── 표면: 모든 카드가 같은 유리 ──
