@@ -334,7 +334,9 @@ export default function CampaignDetailPage() {
                     </tbody>
                   </table>
                 )}
-                <Pager page={msgPage} pages={Math.ceil(c.messages.totalElements / RESULT_PAGE)} onChange={(n) => void goPage(n)} />
+                <div className="detail-pager">
+                  <Pager page={msgPage} pages={Math.ceil(c.messages.totalElements / RESULT_PAGE)} onChange={(n) => void goPage(n)} />
+                </div>
                 {moreBusy ? <p className="meta">{t('common.loading')}</p> : null}
                 {moreError && (
                   <p className="meta" role="alert" style={{ color: '#8A2F3F', marginTop: 6 }}>

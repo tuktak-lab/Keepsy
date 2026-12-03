@@ -193,6 +193,8 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .detail-card{max-width:720px;padding:24px 28px}
 /* 캠페인 결과는 퍼널 · 대조군 · 대상 목록이 길어 본문 폭을 다 쓴다 (#418). 예약 상세 · 시술 마감은 720px 그대로 */
 .detail-card.wide{max-width:none}
+/* 캠페인 결과 자세히 보기의 페이지 이동은 표 오른쪽 끝에 (#640). 공용 Pager의 가운데 정렬(margin:0 auto)을 고객 목록 .cl-foot처럼 덮는다 */
+.detail-pager>nav{margin:0 0 0 auto}
 /* 예약 상세 아래 지난 방문 (#445) */
 .detail-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:16px;align-items:start}
 .detail-row > .detail-card{max-width:none}
