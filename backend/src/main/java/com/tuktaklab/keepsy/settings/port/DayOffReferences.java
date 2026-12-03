@@ -9,9 +9,15 @@ import java.util.Optional;
 public interface DayOffReferences {
 
     /**
+     * 스탭 행을 {@code SELECT … FOR UPDATE}로 잠근다. 예약 등록 · 수정도 담당 스탭 행을 먼저 잠그므로 그 스탭의 예약과 휴무 등록이 줄을 선다
+     * (#644)
+     *
      * @return 이 매장 스탭이면 활성 여부, 없거나 다른 매장이면 empty
      */
-    Optional<Boolean> staffActive(long shopId, long staffId);
+    Optional<Boolean> lockStaff(long shopId, long staffId);
+
+    /** 매장 휴무용: 이 매장 스탭 행을 모두 ID 순서로 잠근다 (#644) */
+    void lockAllStaff(long shopId);
 
     /**
      * @param customerName 고객 없는 예약이면 null

@@ -2,7 +2,6 @@ package com.tuktaklab.keepsy.settings;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -33,8 +32,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * POST · DELETE /api/day-offs 휴무일 등록 · 삭제 (Keepsy #32, CONTRACTS 6장 SET, FR-SET-07, C7, F12, F32).
- * 실제 MySQL에서 돈다. 모의 데이터만 쓴다.
+ * POST · DELETE /api/day-offs 휴무일 등록 · 삭제 (Keepsy #32 · #644, CONTRACTS 6장 SET, FR-SET-07, C7,
+ * F32). 실제 MySQL에서 돈다. 모의 데이터만 쓴다.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -95,66 +94,88 @@ class DayOffWriteTest {
     }
 
     @Test
-    void 확정_예약이_있는_날_스탭_휴무를_넣으면_그_스탭_예약만_돌려주고_상태는_그대로_예약_시간이_빈다() throws Exception {
+    void 확정_예약이_있는_날_스탭_휴무는_conflict_409로_그_스탭_예약만_돌려주고_넣지_않는다() throws Exception {
         long customer = data.customer(shop, false, null);
-        long pushed = reservation(staff, customer, DAY.atTime(11, 0), "CONFIRMED");
+        long booked = reservation(staff, customer, DAY.atTime(11, 0), "CONFIRMED");
         long noCustomer = reservation(staff, null, DAY.atTime(15, 0), "CONFIRMED");
         reservation(staff, null, DAY.atTime(13, 0), "CANCELED");
         reservation(other, null, DAY.atTime(11, 0), "CONFIRMED");
-        assertThat(reservations.availableTimes(shop, staff, DAY, 30)).isNotEmpty();
 
+        create("{\"date\":\"%s\",\"staffId\":%d}".formatted(DAY, staff))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("conflict"))
+                .andExpect(
+                        jsonPath("$.error.details[*].id")
+                                .value(contains((int) booked, (int) noCustomer)))
+                .andExpect(
+                        jsonPath("$.error.details[0].startAt")
+                                .value(DAY.atTime(11, 0) + ":00+09:00"))
+                .andExpect(jsonPath("$.error.details[1].customerName").value(nullValue()));
+
+        assertThat(dayOffCount()).isZero();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT status FROM reservation WHERE id = ?",
+                                String.class,
+                                booked))
+                .isEqualTo("CONFIRMED");
+        assertThat(reservations.availableTimes(shop, staff, DAY, 30)).isNotEmpty();
+    }
+
+    @Test
+    void 충돌_예약을_모두_취소하면_등록되고_그날_예약_시간이_빈다_삭제하면_다시_열린다() throws Exception {
+        long a = reservation(staff, null, DAY.atTime(11, 0), "CONFIRMED");
+        long b = reservation(staff, null, DAY.atTime(15, 0), "CONFIRMED");
+        create("{\"date\":\"%s\",\"staffId\":%d}".formatted(DAY, staff))
+                .andExpect(status().isConflict());
+
+        // 하나만 해소하면 남은 것만 돌려준다
+        reservations.cancel(shop, a);
+        create("{\"date\":\"%s\",\"staffId\":%d}".formatted(DAY, staff))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.details[*].id").value(contains((int) b)));
+
+        reservations.cancel(shop, b);
         String body =
                 create(
                                 "{\"date\":\"%s\",\"staffId\":%d,\"reason\":\"  병원  \"}"
                                         .formatted(DAY, staff))
                         .andExpect(status().isCreated())
-                        .andExpect(
-                                jsonPath("$.pushedReservations[*].id")
-                                        .value(contains((int) pushed, (int) noCustomer)))
-                        .andExpect(
-                                jsonPath("$.pushedReservations[0].startAt")
-                                        .value(DAY.atTime(11, 0) + ":00+09:00"))
-                        .andExpect(
-                                jsonPath("$.pushedReservations[1].customerName").value(nullValue()))
+                        .andExpect(jsonPath("$.pushedReservations").doesNotExist())
                         .andReturn()
                         .getResponse()
                         .getContentAsString();
         long id = ((Number) JsonPath.read(body, "$.id")).longValue();
 
-        assertThat(
-                        jdbc.queryForObject(
-                                "SELECT status FROM reservation WHERE id = ?",
-                                String.class,
-                                pushed))
-                .isEqualTo("CONFIRMED");
         assertThat(jdbc.queryForObject("SELECT reason FROM day_off WHERE id = ?", String.class, id))
                 .isEqualTo("병원");
         assertThat(reservations.availableTimes(shop, staff, DAY, 30)).isEmpty();
         assertThat(reservations.availableTimes(shop, other, DAY, 30)).isNotEmpty();
 
-        // 삭제하면 그날 다시 예약할 수 있다
         remove(id).andExpect(status().isNoContent());
         assertThat(reservations.availableTimes(shop, staff, DAY, 30)).isNotEmpty();
     }
 
     @Test
-    void 매장_휴무는_모든_스탭의_확정_예약을_돌려준다() throws Exception {
+    void 매장_휴무는_모든_스탭의_그날_확정_예약으로_막는다() throws Exception {
         long a = reservation(staff, null, DAY.atTime(11, 0), "CONFIRMED");
         long b = reservation(other, null, DAY.atTime(12, 0), "CONFIRMED");
         reservation(staff, null, DAY.plusDays(1).atTime(11, 0), "CONFIRMED");
+        reservation(other, null, DAY.minusDays(1).atTime(23, 0), "CONFIRMED");
 
         create("{\"date\":\"%s\"}".formatted(DAY))
-                .andExpect(status().isCreated())
-                .andExpect(
-                        jsonPath("$.pushedReservations[*].id").value(contains((int) a, (int) b)));
-        assertThat(reservations.availableTimes(shop, other, DAY, 30)).isEmpty();
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.details[*].id").value(contains((int) a, (int) b)));
+        assertThat(dayOffCount()).isZero();
+
+        // 다른 날 예약만 있으면 등록된다
+        create("{\"date\":\"%s\"}".formatted(DAY.plusDays(2))).andExpect(status().isCreated());
+        assertThat(reservations.availableTimes(shop, other, DAY.plusDays(2), 30)).isEmpty();
     }
 
     @Test
     void 같은_날_같은_대상이면_duplicate_409_매장_휴무와_스탭_휴무는_따로_넣을_수_있다() throws Exception {
-        create("{\"date\":\"%s\"}".formatted(DAY))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.pushedReservations").value(empty()));
+        create("{\"date\":\"%s\"}".formatted(DAY)).andExpect(status().isCreated());
         create("{\"date\":\"%s\",\"staffId\":%d}".formatted(DAY, staff))
                 .andExpect(status().isCreated());
 
@@ -189,12 +210,7 @@ class DayOffWriteTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("not_found"));
 
-        assertThat(
-                        jdbc.queryForObject(
-                                "SELECT COUNT(*) FROM day_off WHERE shop_id = ?",
-                                Integer.class,
-                                shop))
-                .isZero();
+        assertThat(dayOffCount()).isZero();
     }
 
     @Test
@@ -226,6 +242,11 @@ class DayOffWriteTest {
         mvc.perform(delete("/api/day-offs/{id}", otherDayOff).session(session(false)).with(csrf()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("owner_pin_required"));
+    }
+
+    private int dayOffCount() {
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM day_off WHERE shop_id = ?", Integer.class, shop);
     }
 
     private long reservation(long staffId, Long customerId, LocalDateTime startAt, String status) {

@@ -20,15 +20,23 @@ class JdbcDayOffReferences implements DayOffReferences {
     private final NamedParameterJdbcTemplate jdbc;
 
     @Override
-    public Optional<Boolean> staffActive(long shopId, long staffId) {
+    public Optional<Boolean> lockStaff(long shopId, long staffId) {
         return jdbc
                 .queryForList(
-                        "SELECT status FROM staff WHERE id = :staffId AND shop_id = :shopId",
+                        "SELECT status FROM staff WHERE id = :staffId AND shop_id = :shopId FOR UPDATE",
                         new MapSqlParameterSource("staffId", staffId).addValue("shopId", shopId),
                         String.class)
                 .stream()
                 .findFirst()
                 .map("ACTIVE"::equals);
+    }
+
+    @Override
+    public void lockAllStaff(long shopId) {
+        jdbc.queryForList(
+                "SELECT id FROM staff WHERE shop_id = :shopId ORDER BY id FOR UPDATE",
+                new MapSqlParameterSource("shopId", shopId),
+                Long.class);
     }
 
     @Override
