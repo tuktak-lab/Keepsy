@@ -20,6 +20,14 @@ export function shiftMonth(year: number, month0: number, delta: number): { year:
   return { year: Math.floor(total / 12), month0: ((total % 12) + 12) % 12 };
 }
 
+/** 이번 달부터 `count`개 달의 조회 기간. 앞으로 임시 휴무일이 하나라도 있는지 볼 때 쓴다 (#643) */
+export function upcomingMonthRanges(year: number, month0: number, count: number): { from: DateStr; to: DateStr }[] {
+  return Array.from({ length: count }, (_, i) => {
+    const m = shiftMonth(year, month0, i);
+    return monthRange(m.year, m.month0);
+  });
+}
+
 /** 'YYYY-MM-DD' → '11월 28일 (금)' */
 export function formatDayOffDate(date: DateStr): string {
   return t('settings.dayoff.dateFormat', { date: monthDayText(date), dow: dowLabel(dayIndex(date)) });
