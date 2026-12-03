@@ -6,7 +6,11 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -74,7 +78,10 @@ public class Customer {
     @Enumerated(EnumType.STRING)
     private Gender gender;
 
+    /** 생년월일이 있으면 그 연도. 생년월일 없이 연도만 있는 기존 고객도 있다 (Keepsy #636) */
     private Integer birthYear;
+
+    private LocalDate birthDate;
 
     @Enumerated(EnumType.STRING)
     private PreferredLanguage preferredLanguage;
@@ -93,7 +100,9 @@ public class Customer {
         customer.name = c.name();
         customer.phone = normalizePhone(c.phone());
         customer.gender = c.gender();
-        customer.birthYear = c.birthYear();
+        customer.birthDate = c.birthDate();
+        customer.birthYear =
+                c.birthDate() != null ? Integer.valueOf(c.birthDate().getYear()) : c.birthYear();
         customer.preferredLanguage = c.preferredLanguage();
         customer.acquisitionChannel = c.acquisitionChannel();
         customer.registeredAt = now;
@@ -107,8 +116,31 @@ public class Customer {
             String phone,
             Gender gender,
             Integer birthYear,
+            LocalDate birthDate,
             PreferredLanguage preferredLanguage,
             AcquisitionChannel acquisitionChannel) {}
+
+    private static final DateTimeFormatter BIRTH_DATE =
+            DateTimeFormatter.ofPattern("uuuuMMdd").withResolverStyle(ResolverStyle.STRICT);
+
+    /**
+     * 생년월일 {@code YYYYMMDD} 8자리를 날짜로 (Keepsy #636). 비어 있으면 null. 범위(1900-01-01 ~ 오늘)는 부르는 쪽이 본다
+     *
+     * @throws IllegalArgumentException 8자리 숫자가 아니거나 없는 날짜(예: 20050230)
+     */
+    static LocalDate parseBirthDate(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        if (!text.matches("\\d{8}")) {
+            throw new IllegalArgumentException(text);
+        }
+        try {
+            return LocalDate.parse(text, BIRTH_DATE);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException(text, e);
+        }
+    }
 
     /** 형식은 요청 검증을 통과한 값. 휴대폰은 {@code 010-0000-0000}으로 맞춘다 */
     /** 번호 · 선호 언어가 null이면 지금 값을 둔다. 화면은 전체 번호를 조회하지 않고 선호 언어를 받지 않는다 (F78, F76 ①) */
@@ -116,7 +148,9 @@ public class Customer {
         name = b.name();
         if (b.phone() != null) phone = normalizePhone(b.phone());
         gender = b.gender();
-        birthYear = b.birthYear();
+        birthDate = b.birthDate();
+        birthYear =
+                b.birthDate() != null ? Integer.valueOf(b.birthDate().getYear()) : b.birthYear();
         if (b.preferredLanguage() != null) preferredLanguage = b.preferredLanguage();
         acquisitionChannel = b.acquisitionChannel();
     }
@@ -140,6 +174,7 @@ public class Customer {
         phone = null;
         gender = null;
         birthYear = null;
+        birthDate = null;
         preferredLanguage = null;
         serviceCaution = null;
         healthCaution = null;

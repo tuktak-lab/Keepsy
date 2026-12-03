@@ -59,8 +59,8 @@ public class CustomerService {
      *
      * @param staffId 처리 스탭 = 현재 근무자
      * @return 만든 고객 ID
-     * @throws ApiException 개인정보 동의 없음 · CSV 전용 동의 방법 · 올해 뒤 출생 연도면 {@code invalid}, 매장 안 같은 번호면
-     *     {@code duplicate}
+     * @throws ApiException 개인정보 동의 없음 · CSV 전용 동의 방법 · 올해 뒤 출생 연도 · 범위 밖 생년월일이면 {@code invalid}, 매장
+     *     안 같은 번호면 {@code duplicate}
      */
     @Transactional
     public long register(long shopId, long staffId, NewCustomer c) {
@@ -71,7 +71,7 @@ public class CustomerService {
         if (c.consentMethod() == Consent.Method.IMPORT) {
             throw new ApiException(ErrorCode.INVALID, "가져오기 동의 방법은 CSV 등록에서만 씁니다");
         }
-        checkBirthYear(c.birthYear());
+        checkBirth(c.birthYear(), c.birthDate());
         LocalDateTime now = LocalDateTime.now(clock);
         Customer customer = Customer.register(shopId, c, now);
         // 삭제된 고객은 번호가 NULL이라 걸리지 않고 새 고객이 된다 (C12 보완)
@@ -95,12 +95,12 @@ public class CustomerService {
     /**
      * 기본 정보 수정 (명세서 2장 「고객 기본 정보 수정」). 권한(CUSTOMER_EDIT)은 컨트롤러에서 검사한다.
      *
-     * @throws ApiException 다른 매장 · 삭제된 고객이면 {@code not_found}, 올해 뒤 출생 연도면 {@code invalid}, 매장 안 다른
-     *     고객과 같은 번호면 {@code duplicate}
+     * @throws ApiException 다른 매장 · 삭제된 고객이면 {@code not_found}, 올해 뒤 출생 연도 · 범위 밖 생년월일이면 {@code
+     *     invalid}, 매장 안 다른 고객과 같은 번호면 {@code duplicate}
      */
     @Transactional
     public void update(long shopId, long customerId, Customer.BasicInfo b) {
-        checkBirthYear(b.birthYear());
+        checkBirth(b.birthYear(), b.birthDate());
         Customer customer =
                 customerRepository
                         .findByIdAndShopIdAndStatus(customerId, shopId, Customer.Status.ACTIVE)
@@ -626,9 +626,13 @@ public class CustomerService {
                 retentionExpiredQuery.count(shopId, years, today));
     }
 
-    private void checkBirthYear(Integer birthYear) {
+    private void checkBirth(Integer birthYear, LocalDate birthDate) {
         if (birthYear != null && birthYear > Year.now(clock).getValue()) {
             throw new ApiException(ErrorCode.INVALID, "출생 연도가 올해보다 늦습니다");
+        }
+        if (birthDate != null
+                && (birthDate.getYear() < 1900 || birthDate.isAfter(LocalDate.now(clock)))) {
+            throw invalid("birthDate", "생년월일은 1900년 1월 1일부터 오늘까지입니다");
         }
     }
 

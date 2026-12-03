@@ -756,7 +756,9 @@ class SeedGenerator {
                             consents,
                             methods[rnd.nextInt(methods.length)],
                             gender,
-                            1970 + rnd.nextInt(36),
+                            null,
+                            // 난수를 더 쓰지 않고 정해진 월일을 붙인다 (같은 -Pseed.random이면 다른 값이 그대로다)
+                            LocalDate.of(1970 + rnd.nextInt(36), 1 + n % 12, 1 + n * 7 % 28),
                             language,
                             Customer.AcquisitionChannel.values()[
                                     rnd.nextInt(Customer.AcquisitionChannel.values().length)]);

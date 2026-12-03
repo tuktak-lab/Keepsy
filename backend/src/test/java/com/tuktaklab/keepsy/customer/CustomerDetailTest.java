@@ -53,7 +53,8 @@ class CustomerDetailTest {
         long customer = data.customer(shop, true, "노쇼 반복");
         jdbc.update(
                 "UPDATE customer SET service_caution = '젤 리무버 주의', health_caution = '아세톤 알레르기',"
-                        + " preference_memo = '조용한 시술 선호' WHERE id = ?",
+                        + " preference_memo = '조용한 시술 선호', birth_year = 1995, birth_date = '1995-03-15'"
+                        + " WHERE id = ?",
                 customer);
         reservation(customer, "NO_SHOW");
         reservation(customer, "NO_SHOW");
@@ -65,6 +66,8 @@ class CustomerDetailTest {
         Detail d = service.detail(shop, customer);
 
         assertThat(d.phone()).matches("010-\\*{4}-\\d{4}");
+        assertThat(d.birthDate()).isEqualTo("19950315");
+        assertThat(d.birthYear()).isEqualTo(1995);
         assertThat(d.serviceCaution()).isEqualTo("젤 리무버 주의");
         assertThat(d.healthCaution()).isEqualTo("아세톤 알레르기");
         assertThat(d.noShowCount()).isEqualTo(2);

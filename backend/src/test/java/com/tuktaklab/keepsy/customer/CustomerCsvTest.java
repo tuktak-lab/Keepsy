@@ -30,7 +30,7 @@ class CustomerCsvTest {
         CATEGORIES.put("기타", "ETC");
     }
 
-    private static final String HEADER = "이름,휴대폰,성별,출생연도,메모,방문일,시술카테고리\n";
+    private static final String HEADER = "이름,휴대폰,성별,생년월일,메모,방문일,시술카테고리\n";
 
     private static Parsed read(String csv) {
         return CustomerCsv.read(csv.getBytes(StandardCharsets.UTF_8), TODAY, CATEGORIES);
@@ -44,7 +44,7 @@ class CustomerCsvTest {
 
     @Test
     void 한글_값을_enum으로_바꾸고_번호를_맞춘다() {
-        Parsed p = read(HEADER + "모의 고객,01000000001,여성,1990,첫 상담,2026-03-01,속눈썹\n");
+        Parsed p = read(HEADER + "모의 고객,01000000001,여성,19900315,첫 상담,2026-03-01,속눈썹\n");
 
         assertThat(p.errors()).isEmpty();
         assertThat(p.rows())
@@ -54,7 +54,7 @@ class CustomerCsvTest {
                                 "모의 고객",
                                 "010-0000-0001",
                                 Customer.Gender.FEMALE,
-                                1990,
+                                LocalDate.of(1990, 3, 15),
                                 "첫 상담",
                                 LocalDate.of(2026, 3, 1),
                                 "LASH"));
@@ -113,8 +113,8 @@ class CustomerCsvTest {
         Parsed p =
                 read(
                         HEADER
-                                + ",010-1234,남자,1899,,2026-02-30,\n"
-                                + "모의,010-0000-0001,,2027,,2026-11-26,네일\n"
+                                + ",010-1234,남자,20050230,,2026-02-30,\n"
+                                + "모의,010-0000-0001,,20261126,,2026-11-26,네일\n"
                                 + "모의,010-0000-0002,,,,,손톱\n"
                                 + "모의,010-0000-0003,,,,2026-03-01,\n"
                                 + "모의,010-0000-0004,,,"
@@ -129,9 +129,11 @@ class CustomerCsvTest {
                         new RowError(
                                 2,
                                 "이름이 없습니다, 휴대폰 번호는 010으로 시작하는 11자리입니다, 성별은 여성 · 남성 · 기타 중 하나입니다,"
-                                        + " 출생연도는 1900년부터 올해까지의 4자리 숫자입니다, 방문일은 YYYY-MM-DD 형식입니다,"
+                                        + " 생년월일은 1900년 1월 1일부터 오늘까지의 날짜를 YYYYMMDD로 적어 주세요, 방문일은 YYYY-MM-DD 형식입니다,"
                                         + " 방문일과 시술카테고리는 함께 적어 주세요"),
-                        new RowError(3, "출생연도는 1900년부터 올해까지의 4자리 숫자입니다, 방문일이 오늘보다 늦습니다"),
+                        new RowError(
+                                3,
+                                "생년월일은 1900년 1월 1일부터 오늘까지의 날짜를 YYYYMMDD로 적어 주세요, 방문일이 오늘보다 늦습니다"),
                         new RowError(
                                 4,
                                 "시술카테고리는 네일 · 속눈썹 · 왁싱 · 반영구 · 기타 중 하나입니다, 방문일과 시술카테고리는 함께 적어 주세요"),

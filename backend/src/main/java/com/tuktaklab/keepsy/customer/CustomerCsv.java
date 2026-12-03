@@ -33,12 +33,12 @@ final class CustomerCsv {
     static final String NAME = "이름";
     static final String PHONE = "휴대폰";
     static final String GENDER = "성별";
-    static final String BIRTH_YEAR = "출생연도";
+    static final String BIRTH_DATE = "생년월일";
     static final String MEMO = "메모";
     static final String VISIT_DATE = "방문일";
     static final String CATEGORY = "시술카테고리";
     private static final Set<String> HEADERS =
-            Set.of(NAME, PHONE, GENDER, BIRTH_YEAR, MEMO, VISIT_DATE, CATEGORY);
+            Set.of(NAME, PHONE, GENDER, BIRTH_DATE, MEMO, VISIT_DATE, CATEGORY);
 
     private static final Map<String, Customer.Gender> GENDERS =
             Map.of(
@@ -62,7 +62,7 @@ final class CustomerCsv {
             String name,
             String phone,
             Customer.Gender gender,
-            Integer birthYear,
+            LocalDate birthDate,
             String memo,
             LocalDate visitDate,
             String category) {}
@@ -74,7 +74,7 @@ final class CustomerCsv {
     /**
      * 파일 단위 검사(크기 · 인코딩 · 헤더 · 행 수)를 하고 행마다 값을 검사한다.
      *
-     * @param today 오늘 (Asia/Seoul). 방문일 · 출생연도 상한
+     * @param today 오늘 (Asia/Seoul). 방문일 · 생년월일 상한
      * @param categories 「시술카테고리」 칸 값(사용 중인 카테고리 이름) → 코드 (#536)
      * @throws ApiException 파일 단위 문제면 {@code invalid}. 아무것도 저장하지 않는다
      */
@@ -179,7 +179,7 @@ final class CustomerCsv {
         if (genderText != null && gender == null) {
             problems.add("성별은 여성 · 남성 · 기타 중 하나입니다");
         }
-        Integer birthYear = birthYear(value(r, columns, BIRTH_YEAR), today, problems);
+        LocalDate birthDate = birthDate(value(r, columns, BIRTH_DATE), today, problems);
         String memo = value(r, columns, MEMO);
         if (memo != null && memo.length() > 2_000) {
             problems.add("메모는 2,000자 이하입니다");
@@ -198,23 +198,25 @@ final class CustomerCsv {
                 name,
                 phone == null ? null : Customer.normalizePhone(phone),
                 gender,
-                birthYear,
+                birthDate,
                 memo,
                 visitDate,
                 category);
     }
 
-    private static Integer birthYear(String text, LocalDate today, List<String> problems) {
-        if (text == null) {
+    /** 고객 등록과 같은 규칙: YYYYMMDD 8자리, 실제 있는 날짜, 1900-01-01 ~ 오늘 (Keepsy #636) */
+    private static LocalDate birthDate(String text, LocalDate today, List<String> problems) {
+        LocalDate date;
+        try {
+            date = Customer.parseBirthDate(text);
+        } catch (IllegalArgumentException e) {
+            date = LocalDate.MIN;
+        }
+        if (date != null && (date.getYear() < 1900 || date.isAfter(today))) {
+            problems.add("생년월일은 1900년 1월 1일부터 오늘까지의 날짜를 YYYYMMDD로 적어 주세요");
             return null;
         }
-        if (!text.matches("\\d{4}")
-                || Integer.parseInt(text) < 1900
-                || Integer.parseInt(text) > today.getYear()) {
-            problems.add("출생연도는 1900년부터 올해까지의 4자리 숫자입니다");
-            return null;
-        }
-        return Integer.parseInt(text);
+        return date;
     }
 
     private static LocalDate visitDate(String text, LocalDate today, List<String> problems) {

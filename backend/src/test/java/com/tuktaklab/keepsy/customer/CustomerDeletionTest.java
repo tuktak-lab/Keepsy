@@ -317,6 +317,7 @@ class CustomerDeletionTest {
                                 null,
                                 null,
                                 null,
+                                null,
                                 null));
 
         assertThat(again).isNotEqualTo(c);
