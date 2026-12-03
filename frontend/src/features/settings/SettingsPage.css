@@ -120,6 +120,16 @@ html:has(.st-wrap){scroll-behavior:smooth}
   background-repeat:no-repeat;background-position:right 12px center;
 }
 
+/* 영업시간 시각 고르기 (#633): 버튼은 선택 상자와 같은 모양, 목록은 높이를 고정하고 그 안에서 스크롤 (6줄 남짓) */
+.st-tsel{position:relative;display:inline-flex}
+:root .st-wrap .st-tsel-btn{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;min-width:112px;text-align:left;padding:0 12px 0 14px;cursor:pointer}
+.st-tsel-btn svg{flex:none;color:#6b605b}
+.st-tsel-btn[disabled] svg{opacity:.4}
+.st-tsel-list{position:absolute;top:calc(100% + 4px);left:0;z-index:30;box-sizing:border-box;min-width:100%;max-height:216px;overflow-y:auto;overscroll-behavior:contain;margin:0;padding:6px 0;list-style:none;border-radius:12px;background:#fff;border:1px solid #F1E4E0;box-shadow:0 10px 28px rgba(120,70,80,.16)}
+.st-tsel-list li{padding:7px 16px;font-size:14px;color:#3E3532;cursor:pointer;white-space:nowrap}
+.st-tsel-list li.on{background:#FCF4F2}
+.st-tsel-list li[aria-selected="true"]{color:#7A4450;font-weight:600}
+
 /* 체크박스: 둥근 사각형, 선택되면 와인색 + 흰 체크 */
 :root .st-wrap .st-chk{gap:8px;font-size:13px;color:#4a3f3b;user-select:none}
 :root .st-wrap .st-chk input{

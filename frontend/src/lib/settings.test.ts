@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CLOSE_TIMES,
   DAYS,
+  OPEN_TIMES,
   parseInteger,
   settingsToValues,
   toRows,
@@ -61,17 +63,27 @@ test('매장 저장 본문: 이름 공백 제거, 빈 번호는 null, 정기 휴
   assert.equal(body.senderNumber, null);
   assert.equal(body.unsubscribeNumber, '080-000-0000');
   assert.equal(body.openingHours.length, 7);
-  assert.deepEqual(body.openingHours[0], { dayOfWeek: 'MONDAY', open: '10:00', close: '19:00', allDay: false });
-  assert.deepEqual(body.openingHours[6], { dayOfWeek: 'SUNDAY', open: null, close: null, allDay: false });
+  assert.deepEqual(body.openingHours[0], { dayOfWeek: 'MONDAY', open: '10:00', close: '19:00' });
+  assert.deepEqual(body.openingHours[6], { dayOfWeek: 'SUNDAY', open: null, close: null });
 });
 
-test('24시간 영업 (F85): 휴무와 구분하고, 시각은 보지 않고 null로 보낸다', () => {
-  const read = toRows([{ dayOfWeek: 'MONDAY', open: null, close: null, allDay: true }]);
-  assert.deepEqual([read[0].allDay, read[0].off], [true, false]);
-  assert.deepEqual([read[1].allDay, read[1].off], [false, true]); // 빠진 요일은 그대로 휴무
-  const allDay: ShopValues = { ...shop, hours: rows.map((r, j) => (j === 0 ? { ...r, allDay: true, open: '', close: '' } : r)) };
-  assert.equal(validateShop(allDay), null); // 빈 시각이어도 통과
-  assert.deepEqual(toShopRequest(allDay).openingHours[0], { dayOfWeek: 'MONDAY', open: null, close: null, allDay: true });
+test('자정 마감 (#633): 닫는 시각 24:00을 그대로 읽고 보내며, 00:00~24:00은 하루 종일', () => {
+  const read = toRows([{ dayOfWeek: 'MONDAY', open: '00:00', close: '24:00' }, { dayOfWeek: 'TUESDAY', open: '10:00', close: '24:00' }]);
+  assert.deepEqual([read[0].off, read[0].open, read[0].close], [false, '00:00', '24:00']);
+  assert.deepEqual([read[1].off, read[1].close], [false, '24:00']);
+  const edit = (patch: Partial<(typeof rows)[number]>): ShopValues => ({ ...shop, hours: rows.map((r, j) => (j === 0 ? { ...r, ...patch } : r)) });
+  assert.equal(validateShop(edit({ open: '10:00', close: '24:00' })), null);
+  assert.equal(validateShop(edit({ open: '00:00', close: '24:00' })), null);
+  assert.equal(validateShop(edit({ open: '23:30', close: '24:00' })), null);
+  assert.deepEqual(toShopRequest(edit({ open: '10:00', close: '24:00' })).openingHours[0], { dayOfWeek: 'MONDAY', open: '10:00', close: '24:00' });
+});
+
+test('시각 선택지 (#633): 여는 시각 00:00~23:30, 닫는 시각 00:30~24:00, 30분 단위', () => {
+  assert.equal(OPEN_TIMES.length, 48);
+  assert.deepEqual([OPEN_TIMES[0], OPEN_TIMES[1], OPEN_TIMES.at(-1)], ['00:00', '00:30', '23:30']);
+  assert.equal(CLOSE_TIMES.length, 48);
+  assert.deepEqual([CLOSE_TIMES[0], CLOSE_TIMES.at(-1)], ['00:30', '24:00']);
+  assert.ok(!CLOSE_TIMES.includes('00:00') && !OPEN_TIMES.includes('24:00'));
 });
 
 const settings = settingsToValues({

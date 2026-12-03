@@ -4,9 +4,10 @@ import { ApiError, api } from '@/lib/api';
 import type { OpeningHour } from '@/lib/calendar';
 import { detailsText } from '@/lib/reservationForm';
 import { CATEGORIES, CATEGORY_LABEL } from '@/lib/menus';
-import { DEFAULT_CLOSE, DEFAULT_OPEN, toRows, industryChange, industriesToSend, toShopRequest, toggleIndustry, validateShop, type ShopValues } from '@/lib/settings';
+import { CLOSE_TIMES, DEFAULT_CLOSE, DEFAULT_OPEN, OPEN_TIMES, toRows, industryChange, industriesToSend, toShopRequest, toggleIndustry, validateShop, type ShopValues } from '@/lib/settings';
 import { enabledCustomCodes, reloadCategories } from '@/lib/categories';
 import { PushedReservations, type PushedReservation } from './PushedReservations';
+import { TimeSelect } from './TimeSelect';
 import { t } from '@/lib/i18n';
 import { formatPhone } from '@/lib/phone';
 import { DAY_OF_WEEK, dowLabel } from '@/lib/calendar';
@@ -228,36 +229,28 @@ export function ShopSection({ onIndustries }: { onIndustries?: (list: string[] |
                   <span className="nm" style={{ width: 28, fontWeight: 600 }}>
                     {dowLabel(k)}
                   </span>
-                  <input
-                    type="time"
-                    step={1800}
-                    className="st-time num"
-                    value={h.off || h.allDay ? '' : h.open}
-                    disabled={h.off || h.allDay}
-                    aria-label={t('settings.shop.openAria', { day: dowLabel(k) })}
-                    onChange={(e) => editRow(i, { open: e.target.value })}
+                  {/* 30분 단위 목록 (#633). <input type="time">은 24:00을 고를 수 없어서, 자정에 닫으면 닫는 시각을 24:00으로 고른다.
+                      기본 <select>는 목록이 화면을 길게 덮어 높이를 고정한 TimeSelect를 쓴다 */}
+                  <TimeSelect
+                    value={h.open}
+                    options={OPEN_TIMES}
+                    disabled={h.off}
+                    ariaLabel={t('settings.shop.openAria', { day: dowLabel(k) })}
+                    onChange={(v) => editRow(i, { open: v })}
                   />
                   <span>~</span>
-                  <input
-                    type="time"
-                    step={1800}
-                    className="st-time num"
-                    value={h.off || h.allDay ? '' : h.close}
-                    disabled={h.off || h.allDay}
-                    aria-label={t('settings.shop.closeAria', { day: dowLabel(k) })}
-                    onChange={(e) => editRow(i, { close: e.target.value })}
+                  <TimeSelect
+                    value={h.close}
+                    options={CLOSE_TIMES}
+                    disabled={h.off}
+                    ariaLabel={t('settings.shop.closeAria', { day: dowLabel(k) })}
+                    onChange={(v) => editRow(i, { close: v })}
                   />
-                  <label className="st-chk">
-                    <input type="checkbox" checked={h.allDay} onChange={(e) => editRow(i, e.target.checked ? { allDay: true, off: false } : { allDay: false })} />
-                    {t('settings.shop.allDay')}
-                  </label>
                   <label className="st-chk">
                     <input
                       type="checkbox"
                       checked={h.off}
-                      onChange={(e) =>
-                        editRow(i, e.target.checked ? { off: true, allDay: false } : { off: false, open: h.open || DEFAULT_OPEN, close: h.close || DEFAULT_CLOSE })
-                      }
+                      onChange={(e) => editRow(i, e.target.checked ? { off: true } : { off: false, open: h.open || DEFAULT_OPEN, close: h.close || DEFAULT_CLOSE })}
                     />
                     {t('settings.shop.regularOff')}
                   </label>

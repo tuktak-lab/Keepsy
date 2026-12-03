@@ -6,7 +6,7 @@ import { useStyleSheet } from '@/hooks/useStyleSheet';
 import { CountUp } from '@/components/common/CountUp';
 import { api, type Page } from '@/lib/api';
 import { PERIODS, type Period } from '@/lib/analytics';
-import { CHANNEL_LABEL, dayIndex, dowLabel, hmOf, withAllDay, type Channel, type OpeningHour } from '@/lib/calendar';
+import { CHANNEL_LABEL, dayIndex, dowLabel, hmOf, type Channel, type OpeningHour } from '@/lib/calendar';
 import { rateText } from '@/lib/campaignResult';
 import { bookedCount, closedDays, isActive, ratioText } from '@/lib/dashboard';
 import { nextActionLabel, STATUS_TABS } from '@/lib/insights';
@@ -169,7 +169,7 @@ export default function DashboardPage() {
       api<{ openingHours: OpeningHour[] }>('/api/shop', { silent: true }),
       api<{ date: string; staffId: number | null }[]>(`/api/day-offs?from=${dates[0]}&to=${dates[dates.length - 1]}`, { silent: true }),
     ])
-      .then(([shop, offs]) => !cancelled && setWeekClosed(closedDays(dates, withAllDay(shop.openingHours), offs)))
+      .then(([shop, offs]) => !cancelled && setWeekClosed(closedDays(dates, shop.openingHours, offs)))
       .catch(() => {});
     return () => {
       cancelled = true;

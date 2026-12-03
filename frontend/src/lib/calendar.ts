@@ -175,14 +175,8 @@ export function layout<T extends Span>(list: T[], groupOf: (t: T) => number, gro
 }
 
 // ── 시간축 · 선택할 수 없는 시간 (FR-RSV-02) ──
-export type OpeningHour = { dayOfWeek: string; open: string | null; close: string | null; allDay?: boolean };
-
-/**
- * 24시간 영업(`allDay`, F85) 요일을 00:00~24:00으로 바꾼다. 서버는 이때 `open` · `close`를 null로 주는데,
- * 그대로 두면 정기 휴무(null)로 읽히므로 영업시간을 받은 곳에서 먼저 거친다.
- */
-export const withAllDay = <T extends OpeningHour>(hours: T[]): T[] =>
-  hours.map((h) => (h.allDay ? { ...h, open: '00:00', close: '24:00' } : h));
+/** 정기 휴무면 open · close null. 자정에 닫으면 close "24:00" (24시간 영업은 "00:00" ~ "24:00", #632 · #633) */
+export type OpeningHour = { dayOfWeek: string; open: string | null; close: string | null };
 
 const DEFAULT_AXIS = { start: 9, end: 20 };
 
