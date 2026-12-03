@@ -32,14 +32,19 @@ const PART_SAVE: Record<Part, MessageKey> = {
   privacy: 'settings.prefs.savePrivacy',
 };
 
-/** 숫자 입력 칸 하나. 범위 안내를 라벨 옆에 보인다 */
+/** 숫자 입력 칸 하나. 허용 범위는 항목 제목 오른쪽에 보인다 (#646) */
 function NumberField(props: { id: SettingKey; values: SettingsValues; onChange: (key: SettingKey, value: string) => void; flex?: string }) {
   const { label, min, max } = SETTING_RULES[props.id];
   return (
     <div className="st-field" style={{ flex: props.flex ?? '1 1 220px' }}>
-      <label className="st-lbl" htmlFor={`set-${props.id}`}>
-        {label}
-      </label>
+      <div className="st-lbl-row">
+        <label className="st-lbl" htmlFor={`set-${props.id}`}>
+          {label}
+        </label>
+        <span className="st-range num">
+          {min.toLocaleString('ko-KR')}~{max.toLocaleString('ko-KR')}
+        </span>
+      </div>
       <input
         id={`set-${props.id}`}
         className="st-fld num"
@@ -47,9 +52,6 @@ function NumberField(props: { id: SettingKey; values: SettingsValues; onChange: 
         value={props.values[props.id]}
         onChange={(e) => props.onChange(props.id, e.target.value)}
       />
-      <span className="st-meta num">
-        {min.toLocaleString('ko-KR')}~{max.toLocaleString('ko-KR')}
-      </span>
     </div>
   );
 }
@@ -175,13 +177,13 @@ export function SettingsSections() {
     <>
       <section id="st-status" className="st-card">
         <h2>{t('settings.prefs.statusTitle')}</h2>
-        <div className="st-grid" style={{ alignItems: 'flex-end' }}>
+        <div className="st-grid">
           <NumberField id="churnSignalCapDays" values={values} onChange={change} flex="0 0 220px" />
-          <p className="st-meta" style={{ flex: '1 1 260px' }}>
-            {t('settings.prefs.churnNote')}
-            {t('settings.prefs.defaultNote')}
-          </p>
         </div>
+        <p className="st-hint">
+          {t('settings.prefs.churnNote')}{' '}
+          {t('settings.prefs.defaultNote')}
+        </p>
         <dl>
           <div className="st-def">
             <dt className="st-lbl">
@@ -219,9 +221,7 @@ export function SettingsSections() {
           <NumberField id="resendBlockDays" values={values} onChange={change} />
           <NumberField id="virtualFailurePercent" values={values} onChange={change} />
         </div>
-        <p className="st-meta">
-          {t('settings.prefs.sendNote')}
-        </p>
+        <p className="st-hint">{t('settings.prefs.sendNote')}</p>
         <div className="st-note">{t('settings.prefs.sendAuto')}</div>
         {saveBar('send')}
       </section>
