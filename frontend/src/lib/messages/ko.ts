@@ -595,7 +595,7 @@ export const ko = {
   'customer.new.phone': '휴대폰',
   'customer.new.gender': '성별',
   'customer.new.birthDate': '생년월일',
-  'customer.new.birthPlaceholder': '예: 20051111',
+  'customer.new.birthPlaceholder': '예: 2005-11-11',
   'customer.birthDate.invalid': '생년월일은 8자리 숫자로, 1900년 1월 1일부터 오늘까지 실제 있는 날짜를 입력해 주세요 (예: 20051111)',
   'customer.birthDate.legacy': '기존에 연도만 입력돼 있어요: {year}년. 칸을 비워 두면 연도가 그대로 남아요',
   'customer.detail.birth': '생년월일 {value}',

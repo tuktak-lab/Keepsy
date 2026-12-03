@@ -595,7 +595,7 @@ export const en: Record<MessageKey, string> = {
   'customer.new.phone': 'Mobile',
   'customer.new.gender': 'Gender',
   'customer.new.birthDate': 'Date of birth',
-  'customer.new.birthPlaceholder': 'e.g. 20051111',
+  'customer.new.birthPlaceholder': 'e.g. 2005-11-11',
   'customer.birthDate.invalid': 'Enter the date of birth as 8 digits, a real date from 1 Jan 1900 to today (e.g. 20051111).',
   'customer.birthDate.legacy': 'Only the year was entered before: {year}. Leave this empty to keep it.',
   'customer.detail.birth': 'Born {value}',
