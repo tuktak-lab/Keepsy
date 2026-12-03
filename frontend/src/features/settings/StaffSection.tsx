@@ -128,7 +128,7 @@ function StaffRow(props: { staff: Staff; onChanged: (patch: Partial<Staff>) => v
       await api(`/api/staff/${s.id}`, { method: 'PATCH', body: { name: name.trim() }, silent: true });
       props.onChanged({ name: name.trim() });
       // 상단바 근무자 · PIN 인증 스탭 이름도 바로 맞춘다 (세션은 ID만 들고 이름은 서버가 DB에서 읽는다)
-      void refreshSession();
+      void refreshSession({ fresh: true });
       toast(t('settings.staff.renamed'));
       setMode('view');
     });
