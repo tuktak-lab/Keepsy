@@ -110,10 +110,12 @@ a{color:#7A4450;text-decoration:none}
 .col-h.static:hover{background:transparent}
 .col-h.static .num{font-size:12.5px;color:#6B605B}
 .ch-w{font-size:12.5px;font-weight:500;color:#6B605B}
-.ch-d{display:inline-flex;align-items:center;justify-content:center;min-width:56px;height:24px;padding:0 8px;box-sizing:border-box;border-radius:999px;font-size:15px;font-weight:600;color:#221D1B}
-/* 오늘 날짜만 강조 (#617). 고른 날은 미니 달력에서 표시 */
+.ch-d{display:inline-flex;align-items:center;justify-content:center;min-width:56px;height:24px;padding:0 8px;box-sizing:border-box;border-radius:999px;font-size:14px;font-weight:500;color:#5A4D48}
+/* 배경 없이 글씨로만: 오늘 = 검붉은 굵은 글씨, 고른 날 = 얇은 밑줄 (#625) */
+.col-h.today .ch-d{color:#8E2F45;font-weight:700}
 
-.col-h.today .ch-d{background:#F7E3E8;color:#8F4A5C}
+.col-h.on .ch-d{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px} /* 고른 날은 얇은 밑줄만 (오늘이면 오늘 색으로) */
+
 .g-body{display:flex}
 .axis{flex:none;width:52px;position:relative}
 /* 시각은 그 시간 칸의 윗부분에 같은 간격으로 (#593) */
