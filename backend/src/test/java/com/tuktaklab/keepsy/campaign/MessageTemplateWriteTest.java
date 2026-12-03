@@ -132,12 +132,20 @@ class MessageTemplateWriteTest {
     }
 
     @Test
-    void 본문이_2000바이트를_넘으면_invalid() throws Exception {
-        write(post("/api/message-templates"), "긴 글", "가".repeat(1000), "ETC")
+    void 본문은_한글_영문_이모지_모두_한_글자로_세어_2000자를_넘으면_invalid() throws Exception {
+        // 한글 2,000자는 4,000바이트지만 입력 한도는 글자 수다 (#639). 발송 가능 여부는 미리보기에서 바이트로 본다
+        write(post("/api/message-templates"), "한글", "가".repeat(2000), "ETC")
                 .andExpect(status().isCreated());
-        write(post("/api/message-templates"), "너무 긴 글", "가".repeat(1001), "ETC")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("invalid"));
+        write(post("/api/message-templates"), "이모지", "😀".repeat(2000), "ETC")
+                .andExpect(status().isCreated());
+        // CRLF 줄바꿈은 한 글자
+        write(post("/api/message-templates"), "줄바꿈", "가".repeat(1998) + "\\r\\n가", "ETC")
+                .andExpect(status().isCreated());
+        for (String body : new String[] {"가".repeat(2001), "a".repeat(2001), "😀".repeat(2001)}) {
+            write(post("/api/message-templates"), "너무 긴 글", body, "ETC")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("invalid"));
+        }
     }
 
     @Test
