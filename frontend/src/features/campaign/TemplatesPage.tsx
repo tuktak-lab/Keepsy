@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AppLink } from '@/components/common/AppLink';
 import { Pager } from '@/components/common/Pager';
 import { toast } from '@/components/common/Toast';
+import { confirmLeave, useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { api, ApiError, type Page } from '@/lib/api';
 import {
   allowedVariables,
@@ -108,9 +109,9 @@ export default function TemplatesPage() {
     }
   }
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending || selected === null || wrongVars.length > 0 || tooLong) return;
+  /** 저장에 성공하면 true (이동 확인의 [저장]이 실패한 화면에 남게 한다) */
+  async function save(): Promise<boolean> {
+    if (pending || selected === null || wrongVars.length > 0 || tooLong) return false;
     reset();
     setPending(true);
     const body = { name: form.name.trim(), body: form.body, purpose: form.purpose };
@@ -124,12 +125,22 @@ export default function TemplatesPage() {
         toast(tr('campaign.tpl.saved', { name: body.name }));
         await load(selected);
       }
+      return true;
     } catch (err) {
       fail(err);
+      return false;
     } finally {
       setPending(false);
     }
   }
+
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    void save();
+  }
+
+  /** 고치던 내용이 있으면 확인을 받고 템플릿을 바꾼다 (#637) */
+  const switchTo = (action: () => void) => void confirmLeave().then((ok) => ok && action());
 
   async function onDelete() {
     if (typeof selected !== 'number') return;
@@ -151,6 +162,9 @@ export default function TemplatesPage() {
   const tooLong = chars > MAX_BODY_CHARS;
   const wrongVars = disallowedVariables(form.body, form.purpose);
   const kind = messageKind(form.purpose);
+  const saved = selected === 'new' ? EMPTY : items?.find((x) => x.id === selected);
+  const dirty = !!saved && (form.name !== saved.name || form.body !== saved.body || form.purpose !== saved.purpose);
+  useUnsavedChanges(dirty, save);
 
   return (
     <>
@@ -164,7 +178,7 @@ export default function TemplatesPage() {
             <AppLink href="/campaigns" className={styles.secondary}>
               {tr('campaign.tpl.toCampaigns')}
             </AppLink>
-            <button type="button" className={styles.primary} onClick={startNew}>
+            <button type="button" className={styles.primary} onClick={() => switchTo(startNew)}>
               {tr('campaign.tpl.new')}
             </button>
           </div>
@@ -193,7 +207,7 @@ export default function TemplatesPage() {
                     type="button"
                     className={styles.item}
                     aria-current={selected === t.id ? 'true' : undefined}
-                    onClick={() => open(t)}
+                    onClick={() => t.id !== selected && switchTo(() => open(t))}
                   >
                     <span className={styles.itemHead}>
                       <b>{t.name}</b>

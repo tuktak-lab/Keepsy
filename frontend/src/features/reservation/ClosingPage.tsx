@@ -5,6 +5,7 @@ import { AppLink } from '@/components/common/AppLink';
 import { toast } from '@/components/common/Toast';
 import { useIndustries } from '@/hooks/useIndustries';
 import { useStyleSheet } from '@/hooks/useStyleSheet';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { ApiError, api } from '@/lib/api';
 import { CHANNEL_LABEL, dayIndex, dowLabel, formatMinutes, monthDayText, seoulParts, type Channel } from '@/lib/calendar';
 import {
@@ -198,13 +199,16 @@ export default function ClosingPage() {
     }
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  /** 마감을 저장하고 화면을 떠난다. 마감이 저장되고 사진까지 올라간 경우에만 true (이동 확인의 [저장]이 실패한 화면에 남게 한다) */
+  async function save(): Promise<boolean> {
     const values = { services: rows, amount: shownAmount, method, memo };
     const mode = { completed: !!completed, hasCustomer, noCustomer: needsCustomer && noCustomer };
     const problem = validateClosing(values, mode);
-    if (problem) return setError(problem);
-    if (sending.current) return;
+    if (problem) {
+      setError(problem);
+      return false;
+    }
+    if (sending.current) return false;
     sending.current = true;
     setBusy(true);
     setError('');
@@ -217,17 +221,24 @@ export default function ClosingPage() {
         if (failed.length > 0) {
           // 마감은 저장됐다. 마감을 다시 보내지 않고 실패한 사진만 다시 올리게 한다
           setRetry({ visitId: res.visitId, failed, busy: false });
-          return;
+          return false;
         }
         toast(t('reservation.closing.uploaded', { n: toUpload.length }));
       }
       router.push(`/reservations/detail?id=${id}`);
+      return true;
     } catch (err) {
       setError(err instanceof ApiError ? (err.code === 'invalid' ? (detailsText(err.details) ?? err.message) : err.message) : t('common.pin.tryLater'));
       // 실패했을 때만 다시 제출할 수 있다. 성공하면 화면을 떠날 때까지 버튼을 막아 둔다
       sending.current = false;
       setBusy(false);
+      return false;
     }
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    void save();
   }
 
   async function retryPhotos() {
@@ -244,6 +255,11 @@ export default function ClosingPage() {
   const backHref = `/reservations/detail?id=${validId ? id : ''}`;
   const unchosen = pickableMenus(menus, industries).filter((m) => !rows.some((r) => r.serviceMenuId === m.id));
   const amountOk = parseAmount(shownAmount);
+
+  // 마감 칸을 고치다 만 채로 이동하면 확인한다. 마감이 이미 저장된 뒤 사진만 다시 올리는 중(retry)에는 묻지 않는다 — [저장]이 마감을 다시 보내면 안 된다 (#637)
+  const initialRows = closing?.services.map((s) => ({ serviceMenuId: s.serviceMenuId, staffId: s.staff.id, cycleExcluded: s.cycleExcluded }));
+  const dirty = !!closing && !retry && (amountTouched || memo !== '' || method !== 'CARD' || photos.length > 0 || JSON.stringify(rows) !== JSON.stringify(initialRows));
+  useUnsavedChanges(dirty, save);
 
   return (
     <>

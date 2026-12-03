@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from '@/components/common/Toast';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { ApiError, api } from '@/lib/api';
 import { formatWon } from '@/lib/format';
 import {
@@ -35,7 +36,7 @@ import { t } from '@/lib/i18n';
 // 메뉴의 기본 주기나 예측 속성을 바꾸면 그 메뉴를 받은 고객 전체의 예측이 다시 계산되므로 저장 전에 한 번 더 확인한다.
 
 /** 편집 중인 메뉴 한 줄. `menuId`가 null이면 새 메뉴 */
-type Editing = { menuId: number | null; category: Category; values: MenuValues; confirm: boolean; error: string; busy: boolean };
+type Editing = { menuId: number | null; category: Category; values: MenuValues; initial: MenuValues; confirm: boolean; error: string; busy: boolean };
 
 const errorText = (err: unknown): string =>
   err instanceof ApiError ? (err.code === 'invalid' ? (detailsText(err.details) ?? err.message) : err.message) : t('common.pin.tryLater');
@@ -71,6 +72,10 @@ export function MenuSection({ industries }: { industries: string[] | null | unde
       cancelled = true;
     };
   }, [reload, industries]);
+
+  // 고치던 메뉴 · 기본 주기가 있으면 이동 전에 확인한다 (#637). 불러오기 전 early return보다 위에 두려고 아래 저장 함수는 선언 호이스팅을 쓴다
+  useUnsavedChanges(editing !== null && JSON.stringify(editing.values) !== JSON.stringify(editing.initial), saveMenu);
+  useUnsavedChanges(cycleValues !== null && savedCycleValues !== null && JSON.stringify(cycleValues) !== JSON.stringify(savedCycleValues), saveCycles);
 
   if (loadFailed && !menus) {
     return (
@@ -116,26 +121,31 @@ export function MenuSection({ industries }: { industries: string[] | null | unde
     return x && { category: c, minDays: x.cycleMinDays, maxDays: x.cycleMaxDays };
   };
 
-  const startEdit = (category: Category, menu?: Menu) =>
-    setEditing({
-      menuId: menu?.id ?? null,
-      category,
-      values: menu ? toMenuValues(menu) : emptyMenuValues(cycleOf(category)),
-      confirm: false,
-      error: '',
-      busy: false,
-    });
+  const startEdit = (category: Category, menu?: Menu) => {
+    const values = menu ? toMenuValues(menu) : emptyMenuValues(cycleOf(category));
+    setEditing({ menuId: menu?.id ?? null, category, values, initial: values, confirm: false, error: '', busy: false });
+  };
 
   const change = (patch: Partial<MenuValues>) => editing && setEditing({ ...editing, values: { ...editing.values, ...patch }, confirm: false, error: '' });
 
-  async function saveMenu() {
-    if (!editing || !menus) return;
+  /** 저장에 성공하면 true. 예측 재계산 확인 단계에서는 저장하지 않고 확인을 보이므로 false (이동 확인의 [저장]이 이 확인을 건너뛰지 못한다) */
+  async function saveMenu(): Promise<boolean> {
+    if (!editing || !menus) return false;
     const problem = validateMenu(editing.values);
-    if (problem) return setEditing({ ...editing, error: problem });
+    if (problem) {
+      setEditing({ ...editing, error: problem });
+      return false;
+    }
     const original = editing.menuId !== null ? menus.find((m) => m.id === editing.menuId) : undefined;
     const patch = original ? toPatchRequest(original, editing.values) : null;
-    if (original && patch && Object.keys(patch).length === 0) return setEditing(null); // 바뀐 것이 없다
-    if (patch && changesPrediction(patch) && !editing.confirm) return setEditing({ ...editing, confirm: true }); // 예측 재계산 확인
+    if (original && patch && Object.keys(patch).length === 0) {
+      setEditing(null); // 바뀐 것이 없다
+      return true;
+    }
+    if (patch && changesPrediction(patch) && !editing.confirm) {
+      setEditing({ ...editing, confirm: true }); // 예측 재계산 확인
+      return false;
+    }
     setEditing({ ...editing, busy: true, error: '' });
     try {
       if (original && patch) await api(`/api/service-menus/${original.id}`, { method: 'PATCH', body: patch, silent: true });
@@ -143,25 +153,32 @@ export function MenuSection({ industries }: { industries: string[] | null | unde
       toast(original ? t('settings.menu.editedToast') : t('settings.menu.addedToast'));
       setEditing(null);
       setReload((n) => n + 1);
+      return true;
     } catch (err) {
       setEditing({ ...editing, busy: false, confirm: false, error: errorText(err) });
+      return false;
     }
   }
 
   const cyclesDirty = JSON.stringify(cycleValues) !== JSON.stringify(savedCycleValues);
 
-  async function saveCycles() {
-    if (!cycleValues) return;
+  async function saveCycles(): Promise<boolean> {
+    if (!cycleValues) return false;
     const problem = validateCycles(cycleValues);
-    if (problem) return setCycleError(problem);
+    if (problem) {
+      setCycleError(problem);
+      return false;
+    }
     setCycleBusy(true);
     setCycleError('');
     try {
       await api('/api/category-cycles', { method: 'PUT', body: toCyclesRequest(cycleValues), silent: true });
       toast(t('settings.menu.cyclesToast'));
       setReload((n) => n + 1);
+      return true;
     } catch (err) {
       setCycleError(errorText(err));
+      return false;
     } finally {
       setCycleBusy(false);
     }

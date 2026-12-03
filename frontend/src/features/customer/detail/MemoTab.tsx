@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLoad } from '@/hooks/useLoad';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { toast } from '@/components/common/Toast';
 import { api, type Page } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
@@ -38,16 +39,24 @@ export function MemoTab(props: { customerId: number }) {
     }
   }
 
-  async function create() {
-    if (!draft.trim()) return;
-    if (await run(() => api(`/api/customers/${props.customerId}/consult-notes`, { method: 'POST', body: { content: draft }, silent: true }), t('customer.memo.saved')))
-      setDraft('');
+  async function create(): Promise<boolean> {
+    if (!draft.trim()) return false;
+    const ok = await run(() => api(`/api/customers/${props.customerId}/consult-notes`, { method: 'POST', body: { content: draft }, silent: true }), t('customer.memo.saved'));
+    if (ok) setDraft('');
+    return ok;
   }
 
-  async function update(noteId: number) {
-    if (await run(() => api(`/api/consult-notes/${noteId}`, { method: 'PATCH', body: { content: editText }, silent: true }), t('customer.memo.edited')))
-      setEditing(null);
+  async function update(noteId: number): Promise<boolean> {
+    if (!editText.trim()) return false;
+    const ok = await run(() => api(`/api/consult-notes/${noteId}`, { method: 'PATCH', body: { content: editText }, silent: true }), t('customer.memo.edited'));
+    if (ok) setEditing(null);
+    return ok;
   }
+
+  // 새 메모를 적다 만 경우, 고치던 메모가 바뀐 경우 이동 전에 확인한다 (#637)
+  useUnsavedChanges(draft.trim() !== '', create);
+  const editedOriginal = notes?.find((n) => n.noteId === editing)?.content;
+  useUnsavedChanges(editing !== null && editText !== editedOriginal, () => (editing === null ? Promise.resolve(true) : update(editing)));
 
   return (
     <section className="card col" style={{ gap: 12 }}>
