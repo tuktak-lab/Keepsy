@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from '@/components/common/Toast';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { api } from '@/lib/api';
 import { CATEGORY_LABEL } from '@/lib/customerDetail';
 import { useActiveCategories } from '@/lib/categories';
@@ -42,7 +43,7 @@ export function PreferenceCard(props: { customerId: number; detail: CustomerDeta
     setTag('');
   }
 
-  async function save() {
+  async function save(): Promise<boolean> {
     setBusy(true);
     setError('');
     try {
@@ -50,12 +51,17 @@ export function PreferenceCard(props: { customerId: number; detail: CustomerDeta
       toast(tr('customer.profile.saved'));
       setEditing(false);
       await props.onSaved();
+      return true;
     } catch (err) {
       setError(errorText(err));
+      return false;
     } finally {
       setBusy(false);
     }
   }
+
+  // 고치던 태그 · 메모가 저장된 값과 다르면 이동 전에 확인한다 (#637)
+  useUnsavedChanges(editing && (JSON.stringify(tags) !== JSON.stringify(props.detail.preferenceTags) || memo !== (props.detail.preferenceMemo ?? '')), save);
 
   const shown = editing ? tags : props.detail.preferenceTags;
   // 지금 쓰는 카테고리 순서로, 그 밖(지운 카테고리)에 달린 태그는 뒤에 (F84)
@@ -162,7 +168,7 @@ export function CautionCard(props: { customerId: number; detail: CustomerDetail;
     setEditing(true);
   }
 
-  async function save() {
+  async function save(): Promise<boolean> {
     setBusy(true);
     setError('');
     try {
@@ -174,12 +180,17 @@ export function CautionCard(props: { customerId: number; detail: CustomerDetail;
       toast(tr('customer.caution.saved'));
       setEditing(false);
       await props.onSaved();
+      return true;
     } catch (err) {
       setError(errorText(err));
+      return false;
     } finally {
       setBusy(false);
     }
   }
+
+  // 동의하지 않은 고객의 건강 주의사항 칸은 보이지 않으므로 바뀐 것으로 보지 않는다 (#637)
+  useUnsavedChanges(editing && (service !== (props.detail.serviceCaution ?? '') || (props.healthAgreed === true && health !== (props.detail.healthCaution ?? ''))), save);
 
   return (
     <section className="card col" style={{ gap: '10px' }}>

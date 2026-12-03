@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { toast } from '@/components/common/Toast';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { ApiError, api } from '@/lib/api';
 import { detailsText } from '@/lib/reservationForm';
 import { refreshSession, useSession, type Access } from '@/lib/session';
@@ -97,22 +98,30 @@ export function OwnerPinSection() {
     setExpanded(false);
   };
 
-  async function save() {
+  async function save(): Promise<boolean> {
     const problem = validateOwnerPin(values);
-    if (problem) return setError(problem);
+    if (problem) {
+      setError(problem);
+      return false;
+    }
     setBusy(true);
     setError('');
     try {
       await api('/api/owner-pin', { method: 'PUT', body: { password: values.password, pin: values.pin }, silent: true });
       close();
       toast(t('settings.owner.pinChanged'));
+      return true;
     } catch (err) {
       setError(err instanceof ApiError && err.code === 'duplicate' ? t('settings.staff.dupPin') : errorText(err));
       setValues({ ...values, password: '' });
+      return false;
     } finally {
       setBusy(false);
     }
   }
+
+  // 비밀번호 · PIN을 적다 만 채로 이동하면 확인한다 (#637)
+  useUnsavedChanges(expanded && (values.password !== '' || values.pin !== '' || values.pinConfirm !== ''), save);
 
   return (
     <section id="st-owner-pin" className="st-card">

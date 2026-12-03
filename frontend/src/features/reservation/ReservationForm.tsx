@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '@/components/common/Toast';
 import { useIndustries } from '@/hooks/useIndustries';
+import { confirmLeave, useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { ApiError, api } from '@/lib/api';
 import { CHANNEL_LABEL, hmOf, seoulParts, type Channel, type DateStr } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
@@ -41,7 +42,7 @@ export function ReservationForm(props: {
   const { editId, initialDate, staff, onClose, onSaved, onStale } = props;
   const editing = editId !== null;
 
-  const [v, setV] = useState<FormValues>({
+  const blank = (): FormValues => ({
     channel: 'STORE',
     customerMode: 'pick',
     customerId: null,
@@ -53,6 +54,8 @@ export function ReservationForm(props: {
     consultFirst: false,
     memo: '',
   });
+  const [v, setV] = useState<FormValues>(blank);
+  const [base, setBase] = useState<FormValues>(blank); // 열었을 때(수정은 불러온 직후)의 값. 달라지면 닫기 전에 확인한다 (#637)
   const [minutesTouched, setMinutesTouched] = useState(false); // 소요 시간을 직접 고르기 전에는 시술 합계를 따른다
   const [ready, setReady] = useState(!editing);
   const [menus, setMenus] = useState<Menu[] | null>(null);
@@ -100,7 +103,7 @@ export function ReservationForm(props: {
         setHadCustomer(d.customer !== null);
         setCustomerName(d.customer?.name ?? '');
         setMinutesTouched(true);
-        setV({
+        const filled: FormValues = {
           channel: d.channel,
           customerMode: d.customer ? 'pick' : 'none',
           customerId: d.customer?.id ?? null,
@@ -111,7 +114,9 @@ export function ReservationForm(props: {
           menuIds: d.services.map((s) => s.serviceMenuId),
           consultFirst: d.consultFirst,
           memo: d.memo ?? '',
-        });
+        };
+        setBase(filled);
+        setV(filled);
         setReady(true);
       })
       .catch(() => !cancelled && onClose());
@@ -144,11 +149,22 @@ export function ReservationForm(props: {
   const startTime = options.includes(v.startTime) ? v.startTime : '';
   const timesFailed = timesFor?.key === timesKey && timesFor.failed === true;
 
+  // 닫기(바깥 클릭 · Esc · 취소): 고치던 내용이 있으면 확인을 받는다. 확인 창이 떠 있는 동안 다시 부르지 않는다 (#637)
+  const asking = useRef(false);
+  const requestClose = useCallback(() => {
+    if (asking.current) return;
+    asking.current = true;
+    void confirmLeave().then((ok) => {
+      asking.current = false;
+      if (ok) onClose();
+    });
+  }, [onClose]);
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && requestClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [busy, onClose]);
+  }, [busy, requestClose]);
 
   const set = (patch: Partial<FormValues>) => {
     setError('');
@@ -184,11 +200,14 @@ export function ReservationForm(props: {
   const hasCustomer = editing ? hadCustomer : v.customerMode === 'pick';
   const pickable = pickableMenus(menus ?? [], industries, v.menuIds);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  /** 저장에 성공하면 true (이동 확인의 [저장]이 실패한 화면에 남게 한다) */
+  async function save(): Promise<boolean> {
     const values: FormValues = { ...v, minutes, startTime };
     const problem = validate(values, editing);
-    if (problem) return setError(problem);
+    if (problem) {
+      setError(problem);
+      return false;
+    }
     setBusy(true);
     setError('');
     try {
@@ -198,6 +217,7 @@ export function ReservationForm(props: {
       else await api('/api/reservations', { method: 'POST', body, silent: true });
       toast(editing ? t('reservation.form.updated') : t('reservation.form.created'));
       onSaved(values.date);
+      return true;
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.code === 'invalid' ? (detailsText(err.details) ?? err.message) : err.message);
@@ -205,10 +225,18 @@ export function ReservationForm(props: {
       } else {
         setError(t('common.pin.tryLater'));
       }
+      return false;
     } finally {
       setBusy(false);
     }
   }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    void save();
+  }
+
+  useUnsavedChanges(ready && JSON.stringify(v) !== JSON.stringify(base), save);
 
   // 예약 취소 · 노쇼 처리: 성공하면 그 예약이 있던 주를 다시 읽는다
   async function changeStatus(action: StatusAction) {
@@ -232,7 +260,7 @@ export function ReservationForm(props: {
   const title = editing ? t('reservation.form.editTitle') : t('reservation.form.newTitle');
 
   return (
-    <div className="overlay" onClick={() => !busy && onClose()}>
+    <div className="overlay" onClick={() => !busy && requestClose()}>
       <form className="card modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} onSubmit={submit}>
         <h2 className="h2" style={{ fontSize: '19px' }}>
           {title}
@@ -419,7 +447,7 @@ export function ReservationForm(props: {
               </div>
             ) : null}
             <div className="form-actions-main">
-              <button type="button" className="btn" disabled={busy} onClick={onClose}>
+              <button type="button" className="btn" disabled={busy} onClick={requestClose}>
                 {editing ? t('common.close') : t('common.cancel')}
               </button>
               <button type="submit" className="btn btn-p" disabled={busy || !ready}>

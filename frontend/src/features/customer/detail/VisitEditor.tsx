@@ -1,6 +1,7 @@
 import { confirmDialog } from "@/components/common/ConfirmDialog";
 import { useEffect, useState } from "react";
 import { toast } from "@/components/common/Toast";
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { useIndustries } from "@/hooks/useIndustries";
 import { api } from "@/lib/api";
 import { asksMenuExclusion, canExcludeFromCycle } from "@/lib/closing";
@@ -94,9 +95,12 @@ export function VisitEditor(props: {
     }
   }
 
-  async function save() {
+  async function save(): Promise<boolean> {
     const invalid = validateVisitRows(rows);
-    if (invalid) return setError(invalid);
+    if (invalid) {
+      setError(invalid);
+      return false;
+    }
     setBusy(true);
     setError("");
     try {
@@ -107,11 +111,16 @@ export function VisitEditor(props: {
       });
       toast(t("visit.edit.saved"));
       props.onDone(true);
+      return true;
     } catch (err) {
       setError(errorText(err));
       setBusy(false);
+      return false;
     }
   }
+
+  // 고치던 시술 목록이 처음과 다르면 이동 전에 확인한다 (#637)
+  useUnsavedChanges(JSON.stringify(rows) !== JSON.stringify(props.initial), save);
 
   return (
     <span

@@ -6,6 +6,7 @@ import { api, ApiError } from '@/lib/api';
 import { CHANNELS, CONSENT_METHODS, NEW_GENDERS } from '@/lib/newCustomer';
 import { OPTIONAL_CONSENTS, privacyDesc, privacyLabel } from '@/lib/consents';
 import { useShop } from '@/hooks/useIndustries';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import type {
   AcquisitionChannel,
   ConsentItem,
@@ -47,15 +48,20 @@ export default function CustomerNewPage() {
   const toggle = (item: ConsentItem) =>
     setConsents((list) => (list.includes(item) ? list.filter((c) => c !== item) : [...list, item]));
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending || !gender || !privacy || !method || !privacyText) return;
+  /** 등록에 성공하면 true. 이동 확인의 [저장]으로도 불리므로 빠진 필수 항목은 안내하고 false (화면에 남는다) */
+  async function save(): Promise<boolean> {
+    if (pending) return false;
     setError('');
     setErrors({});
+    const missing = !gender ? 'customer.new.needGender' : !privacy ? 'customer.new.needPrivacy' : !method ? 'customer.new.hintMethod' : !privacyText ? 'customer.new.retentionFailed' : null;
+    if (missing || !gender || !method) {
+      setError(t(missing ?? 'customer.new.retentionFailed'));
+      return false;
+    }
     // 생년월일은 선택이지만 적었다면 실제 있는 날짜여야 한다 (서버도 다시 검사한다, F91)
     if (birthDate && !isValidBirthDate(birthDate, todayParts())) {
       setErrors({ birthDate: t('customer.birthDate.invalid') });
-      return;
+      return false;
     }
     setPending(true);
     const body: CustomerCreateRequest = {
@@ -71,6 +77,7 @@ export default function CustomerNewPage() {
       await api<CustomerCreateResponse>('/api/customers', { method: 'POST', body, silent: true });
       toast(t('customer.new.toast', { name: body.name }));
       router.push('/customers');
+      return true;
     } catch (err) {
       if (err instanceof ApiError && err.code === 'invalid' && Array.isArray(err.details)) {
         const byField: Partial<Record<Field, string>> = {};
@@ -82,8 +89,18 @@ export default function CustomerNewPage() {
         setError(err instanceof ApiError ? err.message : t('common.pin.tryLater'));
       }
       setPending(false);
+      return false;
     }
   }
+
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!gender || !privacy || !method || !privacyText) return; // 버튼이 막혀 있어야 할 상태: 아무 일도 하지 않는다
+    void save();
+  }
+
+  // 적다 만 칸이 있으면 이동 전에 확인한다 (#637)
+  useUnsavedChanges(name !== '' || phone !== '' || gender !== '' || birthDate !== '' || channel !== '' || privacy || consents.length > 0 || method !== '', save);
 
   const fieldError = (f: Field) => errors[f] && <span className={styles.fieldError}>{errors[f]}</span>;
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from '@/components/common/Toast';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { ApiError, api } from '@/lib/api';
 import { detailsText } from '@/lib/reservationForm';
 import { refreshSession } from '@/lib/session';
@@ -103,17 +104,20 @@ function StaffRow(props: { staff: Staff; onChanged: (patch: Partial<Staff>) => v
     setMode(m);
   };
 
-  async function run(action: () => Promise<void>) {
+  /** 성공하면 true. 실패하면 오류를 보이고 false (이동 확인의 [저장]이 실패한 화면에 남게 한다) */
+  async function run(action: () => Promise<void>): Promise<boolean> {
     setBusy(true);
     setError('');
     try {
       await action();
+      return true;
     } catch (err) {
       if (err instanceof ApiError && err.code === 'conflict' && Array.isArray(err.details)) {
         props.onBlocked(err.details as PushedReservation[]);
         setError(t('settings.staff.blocked'));
         setMode('view');
       } else setError(errorText(err));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -152,16 +156,26 @@ function StaffRow(props: { staff: Staff; onChanged: (patch: Partial<Staff>) => v
     });
 
   // 화면에서 먼저 검사하고, 통과하면 저장한다 (서버도 다시 검사한다)
-  const onNameSave = async () => {
+  const onNameSave = async (): Promise<boolean> => {
     const problem = validateStaffName(name);
-    if (problem) return setError(problem);
-    await saveName();
+    if (problem) {
+      setError(problem);
+      return false;
+    }
+    return saveName();
   };
-  const onPinSave = async () => {
+  const onPinSave = async (): Promise<boolean> => {
     const problem = validatePin(pin);
-    if (problem) return setError(problem);
-    await savePin();
+    if (problem) {
+      setError(problem);
+      return false;
+    }
+    return savePin();
   };
+
+  // 이름 · PIN을 고치는 중에 값이 바뀌어 있으면 이동 전에 확인한다 (#637)
+  const dirty = (mode === 'name' && name !== s.name) || (mode === 'pin' && pin !== '');
+  useUnsavedChanges(dirty, () => (mode === 'name' ? onNameSave() : onPinSave()));
 
   return (
     <div className="st-row" style={active ? undefined : { opacity: 0.6 }}>
@@ -271,9 +285,12 @@ function NewStaffForm(props: { onAdded: () => void }) {
     setValues({ ...values, ...patch });
   };
 
-  async function add() {
+  async function add(): Promise<boolean> {
     const problem = validateNewStaff(values);
-    if (problem) return setError(problem);
+    if (problem) {
+      setError(problem);
+      return false;
+    }
     setBusy(true);
     setError('');
     try {
@@ -281,12 +298,18 @@ function NewStaffForm(props: { onAdded: () => void }) {
       toast(t('settings.staff.addedToast', { name: values.name.trim() }));
       close();
       props.onAdded();
+      return true;
     } catch (err) {
       setError(errorText(err));
+      return false;
     } finally {
       setBusy(false);
     }
   }
+
+  // 등록 칸에 적다 만 값이 있으면 이동 전에 확인한다 (#637)
+  const dirty = open && (values.name !== '' || values.pin !== '' || values.lockedFeatureAllowed);
+  useUnsavedChanges(dirty, add);
 
   if (!open) {
     return (
