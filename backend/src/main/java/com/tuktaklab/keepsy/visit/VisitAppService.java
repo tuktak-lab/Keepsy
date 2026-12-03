@@ -2,11 +2,8 @@ package com.tuktaklab.keepsy.visit;
 
 import com.tuktaklab.keepsy.analytics.Attribution;
 import com.tuktaklab.keepsy.analytics.Attribution.SentAd;
-import com.tuktaklab.keepsy.common.audit.ChangeLogger;
-import com.tuktaklab.keepsy.common.audit.ChangeLogger.Action;
 import com.tuktaklab.keepsy.common.error.ApiException;
 import com.tuktaklab.keepsy.common.error.ErrorCode;
-import com.tuktaklab.keepsy.common.security.FeatureKey;
 import com.tuktaklab.keepsy.common.time.TimeConfig;
 import com.tuktaklab.keepsy.common.web.PageResponse;
 import com.tuktaklab.keepsy.visit.Visit.ActualService;
@@ -17,7 +14,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -41,7 +37,6 @@ public class VisitAppService {
     private final PaymentRepository payments;
     private final VisitNoteRepository notes;
     private final VisitReferences refs;
-    private final ChangeLogger changeLogger;
     private final Clock clock;
 
     /**
@@ -65,9 +60,7 @@ public class VisitAppService {
                         : actualMenuIds.stream()
                                 .map(id -> new Closing.Item(id, r.staffId(), false))
                                 .toList();
-        Visit visit = completeWithVisit(shopId, r, items);
-        logCompleted(visit, r.id(), null);
-        return visit.getId();
+        return completeWithVisit(shopId, r, items).getId();
     }
 
     /**
@@ -96,7 +89,6 @@ public class VisitAppService {
                 throw new ApiException(ErrorCode.INVALID, "고객 없음으로 마감하면 메모와 주기 계산 제외를 남길 수 없습니다");
             }
             visit = completeWithVisit(shopId, r, in.services());
-            logCompleted(visit, r.id(), hasMemo ? in.memo() : null);
         } else if (r.completed()) {
             // 완료된 예약: 결제 · 메모만 더하고 실제 시술은 읽기 전용 (E4, 시술 수정은 FR-VIS-03)
             if (in.services() != null) {
@@ -115,35 +107,15 @@ public class VisitAppService {
         }
 
         LocalDateTime now = LocalDateTime.now(clock);
-        Payment payment =
-                payments.save(
-                        Payment.of(
-                                shopId,
-                                visit.getCustomerId(),
-                                r.id(),
-                                visit.getId(),
-                                in.amount(),
-                                in.method(),
-                                now));
-        changeLogger.create(
-                FeatureKey.RESERVATION,
-                ChangeLogger.PAYMENT,
-                payment.getId(),
-                ChangeLogger.fields(
-                        "reservationId", r.id(),
-                        "visitId", visit.getId(),
-                        "customerId", visit.getCustomerId(),
-                        "amount", in.amount(),
-                        "method", in.method()));
-        if (r.completed() && hasMemo) {
-            // 완료된 예약에 메모만 더한 경우. 내용은 남기지 않는다
-            changeLogger.update(
-                    FeatureKey.RESERVATION,
-                    ChangeLogger.VISIT,
-                    visit.getId(),
-                    ChangeLogger.fields("memo", null),
-                    ChangeLogger.fields("memo", ChangeLogger.redacted(in.memo())));
-        }
+        payments.save(
+                Payment.of(
+                        shopId,
+                        visit.getCustomerId(),
+                        r.id(),
+                        visit.getId(),
+                        in.amount(),
+                        in.method(),
+                        now));
         if (hasMemo) {
             notes.save(VisitNote.of(shopId, visit.getId(), actorStaffId, in.memo(), now));
         }
@@ -156,24 +128,13 @@ public class VisitAppService {
     /** {@code PATCH /api/payments/{id}}: 금액 · 결제 수단 수정 (FR-PAY-02). 취소된 결제는 {@code conflict} */
     @Transactional
     public void updatePayment(long shopId, long paymentId, int amount, PaymentMethod method) {
-        Payment payment = findPayment(shopId, paymentId);
-        Map<String, Object> before =
-                ChangeLogger.fields("amount", payment.getAmount(), "method", payment.getMethod());
-        payment.update(amount, method);
-        changeLogger.update(
-                FeatureKey.PAYMENT_EDIT,
-                ChangeLogger.PAYMENT,
-                paymentId,
-                before,
-                ChangeLogger.fields("amount", payment.getAmount(), "method", payment.getMethod()));
+        findPayment(shopId, paymentId).update(amount, method);
     }
 
     /** {@code POST /api/payments/{id}/cancel}: 결제만 취소하고 방문은 둔다 (FR-PAY-02, F8) */
     @Transactional
     public void cancelPayment(long shopId, long paymentId) {
-        Payment payment = findPayment(shopId, paymentId);
-        payment.cancel();
-        logPaymentCanceled(payment, payment.getVisitId());
+        findPayment(shopId, paymentId).cancel();
     }
 
     /** CONTRACTS 6장 「고객 (CUS)」 결제 금액 이력 항목 */
@@ -239,16 +200,8 @@ public class VisitAppService {
             // 되돌리면 다시 마감할 때 고객을 연결할 수 있어 "고객 없음 방문은 나중에 고객과 연결하지 않음"(E3)을 우회한다
             throw new ApiException(ErrorCode.CONFLICT, "고객 없음으로 마감한 방문은 삭제할 수 없습니다");
         }
-        Map<String, Object> before = snapshot(visit);
         refs.reopenReservations(shopId, visitId);
-        for (Payment p : payments.findByShopIdAndVisitId(shopId, visitId)) {
-            boolean wasCanceled = p.isCanceled();
-            p.detachFromDeletedVisit();
-            if (!wasCanceled) {
-                // 취소할 결제가 있으면 컨트롤러가 PAYMENT_EDIT도 검사했다
-                logPaymentCanceled(p, visitId);
-            }
-        }
+        payments.findByShopIdAndVisitId(shopId, visitId).forEach(Payment::detachFromDeletedVisit);
         payments.flush();
         notes.deleteVisitNotes(shopId, visitId);
         refs.deletePhotos(shopId, visitId);
@@ -257,7 +210,6 @@ public class VisitAppService {
         // 지운 방문을 빼고 다시 계산한다. 카테고리 방문이 남지 않으면 그 예측 행이 지워진다 (FR-PRD-01)
         refs.recalculatePrediction(shopId, visit.getCustomerId());
         // ponytail: 고객 마지막 방문일(FR-CUS-12)은 그 서비스가 생기면 여기서 부른다. 스냅샷 재평가 · 귀속 승계는 하지 않는다 (#71)
-        changeLogger.delete(FeatureKey.CUSTOMER_EDIT, ChangeLogger.VISIT, visitId, before);
         return visit.getCustomerId();
     }
 
@@ -280,12 +232,9 @@ public class VisitAppService {
         if (visit.getCustomerId() == null && anyCycleExcluded(items)) {
             throw new ApiException(ErrorCode.INVALID, "고객 없음으로 마감한 방문에는 주기 계산 제외를 남길 수 없습니다");
         }
-        Map<String, Object> before = snapshot(visit);
         visit.replaceServices(
                 toActualServices(shopId, items), refs.earliestReservationId(shopId, visitId));
         visits.flush();
-        changeLogger.update(
-                FeatureKey.CUSTOMER_EDIT, ChangeLogger.VISIT, visitId, before, snapshot(visit));
         if (visit.getCustomerId() != null) {
             refs.recalculatePrediction(shopId, visit.getCustomerId());
         }
@@ -310,76 +259,6 @@ public class VisitAppService {
             throw new ApiException(ErrorCode.CONFLICT, "방문 정보가 바뀌었습니다. 다시 시도해 주세요");
         }
         return visit;
-    }
-
-    /**
-     * 변경 이력에 남길 방문 값 (#577). 시술은 메뉴 · 담당 스탭 · 주기 계산 제외를 한 줄씩, 메뉴 · 스탭 순으로 정렬해 순서만 바뀐 것은 변경으로 보지
-     * 않는다. 담당 스탭 변경은 {@code staffIds}로도 바로 보이게 한다
-     */
-    private static Map<String, Object> snapshot(Visit visit) {
-        List<VisitService> sorted =
-                visit.getServices().stream()
-                        .sorted(
-                                Comparator.comparing(
-                                                VisitService::getServiceMenuId,
-                                                Comparator.nullsFirst(Comparator.naturalOrder()))
-                                        .thenComparing(
-                                                VisitService::getStaffId,
-                                                Comparator.nullsFirst(Comparator.naturalOrder())))
-                        .toList();
-        List<Map<String, Object>> services =
-                sorted.stream()
-                        .map(s ->
-                                ChangeLogger.fields(
-                                        "serviceMenuId", s.getServiceMenuId(),
-                                        "category", s.getCategory(),
-                                        "staffId", s.getStaffId(),
-                                        "cycleExcluded", s.isCycleExcluded()))
-                        .toList();
-        return ChangeLogger.fields(
-                "customerId", visit.getCustomerId(),
-                "visitDate", visit.getVisitDate(),
-                "staffIds",
-                        sorted.stream()
-                                .map(VisitService::getStaffId)
-                                .filter(Objects::nonNull)
-                                .distinct()
-                                .sorted()
-                                .toList(),
-                "services", services);
-    }
-
-    /** 시술 마감 · 완료로 방문에 예약 시술을 더했을 때 (#577). 같은 날 방문에 합쳐진 경우도 방문 ID 기준으로 남긴다 */
-    private void logCompleted(Visit visit, long reservationId, String memo) {
-        Map<String, Object> after = snapshot(visit);
-        after.put("reservationId", reservationId);
-        if (memo != null) {
-            after.put("memo", ChangeLogger.redacted(memo));
-        }
-        changeLogger.record(
-                FeatureKey.RESERVATION,
-                ChangeLogger.VISIT,
-                visit.getId(),
-                Action.COMPLETE,
-                null,
-                after);
-    }
-
-    /** 결제 취소 (#577). 결제 화면 취소와 방문 삭제가 함께 쓴다 */
-    private void logPaymentCanceled(Payment payment, Long visitId) {
-        changeLogger.record(
-                FeatureKey.PAYMENT_EDIT,
-                ChangeLogger.PAYMENT,
-                payment.getId(),
-                Action.CANCEL,
-                ChangeLogger.fields("canceled", false, "visitId", visitId),
-                ChangeLogger.fields(
-                        "canceled",
-                        true,
-                        "visitId",
-                        payment.getVisitId(),
-                        "amount",
-                        payment.getAmount()));
     }
 
     private Payment findPayment(long shopId, long paymentId) {
