@@ -331,7 +331,7 @@ class CrmFlowTest {
                                         .content(
                                                 ("{\"name\":\"%s\",\"phone\":\"%s\","
                                                                 + "\"consents\":[\"PRIVACY\",\"MARKETING\"],"
-                                                                + "\"consentMethod\":\"TABLET\"}")
+                                                                + "\"consentMethod\":\"TABLET\",\"gender\":\"FEMALE\"}")
                                                         .formatted(name, phone)))
                         .andExpect(status().isCreated())
                         .andReturn()

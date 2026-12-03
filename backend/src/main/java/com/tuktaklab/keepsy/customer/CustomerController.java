@@ -2,6 +2,9 @@ package com.tuktaklab.keepsy.customer;
 
 import com.tuktaklab.keepsy.common.audit.AccessLogger;
 import com.tuktaklab.keepsy.common.audit.AccessLogger.Action;
+import com.tuktaklab.keepsy.common.error.ApiException;
+import com.tuktaklab.keepsy.common.error.ErrorCode;
+import com.tuktaklab.keepsy.common.error.GlobalExceptionHandler.FieldViolation;
 import com.tuktaklab.keepsy.common.security.FeatureGuard;
 import com.tuktaklab.keepsy.common.security.FeatureKey;
 import com.tuktaklab.keepsy.common.security.RequireFeature;
@@ -59,7 +62,7 @@ class CustomerController {
                     String phone,
             @NotNull(message = "동의 항목을 보내 주세요") Set<Consent.Item> consents,
             @NotNull(message = "동의 방법을 골라 주세요") Consent.Method consentMethod,
-            Customer.Gender gender,
+            @NotNull(message = "성별을 골라 주세요") Customer.Gender gender,
             @Min(value = 1900, message = "출생 연도는 1900년 이후입니다") Integer birthYear,
             Customer.PreferredLanguage preferredLanguage,
             Customer.AcquisitionChannel acquisitionChannel) {}
@@ -147,6 +150,12 @@ class CustomerController {
     @PostMapping("/api/customers")
     @ResponseStatus(HttpStatus.CREATED)
     RegisterResponse register(@Valid @RequestBody RegisterRequest r, HttpSession session) {
+        // 새 고객은 기타를 고를 수 없다. 이미 기타인 고객의 조회 · 수정과 CSV 가져오기는 그대로 둔다 (Keepsy #635)
+        if (r.gender() == Customer.Gender.OTHER) {
+            String reason = "성별은 여성 · 남성 중에서 골라 주세요";
+            throw new ApiException(
+                    ErrorCode.INVALID, reason, List.of(new FieldViolation("gender", reason)));
+        }
         long customerId =
                 customerService.register(
                         shopSession.shopId(),
