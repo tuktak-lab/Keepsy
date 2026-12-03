@@ -5,6 +5,7 @@ import { todayInSeoul, type DayOff } from '@/lib/calendar';
 import { useNowMs } from '@/lib/clock';
 import {
   REASON_MAX,
+  dayOffConflicts,
   formatDayOffDate,
   monthRange,
   sameDays,
@@ -13,7 +14,9 @@ import {
   toggleDay,
   upcomingMonthRanges,
   validateDayOff,
+  type DayOffConflict,
   type DayOffValues,
+  type DayReservation,
 } from '@/lib/dayOffs';
 import { detailsText } from '@/lib/reservationForm';
 import { DAY_OF_WEEK, dowLabel } from '@/lib/calendar';
@@ -246,29 +249,86 @@ export function StaffRegularOffSection() {
   );
 }
 
+// 입력 중인 임시 휴무일 (#644). 설정 탭을 옮기거나 새로고침해도, 충돌 예약을 열어 옮기고 돌아와도 이어서 쓰게 탭 단위로 둔다
+const DRAFT_KEY = 'keepsy.dayOffDraft';
+const EMPTY_DRAFT: DayOffValues = { date: '', target: 'SHOP', reason: '' };
+function readDraft(): DayOffValues {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null') as Partial<DayOffValues> | null;
+    return v ? { date: String(v.date ?? ''), target: String(v.target ?? 'SHOP'), reason: String(v.reason ?? '') } : EMPTY_DRAFT;
+  } catch {
+    return EMPTY_DRAFT;
+  }
+}
+function writeDraft(v: DayOffValues) {
+  try {
+    if (v.date === '' && v.target === 'SHOP' && v.reason === '') sessionStorage.removeItem(DRAFT_KEY);
+    else sessionStorage.setItem(DRAFT_KEY, JSON.stringify(v));
+  } catch {
+    // 저장소를 못 쓰면 복원만 안 된다
+  }
+}
+
 /** 임시 휴무일 등록 줄 */
 function DayOffForm(props: { today: string; staff: Staff[]; onAdded: (pushed: PushedReservation[], date: string) => void }) {
-  const empty: DayOffValues = { date: '', target: 'SHOP', reason: '' };
-  const [values, setValues] = useState<DayOffValues>(empty);
+  const [values, setValues] = useState<DayOffValues>(readDraft);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const edit = (patch: Partial<DayOffValues>) => {
     setError('');
-    setValues({ ...values, ...patch });
+    const next = { ...values, ...patch };
+    setValues(next);
+    writeDraft(next);
   };
+
+  // 고른 날 · 대상에 걸리는 확정 예약 (#644, F92). 날짜 · 대상을 바꾸거나 이 탭으로 돌아올 때마다 최신 예약으로 다시 본다.
+  // 취소 · 다른 날이나 스탭으로 옮긴 예약은 빠지고, 남아 있으면 등록을 막는다. 서버도 등록할 때 다시 확인한다
+  const checkKey = /^\d{4}-\d{2}-\d{2}$/.test(values.date) && values.date >= props.today ? `${values.date}|${values.target}` : null;
+  const [conflict, setConflict] = useState<{ key: string; list: DayOffConflict[] } | null>(null);
+  const [recheck, setRecheck] = useState(0);
+  useEffect(() => {
+    if (!checkKey) return;
+    let cancelled = false;
+    const [date, target] = checkKey.split('|');
+    api<{ reservations: DayReservation[] }>(`/api/reservations?from=${date}&to=${date}`, { silent: true })
+      .then((res) => !cancelled && setConflict({ key: checkKey, list: dayOffConflicts(res?.reservations ?? [], target, Date.now()) }))
+      .catch(() => {
+        // 못 받으면 목록 없이 둔다. 등록할 때 서버가 막으면 그 응답의 목록을 보인다
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [checkKey, recheck]);
+  useEffect(() => {
+    const again = () => document.visibilityState === 'visible' && setRecheck((n) => n + 1);
+    window.addEventListener('focus', again);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      window.removeEventListener('focus', again);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, []);
+  const conflicts = conflict && conflict.key === checkKey ? conflict.list : [];
 
   async function add() {
     const problem = validateDayOff(values, props.today);
     if (problem) return setError(problem);
+    if (conflicts.length > 0) return; // 남은 예약을 먼저 옮기거나 취소해야 한다
     setBusy(true);
     setError('');
     try {
-      const res = await api<{ id: number; pushedReservations: PushedReservation[] }>('/api/day-offs', { method: 'POST', body: toDayOffRequest(values), silent: true });
+      const res = await api<{ id: number; pushedReservations?: PushedReservation[] }>('/api/day-offs', { method: 'POST', body: toDayOffRequest(values), silent: true });
       toast(t('settings.dayoff.addedToast'));
       props.onAdded(res?.pushedReservations ?? [], values.date);
-      setValues(empty);
+      setValues(EMPTY_DRAFT);
+      writeDraft(EMPTY_DRAFT);
     } catch (err) {
-      setError(err instanceof ApiError && err.code === 'duplicate' ? t('settings.dayoff.duplicate') : errorText(err));
+      if (err instanceof ApiError && err.code === 'conflict' && Array.isArray(err.details) && checkKey) {
+        // 목록을 본 뒤에 새로 잡힌 예약까지 서버가 막았다: 그 목록으로 바꿔 보인다
+        setConflict({ key: checkKey, list: err.details as DayOffConflict[] });
+      } else {
+        setError(err instanceof ApiError && err.code === 'duplicate' ? t('settings.dayoff.duplicate') : errorText(err));
+      }
     } finally {
       setBusy(false);
     }
@@ -303,11 +363,19 @@ function DayOffForm(props: { today: string; staff: Staff[]; onAdded: (pushed: Pu
           <input id="dayoff-reason" className="st-fld" maxLength={REASON_MAX} placeholder={t('settings.dayoff.reasonPlaceholder')} value={values.reason} onChange={(e) => edit({ reason: e.target.value })} />
         </div>
         <div className="st-field" style={{ flex: '0 0 auto', justifyContent: 'flex-end' }}>
-          <button type="button" className="st-btn p" style={{ height: 44, minHeight: 44, padding: "0 20px" }} disabled={busy} onClick={() => void add()}>
+          <button type="button" className="st-btn p" style={{ height: 44, minHeight: 44, padding: "0 20px" }} disabled={busy || conflicts.length > 0} onClick={() => void add()}>
             {busy ? t('settings.dayoff.registering') : t('settings.dayoff.registerBtn')}
           </button>
         </div>
       </div>
+      {conflicts.length > 0 ? (
+        <div role="alert" style={{ marginTop: 10 }}>
+          <PushedReservations title={t('settings.dayoff.conflictOn')} items={conflicts} />
+          <p className="st-err" style={{ marginTop: 6 }}>
+            {t('settings.dayoff.conflictBlock')}
+          </p>
+        </div>
+      ) : null}
       {error ? (
         <p className="st-err" role="alert" style={{ marginTop: 8 }}>
           {error}

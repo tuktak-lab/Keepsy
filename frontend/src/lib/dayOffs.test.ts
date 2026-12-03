@@ -1,7 +1,32 @@
 // 실행: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDayOffDate, monthRange, sameDays, shiftMonth, toDayOffRequest, toggleDay, upcomingMonthRanges, validateDayOff } from './dayOffs.ts';
+import { dayOffConflicts, formatDayOffDate, monthRange, sameDays, shiftMonth, toDayOffRequest, toggleDay, upcomingMonthRanges, validateDayOff } from './dayOffs.ts';
+
+test('dayOffConflicts (#644): 확정 예약만, 매장 휴무는 모든 스탭 · 스탭 휴무는 그 스탭, 지난 예약은 빼고 시작 시각순', () => {
+  const r = (id: number, status: string, time: string, staffId: number, name: string | null = '고객') => ({
+    id,
+    status,
+    startAt: `2026-12-10T${time}:00+09:00`,
+    staff: { id: staffId },
+    customer: name === null ? null : { name },
+  });
+  const list = [
+    r(1, 'CONFIRMED', '15:00', 7),
+    r(2, 'CONFIRMED', '11:00', 8, null), // 고객 없는 예약도 막는다 (E3)
+    r(3, 'CANCELED', '12:00', 7),
+    r(4, 'COMPLETED', '10:00', 7),
+    r(5, 'CONFIRMED', '09:00', 7), // 이미 지난 예약
+  ];
+  const now = Date.parse('2026-12-10T09:30:00+09:00');
+  assert.deepEqual(
+    dayOffConflicts(list, 'SHOP', now).map((c) => c.id),
+    [2, 1],
+  );
+  assert.deepEqual(dayOffConflicts(list, '7', now), [{ id: 1, startAt: '2026-12-10T15:00:00+09:00', customerName: '고객' }]);
+  assert.deepEqual(dayOffConflicts(list, '8', now), [{ id: 2, startAt: '2026-12-10T11:00:00+09:00', customerName: null }]);
+  assert.deepEqual(dayOffConflicts(list, '9', now), []);
+});
 
 test('upcomingMonthRanges (#643): 이번 달부터 해를 넘겨 달마다 한 칸씩', () => {
   const ranges = upcomingMonthRanges(2026, 11, 3);

@@ -28,6 +28,23 @@ export function upcomingMonthRanges(year: number, month0: number, count: number)
   });
 }
 
+/** GET /api/reservations 응답 중 충돌 판단에 쓰는 칸 */
+export type DayReservation = { id: number; status: string; startAt: string; staff: { id: number }; customer: { name: string | null } | null };
+/** 휴무 등록을 막는 예약. POST /api/day-offs 409 `details`와 같은 모양 (F92) */
+export type DayOffConflict = { id: number; startAt: string; customerName: string | null };
+
+/**
+ * 휴무로 정할 날의 예약 중 등록을 막는 것 (#644, F92 서버 규칙과 같음): 확정 예약만, 매장 휴무(`SHOP`)면 모든 스탭의,
+ * 스탭 휴무면 그 스탭의. 지금 이후에 시작하는 예약만 (오늘이면 이미 지난 예약은 빼고). 시작 시각순.
+ * `list`는 그날 하루치 예약이다. 서버가 등록할 때 다시 확인하므로 화면은 미리 보여 주는 용도다
+ */
+export function dayOffConflicts(list: DayReservation[], target: string, nowMs: number): DayOffConflict[] {
+  return list
+    .filter((r) => r.status === 'CONFIRMED' && (target === 'SHOP' || String(r.staff.id) === target) && Date.parse(r.startAt) > nowMs)
+    .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt))
+    .map((r) => ({ id: r.id, startAt: r.startAt, customerName: r.customer?.name ?? null }));
+}
+
 /** 'YYYY-MM-DD' → '11월 28일 (금)' */
 export function formatDayOffDate(date: DateStr): string {
   return t('settings.dayoff.dateFormat', { date: monthDayText(date), dow: dowLabel(dayIndex(date)) });
