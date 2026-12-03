@@ -10,6 +10,6 @@
 
 - 폴더 구조 전면 변경, framework/library 교체, 빌드 도구 변경
 - dependency 대량 업데이트, formatter 전체 적용, naming 일괄 변경
-- API 계약 · DB schema · 권한 정책 변경 (`../docs/docs/CONTRACTS.md` 「5. 계약 변경 절차」를 먼저 따른다)
+- API 계약 · DB schema · 권한 정책 변경 (팀 · 관련 담당과 합의한 뒤 코드 PR로 먼저 하고 PR 「영향 범위」에 적는다. docs는 나중, `../docs/docs/CONTRACTS.md` 「5」)
 - CI/CD · 배포 대상 변경
-- 문서에 없는 결정을 코드에서 먼저 내리기. 문서에 없거나 문서끼리 어긋나면 사용자에게 묻는다
+- 문서에도, 머지된 PR에도 없는 결정을 코드에서 먼저 내리기. 그럴 때는 사용자에게 묻는다. 코드가 docs보다 앞선 것은 정상이다 (docs 나중, 2026-12-03)
