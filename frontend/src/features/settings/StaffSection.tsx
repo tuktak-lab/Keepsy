@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { toast } from '@/components/common/Toast';
 import { ApiError, api } from '@/lib/api';
 import { detailsText } from '@/lib/reservationForm';
+import { refreshSession } from '@/lib/session';
 import { NAME_MAX, toNewStaffRequest, validateNewStaff, validatePin, validateStaffName, type NewStaffValues } from '@/lib/staff';
 import { PushedReservations, type PushedReservation } from './PushedReservations';
 import { t } from '@/lib/i18n';
@@ -122,6 +123,8 @@ function StaffRow(props: { staff: Staff; onChanged: (patch: Partial<Staff>) => v
     run(async () => {
       await api(`/api/staff/${s.id}`, { method: 'PATCH', body: { name: name.trim() }, silent: true });
       props.onChanged({ name: name.trim() });
+      // 상단바 근무자 · PIN 인증 스탭 이름도 바로 맞춘다 (세션은 ID만 들고 이름은 서버가 DB에서 읽는다)
+      void refreshSession();
       toast(t('settings.staff.renamed'));
       setMode('view');
     });
