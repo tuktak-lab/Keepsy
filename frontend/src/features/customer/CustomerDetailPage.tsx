@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AppLink } from '@/components/common/AppLink';
 import { Avatar } from '@/components/common/Avatar';
@@ -16,6 +16,8 @@ import styleText from './CustomerDetailPage.css?inline';
 import { useStyleSheet } from '@/hooks/useStyleSheet';
 import { useLoad } from '@/hooks/useLoad';
 import { t } from '@/lib/i18n';
+import { contactKey, keepArrivedPhone } from '@/lib/contactMask';
+import { useSession } from '@/lib/session';
 
 // 고객 상세 · 시술 히스토리북 (FR-CUS-03~11, FR-PRD-02). `?id=`로 연다.
 // 영역마다 기능 키가 달라(명세서 2장) 각 API를 따로 부르고, 실패하면 그 영역에만 사유를 보인다.
@@ -37,6 +39,18 @@ export default function CustomerDetailPage() {
   // 전체 번호는 그 고객 것일 때만 보인다 (다른 고객으로 바꾸면 가린 번호로)
   const [fullPhone, setFullPhone] = useState<{ id: number; phone: string } | null>(null);
   const phone = fullPhone?.id === customerId ? fullPhone.phone : null;
+  // PIN을 잠그거나 만료되거나 인증 스탭이 바뀌면 열어 둔 전체 번호를 바로 지운다 (#638). 늦게 도착한 응답도 같은 열쇠로 거른다
+  const session = useSession();
+  const accessKey = contactKey(session);
+  const [shownKey, setShownKey] = useState(accessKey);
+  if (shownKey !== accessKey) {
+    setShownKey(accessKey); // 열쇠가 바뀌면(잠금 · 만료 · 다른 스탭) 같은 렌더에서 바로 지운다
+    setFullPhone(null);
+  }
+  const accessKeyRef = useRef(accessKey);
+  useEffect(() => {
+    accessKeyRef.current = accessKey;
+  }, [accessKey]);
   const [phoneError, setPhoneError] = useState('');
   const [consentOpen, setConsentOpen] = useState(false);
 
@@ -54,8 +68,11 @@ export default function CustomerDetailPage() {
 
   async function showPhone() {
     setPhoneError('');
+    const startKey = accessKeyRef.current;
     try {
       const r = await api<{ phone: string }>(`/api/customers/${customerId}/contact`, { silent: true });
+      // 응답을 기다리는 동안 잠겼거나 인증 스탭이 바뀌었으면 원문을 화면에 두지 않는다
+      if (!keepArrivedPhone(startKey, accessKeyRef.current)) return;
       setFullPhone({ id: customerId, phone: r.phone });
     } catch (err) {
       setPhoneError(errorText(err));
