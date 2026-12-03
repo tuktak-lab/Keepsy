@@ -2,7 +2,7 @@
 .overlay {
   position: fixed;
   inset: 0;
-  z-index: 70;
+  z-index: 950; /* 고객 수정 팝업(900) 위, PIN 창(1000) 아래 (#637) */
   display: flex;
   align-items: center;
   justify-content: center;
