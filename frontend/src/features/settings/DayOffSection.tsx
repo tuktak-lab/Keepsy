@@ -30,6 +30,14 @@ type Staff = { id: number; name: string; owner: boolean; regularDaysOff: string[
 const errorText = (err: unknown): string =>
   err instanceof ApiError ? (err.code === 'invalid' ? (detailsText(err.details) ?? err.message) : err.message) : t('common.pin.tryLater');
 
+/** 임시 휴무일 월 이동: 글자 ‹ ›는 작게 그려져 선 아이콘(목록 페이지 이동과 같은 모양)을 크게 쓴다 (#643) */
+const MONTH_NAV = { width: 36, padding: 0 } as const;
+const Chevron = ({ d }: { d: string }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+
 export function DayOffSection() {
   const now = useNowMs();
   const today = now ? todayInSeoul(now) : null;
@@ -108,14 +116,14 @@ export function DayOffSection() {
           {month ? (
             // 월 이동은 목록 머리에 왼쪽 정렬로 둔다 (#643)
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <button type="button" className="st-btn" aria-label={t('settings.dayoff.prevMonth')} onClick={() => setMonth(shiftMonth(month.year, month.month0, -1))}>
-                ‹
+              <button type="button" className="st-btn" style={MONTH_NAV} aria-label={t('settings.dayoff.prevMonth')} onClick={() => setMonth(shiftMonth(month.year, month.month0, -1))}>
+                <Chevron d="m15 18-6-6 6-6" />
               </button>
               <span className="num" style={{ minWidth: 92, textAlign: 'center', fontWeight: 600 }}>
                 {t('settings.dayoff.monthLabel', { year: month.year, month: month.month0 + 1 })}
               </span>
-              <button type="button" className="st-btn" aria-label={t('settings.dayoff.nextMonth')} onClick={() => setMonth(shiftMonth(month.year, month.month0, 1))}>
-                ›
+              <button type="button" className="st-btn" style={MONTH_NAV} aria-label={t('settings.dayoff.nextMonth')} onClick={() => setMonth(shiftMonth(month.year, month.month0, 1))}>
+                <Chevron d="m9 18 6-6-6-6" />
               </button>
             </span>
           ) : null}
