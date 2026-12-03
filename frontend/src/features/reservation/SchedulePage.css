@@ -63,7 +63,7 @@ a{color:#7A4450;text-decoration:none}
 .sw{display:inline-block;width:10px;height:10px;border-radius:50%;box-sizing:border-box;flex:none} /* 범례는 모두 작은 원 (#617) */
 .sw.s-booked{background:#EED3D9}
 .sw.s-progress{background:#E4CFD3}
-.sw.s-done{background:#E4DADB}
+.sw.s-done{background:#DBD7D7}
 .sw.s-unclosed{background:#F5DFDA;border:1px dashed rgba(178,74,74,.55)}
 .sw.nocust{background:repeating-linear-gradient(135deg,#E6D3D1 0 2px,#F7F0EE 2px 5px)}
 
@@ -121,7 +121,7 @@ a{color:#7A4450;text-decoration:none}
 /* 시각은 그 시간 칸의 윗부분에 같은 간격으로 (#593) */
 .axis span{position:absolute;right:10px;margin-top:8px;font-size:12.5px;color:#5A4D48}
 .lanes{flex:1;position:relative;min-width:0}
-.hl{position:absolute;left:0;right:0;border-top:1px solid #F6EFEF}
+.hl{position:absolute;left:0;right:0;border-top:1px solid #EBE1E1} /* 시간 구분선: 예약 카드 색을 연하게 바꾼 뒤 눈에 띄도록 살짝 진하게 (#671) */
 .col{position:absolute;top:0;bottom:0;box-sizing:border-box;border-left:1px solid #F3EBEB}
 .col.today{background:rgba(186,120,136,.04)}
 .empty-note{position:absolute;left:50%;top:160px;transform:translateX(-50%);font-size:13.5px;color:#6B605B;background:#fff;padding:8px 14px;border-radius:8px;border:1px solid #E6DDD5}
@@ -367,7 +367,7 @@ textarea.inp{height:auto;padding:10px 12px;min-height:72px;resize:vertical}
    (월간 목록·오늘 목록·상세 칩은 이 규칙의 영향을 받지 않음) */
 .blk.s-booked{background-color:#F6E8EA;border-color:transparent}
 .blk.s-progress{background-color:#E4CFD3;border-color:transparent}
-.blk.s-done{background-color:#F2EAEB;border-color:transparent} /* 확정과 배경 차이는 작게, 상태는 글씨 색으로 (#617) */
+.blk.s-done{background-color:#EBE8E8;border-color:transparent} /* 확정(분홍)과 한눈에 구분되게 연한 회색 (#671) */
 .blk.s-unclosed{background-color:#F5DFDA;border:1px dashed rgba(178,74,74,.55)}
 .blk .b1 b{color:#221D1B}
 .blk.s-progress .b1 b{color:#4A1F2A}
@@ -375,7 +375,7 @@ textarea.inp{height:auto;padding:10px 12px;min-height:72px;resize:vertical}
 .blk.s-done .b1 b{color:#221D1B}
 .blk.s-done .b1 .num,.blk.s-done .bt,.blk.s-done .b2{color:#6B5F5A}
 .blk.s-booked .b3,.blk.s-progress .b3{color:#7A4450}
-.blk.s-done .b3{color:#8F4A5C} /* 시술 완료는 「+N건」과 같은 색 */
+.blk.s-done .b3{color:#4A525C}
 .blk.s-unclosed .b3{color:#9E3F3F}
 .blk.nocust{background-image:repeating-linear-gradient(135deg,rgba(122,68,80,.07) 0 4px,transparent 4px 9px)}
 .blk:hover{box-shadow:0 1px 4px rgba(60,40,35,.10)}
