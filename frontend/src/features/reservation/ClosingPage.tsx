@@ -435,38 +435,40 @@ export default function ClosingPage() {
                     ) : null}
                   </div>
 
-                  {completed ? (
+                  <div className="pay-grp">
+                    {completed ? (
+                      <div>
+                        <span className="lbl">{t('reservation.closing.payments')}</span>
+                        <PaymentList payments={closing.payments} onChanged={() => setReload((n) => n + 1)} empty={t('reservation.closing.paymentsEmpty')} />
+                      </div>
+                    ) : null}
+
                     <div>
-                      <span className="lbl">{t('reservation.closing.payments')}</span>
-                      <PaymentList payments={closing.payments} onChanged={() => setReload((n) => n + 1)} empty={t('reservation.closing.paymentsEmpty')} />
+                      <span className="lbl">{completed ? t('reservation.closing.extraAmount') : t('reservation.closing.amount')}</span>
+                      <input
+                        className="inp"
+                        inputMode="numeric"
+                        aria-label={t('reservation.closing.amount')}
+                        placeholder={completed ? t('reservation.closing.extraPlaceholder') : '0'}
+                        value={shownAmount}
+                        onChange={(e) => {
+                          setError('');
+                          setAmountTouched(true);
+                          setAmount(e.target.value);
+                        }}
+                      />
+                      {amountOk !== null ? <p className="meta num" style={{ marginTop: 6 }}>{formatWon(amountOk)}</p> : null}
                     </div>
-                  ) : null}
 
-                  <div>
-                    <span className="lbl">{completed ? t('reservation.closing.extraAmount') : t('reservation.closing.amount')}</span>
-                    <input
-                      className="inp"
-                      inputMode="numeric"
-                      aria-label={t('reservation.closing.amount')}
-                      placeholder={completed ? t('reservation.closing.extraPlaceholder') : '0'}
-                      value={shownAmount}
-                      onChange={(e) => {
-                        setError('');
-                        setAmountTouched(true);
-                        setAmount(e.target.value);
-                      }}
-                    />
-                    {amountOk !== null ? <p className="meta num" style={{ marginTop: 6 }}>{formatWon(amountOk)}</p> : null}
-                  </div>
-
-                  <div>
-                    <span className="lbl">{t('reservation.closing.method')}</span>
-                    <div className="pills">
-                      {PAYMENT_METHODS.map(([value, label]) => (
-                        <button key={value} type="button" className="pill" aria-pressed={method === value} onClick={() => setMethod(value)}>
-                          {t(label)}
-                        </button>
-                      ))}
+                    <div>
+                      <span className="lbl">{t('reservation.closing.method')}</span>
+                      <div className="pills">
+                        {PAYMENT_METHODS.map(([value, label]) => (
+                          <button key={value} type="button" className="pill" aria-pressed={method === value} onClick={() => setMethod(value)}>
+                            {t(label)}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
 
@@ -495,7 +497,7 @@ export default function ClosingPage() {
                 </span>
               ) : null}
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <div className="close-foot">
                 <AppLink href={backHref} className="btn">
                   {t('common.back')}
                 </AppLink>

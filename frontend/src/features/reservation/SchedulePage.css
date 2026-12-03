@@ -261,6 +261,9 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .box li{font-size:13px;color:#3B302C;padding-left:10px;position:relative}
 .box li::before{content:'';position:absolute;left:0;top:9px;width:4px;height:4px;border-radius:50%;background:#B5ABA4}
 .box.warn{background:#FDF6F5;border-color:#EBC9C6}
+/* 마감 · 추가 결제: 결제 칸 묶음(결제 내역 · 금액 · 수단)과 하단 버튼 줄 (#642) */
+.pay-grp{display:flex;flex-direction:column;gap:16px;padding:16px;border:1px solid #E6DDD5;border-radius:8px}
+.close-foot{display:flex;justify-content:flex-end;gap:8px;padding-top:16px;border-top:1px solid #E6DDD5}
 .d-acts{display:flex;flex-direction:column;gap:8px}
 .act-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .act-2:has(> :only-child){grid-template-columns:1fr}

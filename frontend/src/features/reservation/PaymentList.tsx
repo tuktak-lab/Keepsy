@@ -98,7 +98,8 @@ export function PaymentList(props: {
     return <p style={META}>{props.empty ?? t("payment.empty")}</p>;
 
   return (
-    <div className="col" style={{ gap: 6 }}>
+    // .col은 마감 화면에 같이 실리는 SchedulePage.css에서 캘린더 칸(position: absolute)이라 쓰지 않는다 (#642)
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {error && (
         <p role="alert" style={{ color: "#8A2F3F", fontSize: 13, margin: 0 }}>
           {error}
