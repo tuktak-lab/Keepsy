@@ -14,7 +14,7 @@ const COLUMN_GUIDE: [string, MessageKey, MessageKey][] = [
   ['이름', 'customer.required', 'customer.import.guideName'],
   ['휴대폰', 'customer.required', 'customer.import.guidePhone'],
   ['성별', 'customer.optional', 'customer.import.guideGender'],
-  ['출생연도', 'customer.optional', 'customer.import.guideBirth'],
+  ['생년월일', 'customer.optional', 'customer.import.guideBirth'],
   ['메모', 'customer.optional', 'customer.import.guideMemo'],
   ['방문일', 'customer.optional', 'customer.import.guideVisit'],
   ['시술카테고리', 'customer.optional', 'customer.import.guideCategory'],

@@ -9,6 +9,7 @@ import { CHANNELS, GENDERS } from '@/lib/newCustomer';
 import type { AcquisitionChannel, CustomerDetail, Gender } from '../types';
 import { AreaError, errorText } from './common';
 import { confirmLeave, useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { digits8 } from '@/lib/birthDate';
 
 // 고객 기본 정보 수정 (명세서 2장 「고객 기본 정보 수정」, CUSTOMER_EDIT · 기본 PIN, 결정 F78).
 // 전체 번호는 조회하지 않는다: 번호 칸은 비워 두고, 바꿀 때만 새 번호를 적는다. PIN이 필요하면 api()가 PIN 입력 창을 띄운다.
@@ -23,7 +24,15 @@ export function EditBasicInfo(props: { customerId: number; detail: CustomerDetai
   const open = () => {
     const d = props.detail;
     setError('');
-    const v: CustomerEditValues = { name: d.name, phone: '', gender: d.gender ?? '', birthYear: d.birthYear ? String(d.birthYear) : '', channel: d.acquisitionChannel ?? '' };
+    // 연도만 있는 기존 고객은 칸을 비운 채 두고, 그 연도는 저장할 때 그대로 다시 보낸다 (월일을 지어내지 않는다, F91)
+    const v: CustomerEditValues = {
+      name: d.name,
+      phone: '',
+      gender: d.gender ?? '',
+      birthDate: d.birthDate ?? '',
+      keepYear: d.birthDate ? null : (d.birthYear ?? null),
+      channel: d.acquisitionChannel ?? '',
+    };
     setInitial(v);
     setValues(v);
   };
@@ -44,7 +53,7 @@ export function EditBasicInfo(props: { customerId: number; detail: CustomerDetai
   /** 검증하고 저장한다. 성공하면 true(팝업을 닫음), 검증 · 저장 실패면 false */
   async function persist(): Promise<boolean> {
     if (!values || busy) return false;
-    const invalid = validateCustomerEdit(values, new Date().getFullYear());
+    const invalid = validateCustomerEdit(values);
     if (invalid) {
       setError(invalid);
       return false;
@@ -103,8 +112,9 @@ export function EditBasicInfo(props: { customerId: number; detail: CustomerDetai
               </select>
             </label>
             <label className="col" style={{ gap: 6 }}>
-              <span className="lbl">{t('customer.new.birthYear')}</span>
-              <input className="fld num" inputMode="numeric" maxLength={4} placeholder={t('customer.new.birthPlaceholder')} value={values.birthYear} onChange={(e) => set({ birthYear: e.target.value })} />
+              <span className="lbl">{t('customer.new.birthDate')}</span>
+              <input className="fld num" inputMode="numeric" maxLength={8} placeholder={t('customer.new.birthPlaceholder')} value={values.birthDate} onChange={(e) => set({ birthDate: digits8(e.target.value) })} />
+              {values.keepYear !== null && !values.birthDate ? <span className="meta">{t('customer.birthDate.legacy', { year: values.keepYear })}</span> : null}
             </label>
             <label className="col" style={{ gap: 6 }}>
               <span className="lbl">{t('customer.new.channelLabel')}</span>

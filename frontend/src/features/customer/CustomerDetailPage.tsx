@@ -17,6 +17,7 @@ import { useStyleSheet } from '@/hooks/useStyleSheet';
 import { useLoad } from '@/hooks/useLoad';
 import { t } from '@/lib/i18n';
 import { contactKey, keepArrivedPhone } from '@/lib/contactMask';
+import { birthText } from '@/lib/birthDate';
 import { useSession } from '@/lib/session';
 
 // 고객 상세 · 시술 히스토리북 (FR-CUS-03~11, FR-PRD-02). `?id=`로 연다.
@@ -59,6 +60,7 @@ export default function CustomerDetailPage() {
   const info = useLoad(key, () => api<CustomerDetail>(`/api/customers/${customerId}`, { silent: true }));
   const consentLoad = useLoad(key, () => api<CustomerConsents>(`/api/customers/${customerId}/consents`, { silent: true }));
   const detail = info.data;
+  const birth = detail ? birthText(detail.birthDate, detail.birthYear) : null; // 생년월일, 연도만 있는 기존 고객은 연도 (F91)
   const consents = consentLoad.data;
   const error = valid ? (info.error ? errorText(info.error) : '') : t('customer.detail.noCustomer');
   const consentError = consentLoad.error ? `${t('customer.detail.consentItems')}: ${errorText(consentLoad.error)}` : '';
@@ -119,6 +121,9 @@ export default function CustomerDetailPage() {
                     </span>
                   )}
                 </div>
+                {birth ? (
+                  <span className="meta num">{t(detail.birthDate ? 'customer.detail.birth' : 'customer.detail.birthYearOnly', { value: birth })}</span>
+                ) : null}
                 <span className="sub num row" style={{ gap: 8 }}>
                   {phone ?? detail.phone}
                   {!phone && (

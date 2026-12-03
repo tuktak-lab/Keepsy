@@ -26,7 +26,8 @@ export type CustomerCreateRequest = {
   consentMethod: ConsentMethod;
   /** 필수, FEMALE · MALE만 (#635, F90). OTHER는 서버가 invalid */
   gender: Gender;
-  birthYear?: number;
+  /** 생년월일 `YYYYMMDD` 8자리 (F91) */
+  birthDate?: string;
   preferredLanguage?: Language;
   acquisitionChannel?: AcquisitionChannel;
 };
@@ -69,6 +70,8 @@ export type CustomerDetail = {
   /** 서버가 마스킹한 번호. 전체 번호는 GET …/contact (CONTACT_FULL) */
   phone: string;
   gender: Gender | null;
+  /** 생년월일 `YYYYMMDD`. 연도만 있는 기존 고객은 null이고 birthYear만 있다 (F91) */
+  birthDate: string | null;
   birthYear: number | null;
   preferredLanguage: Language | null;
   acquisitionChannel: AcquisitionChannel | null;
