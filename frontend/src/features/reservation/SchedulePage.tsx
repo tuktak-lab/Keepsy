@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppLink } from '@/components/common/AppLink';
 import styleText from './SchedulePage.css?inline';
 import { ReservationForm } from './ReservationForm';
@@ -98,7 +98,14 @@ function SchedulePageBody() {
   const [pickedStaff, setStaffId] = useState<number | null | undefined>(undefined);
   const staffId = pickedStaff !== undefined ? pickedStaff : defaultStaffFilter(staff, currentStaffId);
   const [hours, setHours] = useState<OpeningHour[]>([]);
-  const [week, setWeek] = useState<WeekData | null>(null);
+  // 받은 주를 `${reload}:${주 시작일}`로 기억해 앞뒤 주로 넘길 때 바로 그린다 (번쩍임 방지, #618).
+  // 저장 · 다시 시도로 reload가 바뀌면 예전 키는 쓰이지 않는다
+  // shortcut: 본 주만큼 메모리에 쌓인다(주당 예약 수십 건), 오래 켜 두는 화면이 되면 최근 몇 주만 남기기
+  const [weeks, setWeeks] = useState<Record<string, WeekData>>({});
+  const weeksRef = useRef(weeks); // 앞뒤 주를 이미 받았는지 effect 안에서 보려고 (의존성에 넣으면 받을 때마다 다시 돈다)
+  useEffect(() => {
+    weeksRef.current = weeks;
+  }, [weeks]);
   const [failed, setFailed] = useState<DateStr | null>(null);
   const [reload, setReload] = useState(0);
   const [creating, setCreating] = useState(false); // 예약 등록 창 (일정 변경은 예약 상세에서)
@@ -132,14 +139,21 @@ function SchedulePageBody() {
   useEffect(() => {
     if (!from) return;
     let cancelled = false;
-    const to = addDays(from, 6);
-    Promise.all([
-      api<{ reservations: Reservation[] }>(`/api/reservations?from=${from}&to=${to}`),
-      api<DayOff[]>(`/api/day-offs?from=${from}&to=${to}`),
-    ])
-      .then(([r, dayOffs]) => {
-        if (cancelled) return;
-        setWeek({ from, reservations: r.reservations, dayOffs });
+    const load = (start: DateStr, silent: boolean) => {
+      const to = addDays(start, 6);
+      return Promise.all([
+        api<{ reservations: Reservation[] }>(`/api/reservations?from=${start}&to=${to}`, { silent }),
+        api<DayOff[]>(`/api/day-offs?from=${start}&to=${to}`, { silent }),
+      ]).then(([r, dayOffs]) => {
+        if (!cancelled) setWeeks((w) => ({ ...w, [`${reload}:${start}`]: { from: start, reservations: r.reservations, dayOffs } }));
+      });
+    };
+    // 지금 주는 늘 새로 받고(기억한 것이 있으면 그동안 그대로 보인다), 앞뒤 주는 아직 없을 때만 미리 받는다
+    load(from, false)
+      .then(() => {
+        for (const start of [addDays(from, -7), addDays(from, 7)]) {
+          if (!weeksRef.current[`${reload}:${start}`]) load(start, true).catch(() => {}); // 미리 받기 실패는 넘기는 순간 다시 받는다
+        }
       })
       .catch(() => !cancelled && setFailed(from));
     return () => {
@@ -176,7 +190,7 @@ function SchedulePageBody() {
   const stale = useCallback(() => setReload((n) => n + 1), []); // 창은 그대로 두고 뒤의 캘린더만 다시 읽는다
 
   const dates = from ? weekDates(from) : [];
-  const data = week && week.from === from ? week : null;
+  const data = weeks[`${reload}:${from}`] ?? null;
   const loadFailed = failed === from && !data;
 
   // 열: 주간은 요일 7개, 일간은 스탭 (비활성이 된 스탭의 예약이 남아 있으면 그 열도 둔다)
