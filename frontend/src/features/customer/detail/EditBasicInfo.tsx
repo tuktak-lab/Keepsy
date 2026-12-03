@@ -8,6 +8,7 @@ import type { MessageKey } from '@/lib/messages/ko';
 import { CHANNELS, GENDERS } from '@/lib/newCustomer';
 import type { AcquisitionChannel, CustomerDetail, Gender } from '../types';
 import { AreaError, errorText } from './common';
+import { confirmLeave, useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 
 // 고객 기본 정보 수정 (명세서 2장 「고객 기본 정보 수정」, CUSTOMER_EDIT · 기본 PIN, 결정 F78).
 // 전체 번호는 조회하지 않는다: 번호 칸은 비워 두고, 바꿀 때만 새 번호를 적는다. PIN이 필요하면 api()가 PIN 입력 창을 띄운다.
@@ -17,19 +18,37 @@ export function EditBasicInfo(props: { customerId: number; detail: CustomerDetai
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  const [initial, setInitial] = useState<CustomerEditValues | null>(null); // 팝업을 열었을 때의 값 (저장하지 않은 변경 비교용, #637)
+
   const open = () => {
     const d = props.detail;
     setError('');
-    setValues({ name: d.name, phone: '', gender: d.gender ?? '', birthYear: d.birthYear ? String(d.birthYear) : '', channel: d.acquisitionChannel ?? '' });
+    const v: CustomerEditValues = { name: d.name, phone: '', gender: d.gender ?? '', birthYear: d.birthYear ? String(d.birthYear) : '', channel: d.acquisitionChannel ?? '' };
+    setInitial(v);
+    setValues(v);
   };
-  const close = () => !busy && setValues(null);
+  // 변경이 있는데 닫으면(닫기 · Esc · 바깥 클릭) 저장 여부를 묻는다. [저장]이 실패하면 팝업과 입력값을 그대로 둔다
+  const dirty = !!values && !!initial && JSON.stringify(values) !== JSON.stringify(initial);
+  useUnsavedChanges(dirty, persist);
+  const close = () => {
+    if (busy) return;
+    void confirmLeave().then((ok) => ok && setValues(null));
+  };
   const set = (patch: Partial<CustomerEditValues>) => setValues((v) => (v ? { ...v, ...patch } : v));
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (!values || busy) return;
+    await persist();
+  }
+
+  /** 검증하고 저장한다. 성공하면 true(팝업을 닫음), 검증 · 저장 실패면 false */
+  async function persist(): Promise<boolean> {
+    if (!values || busy) return false;
     const invalid = validateCustomerEdit(values, new Date().getFullYear());
-    if (invalid) return setError(invalid);
+    if (invalid) {
+      setError(invalid);
+      return false;
+    }
     setBusy(true);
     setError('');
     try {
@@ -37,8 +56,10 @@ export function EditBasicInfo(props: { customerId: number; detail: CustomerDetai
       toast(t('customer.edit.saved'));
       setValues(null);
       props.onSaved();
+      return true;
     } catch (err) {
       setError(err instanceof ApiError && err.code === 'duplicate' ? t('customer.edit.duplicate') : errorText(err));
+      return false;
     } finally {
       setBusy(false);
     }

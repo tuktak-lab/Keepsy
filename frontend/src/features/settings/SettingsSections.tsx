@@ -4,6 +4,7 @@ import { ApiError, api } from '@/lib/api';
 import { detailsText } from '@/lib/reservationForm';
 import { t } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/messages/ko';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import {
   SETTING_RULES,
   settingsToValues,
@@ -76,6 +77,10 @@ export function SettingsSections() {
     };
   }, [reload]);
 
+  // 구역 어디든 저장하지 않은 변경이 있으면 이동 전에 확인한다. 거기서 [저장]은 바꾼 값을 한 번에 저장 (#637)
+  const anyDirty = !!values && !!saved && (Object.keys(PART_KEYS) as Part[]).some((p) => PART_KEYS[p].some((k) => values[k] !== saved[k]));
+  useUnsavedChanges(anyDirty, persistAll);
+
   if (loadFailed && !values) {
     return (
       <section className="st-card">
@@ -111,23 +116,40 @@ export function SettingsSections() {
     setValues({ ...values, [key]: value });
   };
 
-  async function save(part: Part) {
-    if (!values || !saved) return;
-    const next = { ...saved };
-    for (const k of PART_KEYS[part]) next[k] = values[k];
+  /** `next`를 검증하고 저장한다. 성공하면 true. 오류는 `part` 구역 아래에 보인다 (입력값은 그대로) */
+  async function store(next: SettingsValues, part: Part): Promise<boolean> {
     const problem = validateSettings(next);
-    if (problem) return setError({ part, text: problem });
+    if (problem) {
+      setError({ part, text: problem });
+      return false;
+    }
     setBusy(part);
     setError(null);
     try {
       await api('/api/settings', { method: 'PUT', body: toSettingsRequest(next), silent: true });
       setSaved(next);
       toast(t('settings.prefs.saved'));
+      return true;
     } catch (err) {
       setError({ part, text: err instanceof ApiError ? (err.code === 'invalid' ? (detailsText(err.details) ?? err.message) : err.message) : t('common.pin.tryLater') });
+      return false;
     } finally {
       setBusy(null);
     }
+  }
+
+  async function save(part: Part) {
+    if (!values || !saved) return;
+    const next = { ...saved };
+    for (const k of PART_KEYS[part]) next[k] = values[k];
+    await store(next, part);
+  }
+
+  /** 이동 전 확인의 [저장]: 구역마다 바꾼 값을 모두 한 번에 저장한다 */
+  async function persistAll(): Promise<boolean> {
+    if (!values || !saved) return false;
+    const part = (Object.keys(PART_KEYS) as Part[]).find((p) => PART_KEYS[p].some((k) => values[k] !== saved[k])) ?? 'status';
+    return store(values, part);
   }
 
   const saveBar = (part: Part) => (

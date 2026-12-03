@@ -11,28 +11,34 @@ export type ConfirmOptions = {
   confirmLabel: string;
   cancelLabel: string;
   title?: string;
+  extraLabel?: string; // 있으면 [취소]와 [확인] 사이의 세 번째 버튼 (choiceDialog)
 };
 
-type Pending = ConfirmOptions & { resolve: (ok: boolean) => void };
+// 선택지가 셋이면 `choiceDialog`: [확인] 'confirm' · [세 번째] 'extra' · [취소] · Esc · 바깥 클릭 'cancel' (#637)
+export type Choice = 'confirm' | 'extra' | 'cancel';
+type Pending = ConfirmOptions & { resolve: (choice: Choice) => void };
 
 let pending: Pending | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
+export function choiceDialog(options: ConfirmOptions): Promise<Choice> {
   // 이미 떠 있으면 앞의 것은 취소로 끝낸다 (한 번에 하나만)
-  pending?.resolve(false);
+  pending?.resolve('cancel');
   return new Promise((resolve) => {
     pending = { ...options, resolve };
     emit();
   });
 }
 
-function settle(ok: boolean) {
+export const confirmDialog = (options: ConfirmOptions): Promise<boolean> =>
+  choiceDialog({ ...options, extraLabel: undefined }).then((c) => c === 'confirm');
+
+function settle(choice: Choice) {
   const p = pending;
   pending = null;
   emit();
-  p?.resolve(ok);
+  p?.resolve(choice);
 }
 
 const subscribe = (l: () => void) => {
@@ -53,7 +59,7 @@ export function ConfirmDialogHost() {
     if (!current) return;
     cancelRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') settle(false);
+      if (e.key === 'Escape') settle('cancel');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -61,7 +67,7 @@ export function ConfirmDialogHost() {
 
   if (!current) return null;
   return (
-    <div className={styles.overlay} onClick={() => settle(false)}>
+    <div className={styles.overlay} onClick={() => settle('cancel')}>
       <div
         className={styles.dialog}
         role="alertdialog"
@@ -73,10 +79,15 @@ export function ConfirmDialogHost() {
         {current.title ? <h3 id="confirm-title">{current.title}</h3> : null}
         <p id="confirm-message">{current.message}</p>
         <div className={styles.acts}>
-          <button type="button" className="btn" ref={cancelRef} onClick={() => settle(false)}>
+          <button type="button" className="btn" ref={cancelRef} onClick={() => settle('cancel')}>
             {current.cancelLabel}
           </button>
-          <button type="button" className="btn btn-p" onClick={() => settle(true)}>
+          {current.extraLabel ? (
+            <button type="button" className="btn" onClick={() => settle('extra')}>
+              {current.extraLabel}
+            </button>
+          ) : null}
+          <button type="button" className="btn btn-p" onClick={() => settle('confirm')}>
             {current.confirmLabel}
           </button>
         </div>

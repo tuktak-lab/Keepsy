@@ -11,6 +11,7 @@ import { StaffSection } from './StaffSection';
 import styleText from './SettingsPage.css?inline';
 import { t } from '@/lib/i18n';
 import type { MessageKey } from '@/lib/messages/ko';
+import { confirmLeave } from '@/hooks/useUnsavedChanges';
 
 // 매장 설정 (FR-SET-01~07, FR-ACC-03~05 · 09). 화면 전체가 원장 PIN 기능이다 (OWNER_PIN, PinGate).
 // 상단 탭을 누르면 그 탭의 구역만 보인다 (#543). 다른 탭은 내리므로 저장하지 않은 입력은 탭을 바꾸면 사라진다.
@@ -82,7 +83,8 @@ export default function SettingsPage() {
     return () => window.removeEventListener('hashchange', open);
   }, []);
 
-  const pick = (next: Tab) => {
+  const pick = async (next: Tab) => {
+    if (next === tab || !(await confirmLeave())) return; // 저장하지 않은 변경이 있으면 탭을 옮기기 전에 확인 (#637)
     setTab(next);
     // 새로고침해도 같은 탭이 열리게 주소를 그 탭의 첫 구역으로 맞춘다 (페이지 이동 · 스크롤은 하지 않음)
     const first = Object.keys(TAB_OF).find((id) => TAB_OF[id] === next);
@@ -99,7 +101,7 @@ export default function SettingsPage() {
           </div>
           <nav className="st-nav" aria-label={t('settings.navLabel')} data-guide="settings-nav">
             {TABS.map(([id, label]) => (
-              <button key={id} type="button" aria-pressed={tab === id} onClick={() => pick(id)}>
+              <button key={id} type="button" aria-pressed={tab === id} onClick={() => void pick(id)}>
                 {t(label)}
               </button>
             ))}

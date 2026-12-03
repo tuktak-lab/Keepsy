@@ -18,6 +18,7 @@ import { detailsText } from '@/lib/reservationForm';
 import { DAY_OF_WEEK, dowLabel } from '@/lib/calendar';
 import { PushedReservations, type PushedReservation } from './PushedReservations';
 import { t } from '@/lib/i18n';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 
 // 휴무일 (FR-SET-07, C7). 매장 · 스탭 임시 휴무일(매장 운영 탭)과 스탭 정기 휴무 요일(스탭 관리 탭, StaffRegularOffSection). 변경은 원장 PIN이 필요하다 (api.ts가 PIN 창을 띄움).
 // - 임시 휴무일: GET · POST /api/day-offs, DELETE /api/day-offs/{dayOffId} (docs CONTRACTS 4장). 조회는 최대 31일이라 달 단위로 본다
@@ -349,15 +350,20 @@ function RegularDaysRow(props: { staff: Staff; onSaved: (days: string[], pushed:
   const [error, setError] = useState('');
   const dirty = !sameDays(days, s.regularDaysOff);
 
-  async function save() {
+  // 스탭마다 이 줄이 따로 있어, 변경이 있는 줄이 여럿이면 이동 전 확인의 [저장]이 모두 저장한다 (#637)
+  useUnsavedChanges(dirty, save);
+
+  async function save(): Promise<boolean> {
     setBusy(true);
     setError('');
     try {
       const res = await api<{ pushedReservations: PushedReservation[] }>(`/api/staff/${s.id}`, { method: 'PATCH', body: { regularDaysOff: days }, silent: true });
       toast(t('settings.dayoff.staffSaved', { name: s.name }));
       props.onSaved(days, res?.pushedReservations ?? []);
+      return true;
     } catch (err) {
       setError(errorText(err));
+      return false;
     } finally {
       setBusy(false);
     }

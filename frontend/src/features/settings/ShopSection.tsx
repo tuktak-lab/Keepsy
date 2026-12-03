@@ -10,6 +10,7 @@ import { PushedReservations, type PushedReservation } from './PushedReservations
 import { t } from '@/lib/i18n';
 import { formatPhone } from '@/lib/phone';
 import { DAY_OF_WEEK, dowLabel } from '@/lib/calendar';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 
 // 매장 정보 · 영업시간 (FR-SET-01). GET · PUT /api/shop (docs CONTRACTS 6장 「매장 설정 (SET)」). 변경은 원장 PIN이 필요하다 (api.ts가 PIN 창을 띄움).
 // 매장 업종 켜기 · 끄기(CONTRACTS 3절 「매장 업종」)도 이 저장에 같이 보낸다. 켜 둔 업종은 `onIndustries`로 알려 시술 메뉴 · 기본 주기 구역이 그것만 보여 준다.
@@ -71,6 +72,10 @@ export function ShopSection({ onIndustries }: { onIndustries?: (list: string[] |
     };
   }, [reload, onIndustries]);
 
+  // 저장하지 않은 변경이 있으면 탭 · 메뉴 이동 전에 확인 (#637). 그 팝업의 [저장]은 아래 확인 팝업 없이 바로 저장한다
+  const dirty = !!values && !!saved && JSON.stringify(values) !== JSON.stringify(saved);
+  useUnsavedChanges(dirty, persist);
+
   if (loadFailed && !values) {
     return (
       <section id="st-shop" className="st-card">
@@ -100,7 +105,6 @@ export function ShopSection({ onIndustries }: { onIndustries?: (list: string[] |
     );
   }
 
-  const dirty = JSON.stringify(values) !== JSON.stringify(saved);
   const change = industryChange(CATEGORIES, saved.industries, values.industries);
   const industryChanged = change.off.length > 0 || change.on.length > 0;
   const edit = (patch: Partial<ShopValues>) => {
@@ -119,6 +123,17 @@ export function ShopSection({ onIndustries }: { onIndustries?: (list: string[] |
       setConfirming(true);
       return;
     }
+    await persist();
+  }
+
+  /** 검증하고 저장한다. 성공하면 true, 검증 · 저장 실패면 false (입력값은 그대로) */
+  async function persist(): Promise<boolean> {
+    if (!values || !saved) return false;
+    const problem = validateShop(values);
+    if (problem) {
+      setError(problem);
+      return false;
+    }
     setBusy(true);
     setError('');
     try {
@@ -132,8 +147,10 @@ export function ShopSection({ onIndustries }: { onIndustries?: (list: string[] |
       }
       setPushed(res?.pushedReservations ?? []);
       toast(t('settings.shop.saved'));
+      return true;
     } catch (err) {
       setError(err instanceof ApiError ? (err.code === 'invalid' ? (detailsText(err.details) ?? err.message) : err.message) : t('common.pin.tryLater'));
+      return false;
     } finally {
       setBusy(false);
       setConfirming(false);

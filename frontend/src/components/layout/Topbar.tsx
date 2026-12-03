@@ -8,6 +8,7 @@ import { t } from '@/lib/i18n';
 import { extendPin, lockPin, logout, refreshSession, useSession, useSessionFailed, useWorkerRequired } from '@/lib/session';
 import { formatRemaining, remainingSeconds } from '@/lib/pinTimer';
 import { UsageGuideButton } from './UsageGuideButton';
+import { confirmLeave } from '@/hooks/useUnsavedChanges';
 
 // 모든 화면 공통 상단 (docs ARCHITECTURE 4장 「모든 화면에 공통」)
 // - 기능 검색 (FR-SCH-01 · 02): 키워드 사전 public/search-keywords.json, `/` · Ctrl+K로 포커스
@@ -158,7 +159,7 @@ export function Topbar() {
     if (path) {
       setMiss(false);
       setQ('');
-      router.push(path);
+      void confirmLeave().then((ok) => ok && router.push(path)); // 저장하지 않은 변경이 있으면 확인 (#637)
     } else {
       setMiss(true);
     }
@@ -326,7 +327,7 @@ export function Topbar() {
               boxShadow: '0 6px 22px rgba(160,90,90,.12)',
             }}
           >
-            <button type="button" role="menuitem" style={menuItem} onClick={() => router.push('/shift')}>
+            <button type="button" role="menuitem" style={menuItem} onClick={() => void confirmLeave().then((ok) => ok && router.push('/shift'))}>
               {t('shell.topbar.switchWorker')}
             </button>
           </span>
@@ -357,7 +358,11 @@ export function Topbar() {
           {/* 로그아웃은 근무자 메뉴 대신 상단바에 바로 둔다. 근무자 전환은 근무자 이름을 누른 메뉴에서 */}
           <button
             type="button"
-            onClick={() => void logout()}
+            onClick={() =>
+              void confirmLeave().then((ok) => {
+                if (ok) void logout();
+              })
+            }
             style={{
               border: 0,
               background: 'transparent',
