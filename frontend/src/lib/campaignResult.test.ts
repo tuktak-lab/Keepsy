@@ -17,11 +17,17 @@ test('rateText: 소수 첫째 자리 %, 분모 0이면 null', () => {
   assert.equal(rateText(0, 0), null);
 });
 
-test('failureText: 가상 발송기의 실패 사유는 화면 언어로, 모르는 사유는 그대로', () => {
+test('failureText: 가상 발송기 · 발송 시점 제외 실패 사유는 화면 언어로, 모르는 사유는 그대로', () => {
   setLocale('en');
   assert.equal(failureText('번호 형식 오류'), 'Invalid phone number');
   assert.equal(failureText('가상 발송 실패'), 'Virtual send failed');
+  assert.equal(failureText('마케팅 동의 철회'), 'Marketing consent withdrawn');
+  assert.equal(failureText('삭제된 고객'), 'Deleted customer');
+  assert.equal(failureText('발송 불가'), 'Cannot be sent');
+  assert.equal(failureText('재발송 제한'), 'Resend limit');
+  assert.equal(failureText('야간 광고 동의 없음'), 'No night-time ad consent');
   assert.equal(failureText('새 사유'), '새 사유');
   setLocale('ko');
   assert.equal(failureText('번호 형식 오류'), '번호 형식 오류');
+  assert.equal(failureText('마케팅 동의 철회'), '마케팅 동의 철회');
 });

@@ -33,10 +33,18 @@ export const SEND_STATUS_LABEL: Record<string, string> = {
   },
 };
 
-/** 발송 실패 사유: 서버는 가상 발송기의 고정 한국어 문구를 준다 (VirtualMessageSender). 아는 문구만 화면 언어로 바꾸고 나머지는 그대로 */
+/**
+ * 발송 실패 사유: 서버는 고정 한국어 문구를 준다 (가상 발송기 VirtualMessageSender, 발송 시점 제외 CampaignSendService).
+ * 아는 문구만 화면 언어로 바꾸고 나머지는 그대로
+ */
 const FAILURE_KEY: Record<string, MessageKey> = {
   '번호 형식 오류': 'campaign.fail.invalidPhone',
   '가상 발송 실패': 'campaign.fail.random',
+  '마케팅 동의 철회': 'campaign.fail.noMarketingConsent',
+  '삭제된 고객': 'campaign.fail.deletedCustomer',
+  '발송 불가': 'campaign.fail.unsendable',
+  '재발송 제한': 'campaign.fail.resendLimited',
+  '야간 광고 동의 없음': 'campaign.fail.noNightAdConsent',
 };
 export const failureText = (reason: string): string => (FAILURE_KEY[reason] ? t(FAILURE_KEY[reason]) : reason);
 
