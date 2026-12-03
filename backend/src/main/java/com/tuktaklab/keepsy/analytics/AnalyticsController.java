@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -130,6 +131,20 @@ class AnalyticsController {
                 s.previousFrom(),
                 s.previousTo(),
                 s.staff());
+    }
+
+    /**
+     * 한 스탭의 공동 시술 결제 목록 (Keepsy #611). 「함께 한 시술」 금액이 어떤 결제로 이루어졌는지 보여 준다. 기간 값은 {@code /staff}와 같고,
+     * 건수 · 합계가 그 스탭의 {@code jointPaymentCount} · {@code jointRevenue}와 같다. 연락처는 넣지 않는다 (NFR-04)
+     */
+    @GetMapping("/staff/{staffId}/joint-payments")
+    List<StaffAnalyticsQuery.JointPayment> staffJointPayments(
+            @PathVariable long staffId,
+            @RequestParam SummaryPeriod period,
+            @RequestParam(required = false) LocalDate from,
+            @RequestParam(required = false) LocalDate to) {
+        SummaryPeriod.Range range = period.range(LocalDate.now(clock), from, to);
+        return staffQuery.jointPayments(shopSession.shopId(), staffId, range.from(), range.to());
     }
 
     /** 끝난 예측만 평가한다 (E9, F29). 기간 값은 매장 기본 지표와 같다 (FR-ANL-06) */

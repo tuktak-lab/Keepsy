@@ -1,9 +1,13 @@
 package com.tuktaklab.keepsy.analytics.query;
 
+import com.tuktaklab.keepsy.common.error.ApiException;
+import com.tuktaklab.keepsy.common.error.ErrorCode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -124,6 +128,26 @@ public class StaffAnalyticsQuery {
                     + " SELECT o.staff_id, SUM(p.amount) AS amount, COUNT(*) AS payment_count"
                     + " FROM joint j JOIN owners o ON o.payment_id = j.payment_id"
                     + " JOIN p ON p.id = j.payment_id GROUP BY o.staff_id";
+
+    /**
+     * 한 스탭이 참여한 공동 시술 결제와 그 결제의 담당 스탭 전부 (Keepsy #611). 판정은 {@link #JOINT_SQL}과 같아 건수 · 합계가 그 스탭의
+     * {@code jointPaymentCount} · {@code jointRevenue}와 같다. 결제 × 담당 스탭 한 행씩, 결제일시 최신순
+     */
+    private static final String JOINT_PAYMENTS_SQL =
+            OWNERS_CTE
+                    + ", joint AS (SELECT payment_id FROM owners GROUP BY payment_id"
+                    + "   HAVING COUNT(*) >= 2),"
+                    + " mine AS (SELECT j.payment_id FROM joint j"
+                    + "   JOIN owners o ON o.payment_id = j.payment_id WHERE o.staff_id = :staffId)"
+                    + " SELECT pay.id, pay.paid_at, pay.amount, pay.reservation_id, pay.customer_id,"
+                    + " cu.status = 'DELETED' AS customer_deleted,"
+                    + " CASE WHEN cu.status = 'DELETED' THEN NULL ELSE cu.name END AS customer_name,"
+                    + " s.id AS staff_id, s.name AS staff_name"
+                    + " FROM mine m JOIN payment pay ON pay.id = m.payment_id"
+                    + " JOIN owners o ON o.payment_id = m.payment_id"
+                    + " JOIN staff s ON s.id = o.staff_id"
+                    + " LEFT JOIN customer cu ON cu.id = pay.customer_id"
+                    + " ORDER BY pay.paid_at DESC, pay.id DESC, s.owner DESC, s.id";
 
     /** 방문일 기준, CSV로 가져온 방문 제외 (FR-CUS-13). 공동 시술은 참여 스탭마다 센다 */
     private static final String WORK_SQL =
@@ -257,6 +281,78 @@ public class StaffAnalyticsQuery {
                 previousFrom,
                 previousTo,
                 staff);
+    }
+
+    /**
+     * @param customerId 고객 없이 마감한 결제면 {@code null} (E3)
+     * @param customerName 고객 없음 · 삭제된 고객이면 {@code null}
+     * @param customerDeleted 삭제된 고객 (C12)
+     * @param staff 이 결제의 담당 스탭 전부 (조회한 스탭 포함, 원장 먼저). 삭제한 스탭도 이름 그대로 (F83)
+     */
+    public record JointPayment(
+            long id,
+            LocalDateTime paidAt,
+            long amount,
+            long reservationId,
+            Long customerId,
+            String customerName,
+            boolean customerDeleted,
+            List<StaffRef> staff) {}
+
+    public record StaffRef(long id, String name) {}
+
+    /**
+     * 한 스탭의 기간 안 공동 시술 결제 (Keepsy #611). 결제일 기준, 취소 제외 (F24).
+     *
+     * @param to 포함
+     * @throws ApiException 매장에 없는 스탭이면 {@code not_found} (NFR-03)
+     */
+    @Transactional(readOnly = true)
+    public List<JointPayment> jointPayments(
+            long shopId, long staffId, LocalDate from, LocalDate to) {
+        Map<String, Object> p =
+                Map.of(
+                        "shopId",
+                        shopId,
+                        "staffId",
+                        staffId,
+                        "fromAt",
+                        from.atStartOfDay(),
+                        "toExclusiveAt",
+                        to.plusDays(1).atStartOfDay());
+        Integer found =
+                jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM staff WHERE id = :staffId AND shop_id = :shopId",
+                        p,
+                        Integer.class);
+        if (found == null || found == 0) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "스탭을 찾을 수 없습니다");
+        }
+
+        Map<Long, JointPayment> payments = new LinkedHashMap<>();
+        jdbc.query(
+                JOINT_PAYMENTS_SQL,
+                p,
+                rs -> {
+                    long id = rs.getLong("id");
+                    JointPayment payment = payments.get(id);
+                    if (payment == null) {
+                        payment =
+                                new JointPayment(
+                                        id,
+                                        rs.getObject("paid_at", LocalDateTime.class),
+                                        rs.getLong("amount"),
+                                        rs.getLong("reservation_id"),
+                                        rs.getObject("customer_id", Long.class),
+                                        rs.getString("customer_name"),
+                                        rs.getBoolean("customer_deleted"),
+                                        new ArrayList<>());
+                        payments.put(id, payment);
+                    }
+                    payment.staff()
+                            .add(new StaffRef(rs.getLong("staff_id"), rs.getString("staff_name")));
+                });
+        return List.copyOf(payments.values());
     }
 
     /** 관찰 종료일이 {@code endFrom} ~ {@code endTo}(최대 {@code lastEnd})인 기준 방문을 스탭별로 평가한다 */
