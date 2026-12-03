@@ -1,7 +1,19 @@
 // 실행: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { birthText, digits8, isValidBirthDate } from './birthDate.ts';
+import { birthInputText, birthText, digits8, isValidBirthDate } from './birthDate.ts';
+
+test('입력칸 표시: 숫자를 칠수록 하이픈이 붙고, 저장 값은 숫자 8자리 그대로', () => {
+  assert.equal(birthInputText(''), '');
+  assert.equal(birthInputText('1995'), '1995'); // 4자리까지는 하이픈 없음 (지울 때 하이픈에서 멈추지 않게)
+  assert.equal(birthInputText('19951'), '1995-1');
+  assert.equal(birthInputText('199511'), '1995-11');
+  assert.equal(birthInputText('1995111'), '1995-11-1');
+  assert.equal(birthInputText('19951111'), '1995-11-11');
+  assert.equal(birthInputText('1995-11-11'), '1995-11-11'); // 하이픈 붙은 값을 붙여 넣어도 그대로
+  assert.equal(digits8('1995-11-11'), '19951111'); // 보내는 값은 숫자만
+  assert.equal(digits8('1995-11-112'), '19951111'); // 8자리 넘게는 받지 않음
+});
 
 const today = { year: 2026, month: 12, day: 3 };
 

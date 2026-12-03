@@ -9,7 +9,7 @@ import { CHANNELS, GENDERS } from '@/lib/newCustomer';
 import type { AcquisitionChannel, CustomerDetail, Gender } from '../types';
 import { AreaError, errorText } from './common';
 import { confirmLeave, useUnsavedChanges } from '@/hooks/useUnsavedChanges';
-import { digits8 } from '@/lib/birthDate';
+import { birthInputText, digits8 } from '@/lib/birthDate';
 
 // 고객 기본 정보 수정 (명세서 2장 「고객 기본 정보 수정」, CUSTOMER_EDIT · 기본 PIN, 결정 F78).
 // 전체 번호는 조회하지 않는다: 번호 칸은 비워 두고, 바꿀 때만 새 번호를 적는다. PIN이 필요하면 api()가 PIN 입력 창을 띄운다.
@@ -113,7 +113,7 @@ export function EditBasicInfo(props: { customerId: number; detail: CustomerDetai
             </label>
             <label className="col" style={{ gap: 6 }}>
               <span className="lbl">{t('customer.new.birthDate')}</span>
-              <input className="fld num" inputMode="numeric" maxLength={8} placeholder={t('customer.new.birthPlaceholder')} value={values.birthDate} onChange={(e) => set({ birthDate: digits8(e.target.value) })} />
+              <input className="fld num" inputMode="numeric" maxLength={10} placeholder={t('customer.new.birthPlaceholder')} value={birthInputText(values.birthDate)} onChange={(e) => set({ birthDate: digits8(e.target.value) })} />
               {values.keepYear !== null && !values.birthDate ? <span className="meta">{t('customer.birthDate.legacy', { year: values.keepYear })}</span> : null}
             </label>
             <label className="col" style={{ gap: 6 }}>

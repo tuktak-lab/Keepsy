@@ -18,7 +18,7 @@ import type {
 import styles from './CustomerNewPage.module.css';
 import { t } from '@/lib/i18n';
 import { formatPhone } from '@/lib/phone';
-import { digits8, isValidBirthDate, todayParts } from '@/lib/birthDate';
+import { birthInputText, digits8, isValidBirthDate, todayParts } from '@/lib/birthDate';
 
 // 고객 등록 (FR-CUS-01). POST /api/customers. 처리 스탭은 서버가 현재 근무자로 남긴다 (FR-ACC-10).
 // 개인정보 수집 · 이용 동의(PRIVACY)가 없으면 고객으로 등록하지 않는다 (E3) — 그런 손님은 고객 없는 예약으로 시간만 막는다.
@@ -159,8 +159,8 @@ export default function CustomerNewPage() {
                 className={styles.input}
                 inputMode="numeric"
                 placeholder={t('customer.new.birthPlaceholder')}
-                maxLength={8}
-                value={birthDate}
+                maxLength={10}
+                value={birthInputText(birthDate)}
                 onChange={(e) => setBirthDate(digits8(e.target.value))}
                 aria-invalid={Boolean(errors.birthDate)}
               />
