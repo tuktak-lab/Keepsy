@@ -199,7 +199,8 @@ function SchedulePageBody() {
   const axisHours = Array.from({ length: axis.end - axis.start }, (_, i) => axis.start + i);
   const gridHeight = (axis.end - axis.start) * HH;
   const gW = 100 / groups;
-  const { pos } = layout(blocks, (b) => b.col, groups, isDay ? 99 : 2);
+  // 주간 보기는 같은 시간대 2건부터 첫 카드만 그리고 나머지는 「+N건」으로 접는다 (#609)
+  const { pos } = layout(blocks, (b) => b.col, groups, isDay ? 99 : 1);
   // 주간 보기에서 보이는 카드마다, 그 카드 시간과 겹치는데 접혀 안 보이는 예약 수. 0보다 크면 카드 오른쪽에 「+N」
   // (접힌 예약은 늘 보이는 첫 칸 카드 중 하나와 겹친다: 첫 칸이 비어 있었다면 그 칸에 들어갔을 것이므로)
   const overlaps = (a: Block, b: Block) => a.col === b.col && a.start < b.end && a.end > b.start;
@@ -495,11 +496,8 @@ function SchedulePageBody() {
                       {blocks.map((b) => {
                         const p = pos.get(b.id);
                         if (!p || p.hidden) return null;
-                        // 두 예약이 겹치면: 먼저 온 예약은 칸 전체, 나중 예약은 오른쪽으로 비켜 겹쳐 표시
-                        if (!isDay && p.n === 2) {
-                          if (p.lane === 0 && hiddenNear(b) > 0) return block(b, b.col * gW, gW, false, true);
-                          return p.lane === 0 ? block(b, b.col * gW, gW) : block(b, b.col * gW + gW * 0.4, gW * 0.6, true);
-                        }
+                        // 주간 보기에서 겹친 예약이 접혀 있으면: 첫 카드만 칸 전체로, 오른쪽에 「+N건」 자리를 비운다 (#609)
+                        if (!isDay && hiddenNear(b) > 0) return block(b, b.col * gW, gW, false, true);
                         const w = gW / p.n;
                         return block(b, b.col * gW + p.lane * w, w);
                       })}
