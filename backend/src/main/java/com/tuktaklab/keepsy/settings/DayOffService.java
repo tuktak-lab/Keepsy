@@ -1,10 +1,8 @@
 package com.tuktaklab.keepsy.settings;
 
-import com.tuktaklab.keepsy.common.audit.ChangeLogger;
 import com.tuktaklab.keepsy.common.error.ApiException;
 import com.tuktaklab.keepsy.common.error.ErrorCode;
 import com.tuktaklab.keepsy.common.error.GlobalExceptionHandler.FieldViolation;
-import com.tuktaklab.keepsy.common.security.FeatureKey;
 import com.tuktaklab.keepsy.common.security.ShopScope;
 import com.tuktaklab.keepsy.settings.port.DayOffReferences;
 import com.tuktaklab.keepsy.settings.port.DayOffReferences.Booked;
@@ -13,7 +11,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +26,6 @@ public class DayOffService {
     private final DayOffRepository dayOffRepository;
     private final DayOffReferences references;
     private final Clock clock;
-    private final ChangeLogger changeLogger;
 
     /** 등록한 휴무일과 그날 걸리는 확정 예약 (F12 · F32) */
     public record Created(long id, List<Booked> pushedReservations) {}
@@ -75,9 +71,7 @@ public class DayOffService {
         if (exists) {
             throw new ApiException(ErrorCode.DUPLICATE, "그날 이미 같은 휴무가 있습니다");
         }
-        DayOff dayOff = dayOffRepository.save(DayOff.create(shopId, staffId, date, reason));
-        long id = dayOff.getId();
-        changeLogger.create(FeatureKey.OWNER_PIN, ChangeLogger.DAY_OFF, id, fields(dayOff));
+        long id = dayOffRepository.save(DayOff.create(shopId, staffId, date, reason)).getId();
         return new Created(id, references.confirmedOn(shopId, staffId, date, now));
     }
 
@@ -86,17 +80,8 @@ public class DayOffService {
      */
     @Transactional
     public void delete(long shopId, long dayOffId) {
-        DayOff dayOff = ShopScope.orNotFound(dayOffRepository.findByIdAndShopId(dayOffId, shopId));
-        dayOffRepository.delete(dayOff);
-        changeLogger.delete(FeatureKey.OWNER_PIN, ChangeLogger.DAY_OFF, dayOffId, fields(dayOff));
-    }
-
-    /** 변경 이력에 남길 휴무일 값 (#577). 사유는 자유 텍스트라 「변경됨」만 */
-    private static Map<String, Object> fields(DayOff d) {
-        return ChangeLogger.fields(
-                "date", d.getOffDate(),
-                "staffId", d.getStaffId(),
-                "reason", ChangeLogger.redacted(d.getReason()));
+        dayOffRepository.delete(
+                ShopScope.orNotFound(dayOffRepository.findByIdAndShopId(dayOffId, shopId)));
     }
 
     private static ApiException invalid(String field, String reason) {

@@ -2,10 +2,8 @@ package com.tuktaklab.keepsy.account;
 
 import com.tuktaklab.keepsy.account.port.StaffReservations;
 import com.tuktaklab.keepsy.account.port.StaffReservations.Booked;
-import com.tuktaklab.keepsy.common.audit.ChangeLogger;
 import com.tuktaklab.keepsy.common.error.ApiException;
 import com.tuktaklab.keepsy.common.error.ErrorCode;
-import com.tuktaklab.keepsy.common.security.FeatureKey;
 import com.tuktaklab.keepsy.common.security.ShopScope;
 import com.tuktaklab.keepsy.common.time.TimeConfig;
 import java.time.Clock;
@@ -14,7 +12,6 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -30,7 +27,6 @@ public class StaffCommandService {
     private final PasswordEncoder passwordEncoder;
     private final StaffReservations reservations;
     private final Clock clock;
-    private final ChangeLogger changeLogger;
 
     public record NewStaff(
             String name,
@@ -57,9 +53,7 @@ public class StaffCommandService {
                         passwordEncoder.encode(in.pin()),
                         in.lockedFeatureAllowed(),
                         in.regularDaysOff());
-        long id = staffRepository.save(staff).getId();
-        changeLogger.create(FeatureKey.OWNER_PIN, ChangeLogger.STAFF, id, snapshot(staff));
-        return id;
+        return staffRepository.save(staff).getId();
     }
 
     /**
@@ -69,22 +63,17 @@ public class StaffCommandService {
     @Transactional
     public List<Booked> update(long shopId, long staffId, StaffChanges changes) {
         Staff staff = ShopScope.orNotFound(staffRepository.findByIdAndShopId(staffId, shopId));
-        Map<String, Object> before = snapshot(staff);
         if (changes.name() != null) {
             staff.rename(changes.name());
         }
         if (changes.lockedFeatureAllowed() != null) {
             staff.allowLockedFeatures(changes.lockedFeatureAllowed());
         }
-        if (changes.regularDaysOff() != null) {
-            requireDistinct(changes.regularDaysOff());
-            staff.changeDaysOff(changes.regularDaysOff());
-        }
-        changeLogger.update(
-                FeatureKey.OWNER_PIN, ChangeLogger.STAFF, staffId, before, snapshot(staff));
         if (changes.regularDaysOff() == null) {
             return List.of();
         }
+        requireDistinct(changes.regularDaysOff());
+        staff.changeDaysOff(changes.regularDaysOff());
         return reservations.confirmedOn(shopId, staffId, staff.daysOff(), LocalDateTime.now(clock));
     }
 
@@ -100,13 +89,6 @@ public class StaffCommandService {
         staff.resetPin(passwordEncoder.encode(pin));
         // 중복이면 예외로 트랜잭션 전체가 롤백되어 위 변경도 남지 않는다
         requireUniquePin(shopId, pin, staffId);
-        // PIN 값 · 해시는 남기지 않고 「변경됨」만 (#577). 같은 PIN으로 다시 설정해도 변경으로 본다
-        changeLogger.update(
-                FeatureKey.OWNER_PIN,
-                ChangeLogger.STAFF,
-                staffId,
-                ChangeLogger.fields("pin", ChangeLogger.redacted("before")),
-                ChangeLogger.fields("pin", ChangeLogger.redacted("after")));
     }
 
     /**
@@ -163,17 +145,7 @@ public class StaffCommandService {
                                             b.customerName()))
                             .toList());
         }
-        Map<String, Object> before = snapshot(staff);
         staff.delete();
-        changeLogger.delete(FeatureKey.OWNER_PIN, ChangeLogger.STAFF, staffId, before);
-    }
-
-    /** 변경 이력에 남길 스탭 값 (#577). PIN은 넣지 않는다 */
-    private static Map<String, Object> snapshot(Staff staff) {
-        return ChangeLogger.fields(
-                "name", staff.getName(),
-                "lockedFeatureAllowed", staff.isLockedFeatureAllowed(),
-                "regularDaysOff", staff.daysOff());
     }
 
     /**
