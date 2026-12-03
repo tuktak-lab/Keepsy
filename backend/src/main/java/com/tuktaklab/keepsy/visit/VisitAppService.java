@@ -357,12 +357,14 @@ public class VisitAppService {
                                 .ifPresent(s::attribute));
     }
 
-    /** 그 매장의 메뉴 · 스탭인지 확인하고 메뉴의 시술 카테고리를 붙인다. 다른 매장 것이면 not_found (NFR-03) */
+    /**
+     * 그 매장의 메뉴 · 스탭인지 확인하고 메뉴의 시술 카테고리와 지금 가격을 붙인다(가격은 시술마다 남긴다, F94). 다른 매장 것이면 not_found (NFR-03)
+     */
     private List<ActualService> toActualServices(long shopId, List<Closing.Item> items) {
         Set<Long> menuIds = new HashSet<>(items.stream().map(Closing.Item::serviceMenuId).toList());
         Set<Long> staffIds = new HashSet<>(items.stream().map(Closing.Item::staffId).toList());
-        Map<Long, String> categories = refs.menuCategories(shopId, menuIds);
-        if (!categories.keySet().containsAll(menuIds)
+        Map<Long, VisitReferences.Menu> menus = refs.menus(shopId, menuIds);
+        if (!menus.keySet().containsAll(menuIds)
                 || !refs.shopStaffIds(shopId, staffIds).containsAll(staffIds)) {
             throw new ApiException(ErrorCode.NOT_FOUND);
         }
@@ -370,7 +372,8 @@ public class VisitAppService {
                 .map(i ->
                         new ActualService(
                                 i.serviceMenuId(),
-                                categories.get(i.serviceMenuId()),
+                                menus.get(i.serviceMenuId()).price(),
+                                menus.get(i.serviceMenuId()).category(),
                                 i.staffId(),
                                 i.cycleExcluded()))
                 .toList();

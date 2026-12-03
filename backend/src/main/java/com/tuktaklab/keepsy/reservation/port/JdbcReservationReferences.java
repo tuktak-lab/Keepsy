@@ -160,6 +160,25 @@ class JdbcReservationReferences implements ReservationReferences {
     }
 
     @Override
+    public List<ActualServiceSummary> actualServices(long shopId, long reservationId) {
+        return jdbc.query(
+                "SELECT vs.service_menu_id, m.name, vs.price, vs.staff_id, st.name AS staff_name"
+                        + " FROM visit_service vs"
+                        + " JOIN service_menu m ON m.id = vs.service_menu_id"
+                        + " JOIN staff st ON st.id = vs.staff_id"
+                        + " WHERE vs.shop_id = :shopId AND vs.reservation_id = :reservationId"
+                        + " ORDER BY vs.id",
+                Map.of("shopId", shopId, "reservationId", reservationId),
+                (rs, i) ->
+                        new ActualServiceSummary(
+                                rs.getLong("service_menu_id"),
+                                rs.getString("name"),
+                                rs.getObject("price", Integer.class),
+                                rs.getLong("staff_id"),
+                                rs.getString("staff_name")));
+    }
+
+    @Override
     public Optional<CustomerSummary> customerSummary(long shopId, long customerId) {
         return jdbc
                 .query(
