@@ -4,7 +4,7 @@
 import { t } from './i18n.ts';
 
 /** 서비스 CSV 템플릿의 헤더. 이름 · 휴대폰만 필수 열이고 순서는 상관없다 */
-export const IMPORT_COLUMNS = ['이름', '휴대폰', '성별', '출생연도', '메모', '방문일', '시술카테고리'] as const;
+export const IMPORT_COLUMNS = ['이름', '휴대폰', '성별', '생년월일', '메모', '방문일', '시술카테고리'] as const;
 
 /** 파일 크기 상한 2MB (2,097,152바이트) */
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;

@@ -17,20 +17,21 @@ import type {
 import styles from './CustomerNewPage.module.css';
 import { t } from '@/lib/i18n';
 import { formatPhone } from '@/lib/phone';
+import { digits8, isValidBirthDate, todayParts } from '@/lib/birthDate';
 
 // 고객 등록 (FR-CUS-01). POST /api/customers. 처리 스탭은 서버가 현재 근무자로 남긴다 (FR-ACC-10).
 // 개인정보 수집 · 이용 동의(PRIVACY)가 없으면 고객으로 등록하지 않는다 (E3) — 그런 손님은 고객 없는 예약으로 시간만 막는다.
 // 고객 선호 언어는 받지 않는다 (FR-I18N-01 범위 제외, F76). API 필드는 선택이라 보내지 않아도 된다.
 // 성별은 필수이고 여성 · 남성만 고른다 (#635, F90). 기존 「기타」 고객은 기본 정보 수정에서 그대로 보인다.
 
-type Field = 'name' | 'phone' | 'gender' | 'birthYear' | 'consents' | 'consentMethod';
+type Field = 'name' | 'phone' | 'gender' | 'birthDate' | 'consents' | 'consentMethod';
 
 export default function CustomerNewPage() {
   const router = useRouter();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [gender, setGender] = useState<Gender | ''>('');
-  const [birthYear, setBirthYear] = useState('');
+  const [birthDate, setBirthDate] = useState('');
   const [channel, setChannel] = useState<AcquisitionChannel | ''>('');
   const [privacy, setPrivacy] = useState(false);
   const [consents, setConsents] = useState<ConsentItem[]>([]);
@@ -51,6 +52,11 @@ export default function CustomerNewPage() {
     if (pending || !gender || !privacy || !method || !privacyText) return;
     setError('');
     setErrors({});
+    // 생년월일은 선택이지만 적었다면 실제 있는 날짜여야 한다 (서버도 다시 검사한다, F91)
+    if (birthDate && !isValidBirthDate(birthDate, todayParts())) {
+      setErrors({ birthDate: t('customer.birthDate.invalid') });
+      return;
+    }
     setPending(true);
     const body: CustomerCreateRequest = {
       name: name.trim(),
@@ -58,7 +64,7 @@ export default function CustomerNewPage() {
       consents: ['PRIVACY', ...consents],
       consentMethod: method,
       gender,
-      birthYear: birthYear ? Number(birthYear) : undefined,
+      birthDate: birthDate || undefined,
       acquisitionChannel: channel || undefined,
     };
     try {
@@ -91,7 +97,7 @@ export default function CustomerNewPage() {
 
         <section className={styles.card} aria-labelledby="basic">
           <h2 id="basic" className={styles.cardTitle}>{t('customer.new.basic')}</h2>
-          {/* 이름 · 휴대폰 · 성별 / 출생 연도 · 유입 경로 (#606) */}
+          {/* 이름 · 휴대폰 · 성별 / 생년월일 · 유입 경로 (#606) */}
           <div className={styles.basicGrid}>
             <label className={styles.field}>
               <span className={styles.label}>
@@ -131,16 +137,17 @@ export default function CustomerNewPage() {
               {fieldError('gender')}
             </div>
             <label className={styles.field}>
-              <span className={styles.label}>{t('customer.new.birthYear')}</span>
+              <span className={styles.label}>{t('customer.new.birthDate')}</span>
               <input
                 className={styles.input}
                 inputMode="numeric"
                 placeholder={t('customer.new.birthPlaceholder')}
-                value={birthYear}
-                onChange={(e) => setBirthYear(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                aria-invalid={Boolean(errors.birthYear)}
+                maxLength={8}
+                value={birthDate}
+                onChange={(e) => setBirthDate(digits8(e.target.value))}
+                aria-invalid={Boolean(errors.birthDate)}
               />
-              {fieldError('birthYear')}
+              {fieldError('birthDate')}
             </label>
             <label className={styles.field}>
               <span className={styles.label}>{t('customer.new.channelLabel')}</span>
