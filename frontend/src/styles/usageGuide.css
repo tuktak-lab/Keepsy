@@ -43,12 +43,25 @@
   white-space: pre-line; /* 문구 안 줄바꿈(\n)을 그대로 보인다 */
 }
 
+/* 닫기(X): driver.css는 모서리(top:0 · right:0)에 붙여 한쪽으로 치우쳐 보인다. 팝오버 안쪽 여백에 맞춰 제목 줄 높이로 들인다 */
 .driver-popover.kp-guide .driver-popover-close-btn {
+  top: 14px;
+  right: 14px;
+  width: 28px;
+  height: 28px;
+  line-height: 28px;
+  border-radius: 50%;
   color: var(--muted);
 }
 
 .driver-popover.kp-guide .driver-popover-close-btn:hover {
+  background: rgba(122, 68, 80, 0.08);
   color: var(--wine);
+}
+
+/* 긴 제목이 닫기 버튼 밑으로 들어가지 않게 */
+.driver-popover.kp-guide .driver-popover-title {
+  padding-right: 28px;
 }
 
 .driver-popover.kp-guide .driver-popover-footer {
