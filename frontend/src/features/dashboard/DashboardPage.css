@@ -124,7 +124,8 @@ html[lang=en] .kp-segrow{grid-template-columns:10px 112px 1fr auto}
 .kp-pt{transition:r 150ms ease-out}
 
 /* #538: 오늘 예약 카드는 줄 높이에 맞춰 고정, 예약 목록만 안에서 스크롤. height:0 + flex:1로 목록이 줄 높이를 키우지 않게 */
-.kp-today-list{flex:1 1 auto;height:0;min-height:320px;overflow-y:auto;margin-top:6px;padding-right:6px;overscroll-behavior:contain}
+/* 스크롤바는 카드 오른쪽 끝에 붙인다: 카드 오른쪽 여백(24px)만큼 밖으로 넓히고, 줄 내용은 안쪽 여백으로 제자리에 둔다 */
+.kp-today-list{flex:1 1 auto;height:0;min-height:320px;overflow-y:auto;margin-top:6px;margin-right:-24px;padding-right:14px;overscroll-behavior:contain}
 .kp-today-list .kp-care-row:first-child{border-top:0}
 /* 마감 안 된 예약: KPI 칸을 버튼으로 (팝업 열기) */
 .kp-kpi-btn{border:0;border-left:1px solid #EFE8E2;background:transparent;font:inherit;text-align:left;cursor:pointer}
