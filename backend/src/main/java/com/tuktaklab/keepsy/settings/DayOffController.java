@@ -4,13 +4,10 @@ import com.tuktaklab.keepsy.common.security.FeatureKey;
 import com.tuktaklab.keepsy.common.security.RequireFeature;
 import com.tuktaklab.keepsy.common.security.RequireWorker;
 import com.tuktaklab.keepsy.common.security.ShopSession;
-import com.tuktaklab.keepsy.common.time.TimeConfig;
-import com.tuktaklab.keepsy.settings.DayOffService.Created;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -38,9 +35,7 @@ class DayOffController {
             Long staffId,
             @Size(max = 100, message = "사유는 100자 이하입니다") String reason) {}
 
-    record PushedReservation(long id, OffsetDateTime startAt, String customerName) {}
-
-    record CreateResponse(long id, List<PushedReservation> pushedReservations) {}
+    record CreateResponse(long id) {}
 
     /** 매장 · 스탭 임시 휴무일 (FR-SET-07). 근무자. {@code to} 포함, 최대 31일 (F22) */
     @RequireWorker
@@ -51,20 +46,17 @@ class DayOffController {
                 .toList();
     }
 
-    /** 휴무일 등록 (FR-SET-07, F32). 원장 PIN. 그날 걸리는 확정 예약을 돌려주고 자동 취소하지 않는다 (F12) */
+    /**
+     * 휴무일 등록 (FR-SET-07, F32). 원장 PIN. 그날 걸리는 확정 예약이 있으면 등록하지 않고 {@code conflict}로 그 목록을 돌려준다
+     * (#644)
+     */
     @RequireFeature(FeatureKey.OWNER_PIN)
     @PostMapping("/api/day-offs")
     @ResponseStatus(HttpStatus.CREATED)
     CreateResponse create(@Valid @RequestBody CreateRequest req) {
-        Created created =
-                dayOffService.create(shopSession.shopId(), req.date(), req.staffId(), req.reason());
         return new CreateResponse(
-                created.id(),
-                created.pushedReservations().stream()
-                        .map(b ->
-                                new PushedReservation(
-                                        b.id(), TimeConfig.offset(b.startAt()), b.customerName()))
-                        .toList());
+                dayOffService.create(
+                        shopSession.shopId(), req.date(), req.staffId(), req.reason()));
     }
 
     /** 휴무일 삭제 (FR-SET-07). 원장 PIN. 그날 다시 예약할 수 있다 */
