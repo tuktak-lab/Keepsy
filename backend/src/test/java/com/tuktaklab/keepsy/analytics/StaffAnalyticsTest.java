@@ -181,10 +181,16 @@ class StaffAnalyticsTest {
     }
 
     private void payment(long reservation, Long visit, int amount, String at, boolean canceled) {
+        payment(reservation, visit, null, amount, at, canceled);
+    }
+
+    private void payment(
+            long reservation, Long visit, Long customer, int amount, String at, boolean canceled) {
         jdbc.update(
-                "INSERT INTO payment (shop_id, reservation_id, visit_id, amount, method, paid_at,"
-                        + " canceled) VALUES (?, ?, ?, ?, 'CARD', ?, ?)",
+                "INSERT INTO payment (shop_id, customer_id, reservation_id, visit_id, amount,"
+                        + " method, paid_at, canceled) VALUES (?, ?, ?, ?, ?, 'CARD', ?, ?)",
                 shop,
+                customer,
                 reservation,
                 visit,
                 amount,
@@ -258,6 +264,85 @@ class StaffAnalyticsTest {
                 .andExpect(jsonPath("$.staff[0].jointRevenue").value(0))
                 .andExpect(jsonPath("$.staff[0].jointPaymentCount").value(0))
                 .andExpect(jsonPath("$.staff[4].jointRevenue").value(0));
+    }
+
+    /** 공동 시술 결제 목록 (#611). 건수 · 합계가 직원별 성과의 공동 시술 값과 같아야 한다 */
+    @Test
+    void 공동_시술_결제_목록은_참여_스탭_전부와_고객_구분을_최신순으로_준다() throws Exception {
+        // 시드의 A · B 공동 시술 50,000에 고객을 붙인다
+        jdbc.update(
+                "UPDATE payment pay JOIN visit v ON v.id = pay.visit_id"
+                        + " SET pay.customer_id = v.customer_id"
+                        + " WHERE pay.shop_id = ? AND pay.amount = 50000",
+                shop);
+        // A · B, 삭제된 고객 (C12)
+        long gone = data.customer(shop, false, null);
+        long r7 = reservation(gone, a);
+        long v7 = visit(gone, "2026-10-25", "NORMAL");
+        service(v7, r7, a);
+        service(v7, r7, b);
+        payment(r7, v7, gone, 30_000, "2026-10-25T12:00", false);
+        payment(r7, v7, gone, 20_000, "2026-10-25T12:30", true); // 취소 → 뺀다
+        payment(r7, v7, gone, 40_000, "2026-11-01T00:00", false); // 기간 밖 → 뺀다
+        jdbc.update(
+                "UPDATE customer SET status = 'DELETED', name = NULL, phone = NULL WHERE id = ?",
+                gone);
+        // 원장 · A, 고객 없음 (E3)
+        long r8 = reservation(null, owner);
+        long v8 = visit(null, "2026-10-26", "NORMAL");
+        service(v8, r8, owner);
+        service(v8, r8, a);
+        payment(r8, v8, null, 12_000, "2026-10-26T12:00", false);
+
+        october("/api/analytics/staff", true)
+                .andExpect(jsonPath("$.staff[1].id").value(a))
+                .andExpect(jsonPath("$.staff[1].jointRevenue").value(92_000))
+                .andExpect(jsonPath("$.staff[1].jointPaymentCount").value(3));
+
+        october("/api/analytics/staff/" + a + "/joint-payments", true)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].paidAt").value("2026-10-26T12:00:00"))
+                .andExpect(jsonPath("$[0].amount").value(12_000))
+                .andExpect(jsonPath("$[0].reservationId").value(r8))
+                .andExpect(jsonPath("$[0].customerId").isEmpty())
+                .andExpect(jsonPath("$[0].customerName").isEmpty())
+                .andExpect(jsonPath("$[0].customerDeleted").value(false))
+                .andExpect(jsonPath("$[0].staff.length()").value(2))
+                .andExpect(jsonPath("$[0].staff[0].id").value(owner))
+                .andExpect(jsonPath("$[0].staff[0].name").value("스탭"))
+                .andExpect(jsonPath("$[0].staff[1].id").value(a))
+                .andExpect(jsonPath("$[1].amount").value(30_000))
+                .andExpect(jsonPath("$[1].customerId").value(gone))
+                .andExpect(jsonPath("$[1].customerName").isEmpty())
+                .andExpect(jsonPath("$[1].customerDeleted").value(true))
+                .andExpect(jsonPath("$[1].staff[0].id").value(a))
+                .andExpect(jsonPath("$[1].staff[1].id").value(b))
+                .andExpect(jsonPath("$[2].amount").value(50_000))
+                .andExpect(jsonPath("$[2].customerName").value("모의 고객"))
+                .andExpect(jsonPath("$[2].customerDeleted").value(false))
+                .andExpect(jsonPath("$[2].phone").doesNotExist());
+
+        // 혼자 담당한 결제만 있는 스탭 · 실적 없는 스탭은 빈 배열
+        october("/api/analytics/staff/" + c + "/joint-payments", true)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        october("/api/analytics/staff/" + idle + "/joint-payments", true)
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void 공동_시술_결제_목록은_다른_매장_없는_스탭이면_not_found_권한_없으면_거부() throws Exception {
+        long otherStaff = data.staff(data.shop(), "ACTIVE", false);
+        october("/api/analytics/staff/" + otherStaff + "/joint-payments", true)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("not_found"));
+        october("/api/analytics/staff/" + Long.MAX_VALUE + "/joint-payments", true)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("not_found"));
+        october("/api/analytics/staff/" + a + "/joint-payments", false)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("owner_pin_required"));
     }
 
     @Test
