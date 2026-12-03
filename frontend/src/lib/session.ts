@@ -49,6 +49,19 @@ function set(next: Session | null): void {
   notify();
 }
 
+/**
+ * 화면의 PIN 인증만 내린다. 현재 근무자 · 매장 로그인은 그대로 둔다. 서버에서 잠금 · 만료가 확정됐는데 다시 읽기가 늦거나
+ * 실패해도 이전 PIN 표시 · 전체 연락처 · 결제 · 원장 전용 화면이 남지 않게 한다 (FR-ACC-08)
+ */
+function dropPin(): void {
+  if (current?.pinStaff || current?.pinExpiresAt) set({ ...current, pinStaff: null, pinExpiresAt: null });
+}
+
+/** 만료 시각이 지난 PIN 인증인지 (서버에서는 이미 풀렸다) */
+function pinExpired(s: Session | null): boolean {
+  return s?.pinExpiresAt != null && new Date(s.pinExpiresAt).getTime() <= Date.now();
+}
+
 // PIN 인증은 인증 · 연장한 때부터 10분 뒤 풀리고, 잠긴 기능을 써도 늘어나지 않는다. 늘리려면 extendPin() (FR-ACC-08, F82).
 // 만료 시각이 되면 다시 읽어서, 그 사이 (다른 탭에서) 연장됐으면 표시를 유지하고 아니면 내린다. 조회는 만료를 연장하지 않는다.
 function scheduleExpiryCheck(s: Session | null): void {
@@ -75,7 +88,9 @@ export function refreshSession(options?: { fresh?: boolean }): Promise<Session |
     })
     .catch(() => {
       if (seq !== latest) return loading ?? current;
-      // 지금 값은 그대로 두고 실패만 알린다. 화면은 useSessionFailed()로 「다시 시도」를 보여 준다
+      // 지금 값은 그대로 두고 실패만 알린다. 화면은 useSessionFailed()로 「다시 시도」를 보여 준다.
+      // 단, 만료 시각이 지난 PIN 인증은 내린다: 만료 타이머가 보낸 읽기가 실패해도 PIN 표시가 남지 않게
+      if (pinExpired(current)) dropPin();
       failed = true;
       notify();
       return null;
@@ -111,6 +126,7 @@ export async function lockPin(): Promise<void> {
   } catch {
     return; // 오류 안내는 api.ts가 했다
   }
+  dropPin(); // 서버 잠금은 성공했다: 아래 다시 읽기가 늦거나 실패해도 PIN 표시를 바로 내린다
   await refreshSession({ fresh: true });
 }
 
@@ -137,6 +153,11 @@ export function isSessionFailed(): boolean {
   return failed;
 }
 
+/** 지금 세션 값 (useSession()이 구독하는 값과 같다) */
+export function currentSession(): Session | null {
+  return current;
+}
+
 /** isSessionFailed()를 구독한다. 세션이 없을 때 「다시 시도」(refreshSession)를 보여 주는 데 쓴다 */
 export function useSessionFailed(): boolean {
   return useSyncExternalStore(subscribe, isSessionFailed, () => false);
@@ -149,11 +170,7 @@ function subscribe(listener: () => void): () => void {
 
 /** 현재 세션. 처음 읽는 중이거나 정적 빌드(서버)에서는 null */
 export function useSession(): Session | null {
-  const session = useSyncExternalStore(
-    subscribe,
-    () => current,
-    () => null,
-  );
+  const session = useSyncExternalStore(subscribe, currentSession, () => null);
   useEffect(() => {
     if (!current) void refreshSession();
   }, []);
