@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from 'react';
+import { Pager } from '@/components/common/Pager';
 import { ApiError, api } from '@/lib/api';
 import {
   ACTIONS,
@@ -216,12 +217,8 @@ export function ChangeLogSection() {
       {data && data.totalElements > 0 ? (
         <div className="st-savebar">
           <span className="st-meta">{t('changeLog.page', { page: page + 1, pages, total: data.totalElements })}</span>
-          <button type="button" className="st-btn" disabled={page === 0} onClick={() => go(page - 1)}>
-            {t('changeLog.prev')}
-          </button>
-          <button type="button" className="st-btn" disabled={page + 1 >= pages} onClick={() => go(page + 1)}>
-            {t('changeLog.next')}
-          </button>
+          {/* 다른 목록과 같은 공용 페이지 이동 (#614) */}
+          <Pager page={page} pages={pages} onChange={go} />
         </div>
       ) : null}
     </section>

@@ -5,7 +5,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 6px 6px;
+  gap: 6px 4px;
   flex: none;
   width: fit-content;
   max-width: 100%;
@@ -19,12 +19,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
+  height: 32px;
   padding: 0 8px var(--ink-lift);
   border: 0;
   border-radius: 10px;
   background: transparent;
-  font: 500 14px 'Noto Sans KR', sans-serif;
+  font: 500 13px 'Noto Sans KR', sans-serif;
   color: var(--muted);
   cursor: pointer;
 }
@@ -53,13 +53,13 @@
 }
 
 .num {
-  min-width: 36px;
-  height: 36px;
+  min-width: 32px;
+  height: 32px;
   padding: 0 8px var(--ink-lift);
   border: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   background: transparent;
-  font: 500 15px 'Noto Sans KR', sans-serif;
+  font: 500 14px 'Noto Sans KR', sans-serif;
   color: var(--muted);
   cursor: pointer;
 }
@@ -81,7 +81,7 @@
   margin-left: 6px;
   padding: 0 4px 0 16px;
   border-left: 1px solid #e8d9d4;
-  line-height: 28px;
-  font-size: 15px;
+  line-height: 24px;
+  font-size: 14px;
   color: var(--muted);
 }

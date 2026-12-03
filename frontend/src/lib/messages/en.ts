@@ -1667,8 +1667,6 @@ export const en: Record<MessageKey, string> = {
   'changeLog.yes': 'Yes',
   'changeLog.no': 'No',
   'changeLog.page': 'Page {page} of {pages} · {total} total',
-  'changeLog.prev': 'Previous',
-  'changeLog.next': 'Next',
   'changeLog.target.CUSTOMER': 'Customer',
   'changeLog.target.RESERVATION': 'Reservation',
   'changeLog.target.VISIT': 'Visit · service',

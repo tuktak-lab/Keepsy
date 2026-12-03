@@ -1667,8 +1667,6 @@ export const ko = {
   'changeLog.yes': '예',
   'changeLog.no': '아니오',
   'changeLog.page': '{page} / {pages}쪽 · 총 {total}건',
-  'changeLog.prev': '이전',
-  'changeLog.next': '다음',
   'changeLog.target.CUSTOMER': '고객',
   'changeLog.target.RESERVATION': '예약',
   'changeLog.target.VISIT': '방문 · 시술',
