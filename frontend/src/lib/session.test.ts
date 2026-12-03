@@ -2,7 +2,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { configureApi } from './api.ts';
-import { isSessionFailed, lockPin, logout, refreshSession } from './session.ts';
+import { currentSession, isSessionFailed, lockPin, logout, refreshSession } from './session.ts';
 let calls: string[];
 let responses: (() => Response | Promise<Response>)[];
 let navigated: string[];
@@ -110,4 +110,65 @@ test('로그아웃 전에 출발한 세션 읽기가 늦게 도착해도 세션�
 
   late.release();
   assert.equal(await before, null);
+});
+
+/** PIN 인증 상태로 시작한다 (만료 타이머가 남지 않게 각 테스트 끝에 PIN 없는 세션으로 되돌린다) */
+async function startPinned(body: unknown = pinned) {
+  responses = [ok(body)];
+  await refreshSession({ fresh: true });
+  calls = [];
+}
+async function reset() {
+  responses = [ok(session)];
+  await refreshSession({ fresh: true });
+}
+
+for (const [label, reread] of [
+  ['500', fail(500, 'internal_error')],
+  ['네트워크 실패', undefined],
+] as const) {
+  test(`잠금이 성공하면 다시 읽기가 실패해도(${label}) PIN 표시를 내리고 근무자는 그대로 둔다`, async () => {
+    await startPinned();
+    responses = reread ? [ok(), reread] : [ok()];
+    await lockPin();
+    assert.deepEqual(calls, ['DELETE /api/session/pin', 'GET /api/session']);
+    assert.equal(currentSession()?.pinStaff, null);
+    assert.equal(currentSession()?.pinExpiresAt, null);
+    assert.deepEqual(currentSession()?.currentStaff, session.currentStaff);
+    assert.equal(isSessionFailed(), true);
+    await reset();
+  });
+}
+
+test('잠금이 성공하면 다시 읽기가 늦어도 응답 전에 PIN 표시를 내린다', async () => {
+  await startPinned();
+  const late = delayed(session);
+  responses = [ok(), late.respond];
+  const locking = lockPin();
+  await new Promise((r) => setTimeout(r, 0)); // DELETE 응답까지
+  assert.equal(currentSession()?.pinStaff, null);
+  late.release();
+  await locking;
+  assert.deepEqual(currentSession(), session);
+});
+
+test('PIN 인증이 만료된 뒤 만료 타이머의 다시 읽기가 실패해도 PIN 표시를 내린다', async () => {
+  // 만료 시각이 이미 지났다: 만료 타이머가 바로 다시 읽고(GET), 그 읽기가 실패한다
+  const expired = { ...pinned, pinExpiresAt: '2000-01-01T00:00:00+09:00' };
+  responses = [ok(expired), fail(500, 'internal_error')];
+  await refreshSession({ fresh: true });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(calls, ['GET /api/session', 'GET /api/session']);
+  assert.equal(currentSession()?.pinStaff, null);
+  assert.deepEqual(currentSession()?.currentStaff, session.currentStaff);
+  assert.equal(isSessionFailed(), true);
+  await reset();
+});
+
+test('만료 전 PIN 인증은 다시 읽기가 실패해도 그대로 둔다 (일시적인 실패로 잠그지 않음)', async () => {
+  await startPinned();
+  responses = [fail(500, 'internal_error')];
+  assert.equal(await refreshSession({ fresh: true }), null);
+  assert.deepEqual(currentSession()?.pinStaff, owner);
+  await reset();
 });
