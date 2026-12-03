@@ -110,12 +110,11 @@ a{color:#7A4450;text-decoration:none}
 .col-h.static:hover{background:transparent}
 .col-h.static .num{font-size:12.5px;color:#6B605B}
 .ch-w{font-size:12.5px;font-weight:500;color:#6B605B}
-.ch-d{display:inline-flex;align-items:center;justify-content:center;min-width:56px;height:24px;padding:0 8px;box-sizing:border-box;border-radius:999px;font-size:14px;font-weight:500;color:#221D1B}
-/* 배경 없이 글씨로만: 오늘 = 와인색 굵은 글씨(고르면 밑줄), 다른 날을 고르면 그 날짜 글씨만 굵게 (#625) */
-.col-h.today .ch-d{color:#8A4558;font-weight:700}
+.ch-d{display:inline-flex;align-items:center;justify-content:center;min-width:56px;height:24px;padding:0 8px;box-sizing:border-box;border-radius:999px;font-size:14px;font-weight:500;color:#5A4D48}
+/* 배경 없이 글씨로만: 오늘 = 검붉은 굵은 글씨, 고른 날 = 얇은 밑줄 (#625) */
+.col-h.today .ch-d{color:#8E2F45;font-weight:700}
 
-.col-h.today.on .ch-d{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px} /* 오늘을 고르면 밑줄 */
-.col-h.on:not(.today) .ch-d{font-weight:700} /* 다른 날을 고르면 글씨만 굵게 */
+.col-h.on .ch-d{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px} /* 고른 날은 얇은 밑줄만 (오늘이면 오늘 색으로) */
 
 .g-body{display:flex}
 .axis{flex:none;width:52px;position:relative}
