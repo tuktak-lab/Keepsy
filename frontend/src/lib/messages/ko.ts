@@ -310,7 +310,7 @@ export const ko = {
   'reservation.schedule.countUnit': '건',
   'reservation.count': '{n}건',
   'reservation.overlap.badgeTitle': '겹친 예약 {n}건이 더 있어요. 누르면 목록을 봐요',
-  'reservation.overlap.tag': '+{n}',
+  'reservation.overlap.tag': '+{n}건',
   'reservation.overlap.title': '{date} ({dow}) {range} · 겹친 예약 {n}건',
   'reservation.overlap.dayView': '그날 일간 보기에서 스탭별로 보기',
   'reservation.dayOff': '휴무',

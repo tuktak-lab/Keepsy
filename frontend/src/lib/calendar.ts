@@ -124,6 +124,7 @@ export function toneOf(status: ReservationStatus, end: number, now: number): Ton
 
 // ── 겹친 예약 배치 ──
 // 같은 칸(요일)에서 시간이 겹치는 예약끼리만 가로로 나눈다. 한 묶음이 maxLanes칸을 넘으면 앞 칸만 그리고 나머지는 "+N건"으로 접는다.
+// maxLanes가 1이면(주간 보기, #609) 겹친 예약이 2건부터 첫 칸 하나만 그리고 나머지를 접는다.
 export type Placement = { lane: number; n: number; hidden: boolean };
 export type Overflow = { group: number; start: number; end: number; lane: number; n: number; count: number };
 type Span = { id: number; start: number; end: number };
@@ -141,7 +142,7 @@ export function layout<T extends Span>(list: T[], groupOf: (t: T) => number, gro
       if (!cluster.length) return;
       const lanes = laneEnds.length;
       if (lanes > maxLanes) {
-        const keep = maxLanes - 1;
+        const keep = Math.max(1, maxLanes - 1); // 보이는 칸 수. 한 칸은 「+N건」 자리지만, 최소 한 장은 그린다
         let hidden = 0;
         for (const a of cluster) {
           const p = pos.get(a.id)!;

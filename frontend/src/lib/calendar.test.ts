@@ -132,6 +132,19 @@ test('겹침 배치: 겹치는 예약만 가로로 나누고, 끝나는 시각�
   assert.deepEqual(more, []);
 });
 
+test('겹침 배치: 칸 하나(주간 보기)면 2건부터 첫 카드만 그리고 나머지는 접는다 (#609)', () => {
+  const list = [
+    { id: 1, start: 600, end: 720 },
+    { id: 2, start: 660, end: 780 }, // 1과 겹침
+    { id: 3, start: 800, end: 860 }, // 따로
+  ];
+  const { pos, more } = layout(list, () => 0, 1, 1);
+  assert.deepEqual(pos.get(1), { lane: 0, n: 1, hidden: false });
+  assert.deepEqual(pos.get(2), { lane: 1, n: 1, hidden: true });
+  assert.deepEqual(pos.get(3), { lane: 0, n: 1, hidden: false }); // 혼자인 예약은 그대로
+  assert.deepEqual(more, [{ group: 0, start: 600, end: 780, lane: 1, n: 1, count: 1 }]);
+});
+
 test('겹침 배치: 칸 수를 넘으면 앞 칸만 그리고 나머지는 +N건으로 접는다', () => {
   const list = [
     { id: 1, start: 600, end: 720 },

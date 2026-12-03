@@ -310,7 +310,7 @@ export const en: Record<MessageKey, string> = {
   'reservation.schedule.countUnit': '',
   'reservation.count': '{n}',
   'reservation.overlap.badgeTitle': '{n} more overlapping bookings. Click to see the list',
-  'reservation.overlap.tag': '+{n}',
+  'reservation.overlap.tag': '+{n} more',
   'reservation.overlap.title': '{date} ({dow}) {range} · {n} overlapping bookings',
   'reservation.overlap.dayView': 'See by staff in day view',
   'reservation.dayOff': 'Day off',
