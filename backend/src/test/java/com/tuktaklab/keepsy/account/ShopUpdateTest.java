@@ -150,32 +150,98 @@ class ShopUpdateTest {
     }
 
     @Test
-    void 월요일을_24시간_영업으로_바꾸면_00시_00시로_저장하고_하루_전체를_예약할_수_있다() throws Exception {
+    void 월요일을_00시부터_24시까지로_바꾸면_00시_00시로_저장하고_하루_전체를_예약할_수_있다() throws Exception {
         reservation(null, MON.atTime(23, 0), "CONFIRMED"); // 자정에 끝나는 예약은 밀리지 않는다
-        String allDayMonday =
-                body("19:00", false, null)
-                        .replace(
-                                "{\"dayOfWeek\":\"MONDAY\",\"open\":\"10:00\",\"close\":\"19:00\"}",
-                                "{\"dayOfWeek\":\"MONDAY\",\"allDay\":true}");
 
-        update(allDayMonday)
+        update(monday("00:00", "24:00"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pushedReservations").value(empty()));
 
-        assertThat(
-                        jdbc.queryForObject(
-                                "SELECT CONCAT(mon_open_time, '~', mon_close_time) FROM shop WHERE id = ?",
-                                String.class,
-                                shop))
-                .isEqualTo("00:00:00~00:00:00");
+        assertThat(mondayHours()).isEqualTo("00:00:00~00:00:00");
         assertThat(reservations.availableTimes(shop, staff, MON, 60))
                 .contains(LocalTime.of(0, 0), LocalTime.of(22, 0))
                 .doesNotContain(LocalTime.of(23, 0));
         mvc.perform(get("/api/shop").session(session(true)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.openingHours[0].allDay").value(true))
-                .andExpect(jsonPath("$.openingHours[0].open").value(nullValue()))
-                .andExpect(jsonPath("$.openingHours[1].allDay").value(false));
+                .andExpect(jsonPath("$.openingHours[0].open").value("00:00"))
+                .andExpect(jsonPath("$.openingHours[0].close").value("24:00"))
+                .andExpect(jsonPath("$.openingHours[0].allDay").doesNotExist())
+                .andExpect(jsonPath("$.openingHours[1].close").value("19:00"));
+    }
+
+    @Test
+    void 이미_00시_00시로_저장된_24시간_영업_매장은_00시부터_24시까지로_보인다() throws Exception {
+        jdbc.update(
+                "UPDATE shop SET mon_open_time = '00:00', mon_close_time = '00:00' WHERE id = ?",
+                shop);
+
+        mvc.perform(get("/api/shop").session(session(true)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openingHours[0].open").value("00:00"))
+                .andExpect(jsonPath("$.openingHours[0].close").value("24:00"));
+    }
+
+    @Test
+    void 닫는_시각_24시면_자정까지_영업으로_저장하고_23시30분_시작_30분_예약까지_받는다() throws Exception {
+        update(body("24:00", false, null)).andExpect(status().isOk());
+
+        assertThat(mondayHours()).isEqualTo("10:00:00~00:00:00");
+        assertThat(reservations.availableTimes(shop, staff, MON, 30))
+                .contains(LocalTime.of(23, 30))
+                .doesNotContain(LocalTime.of(9, 30));
+        // 자정을 넘는 예약은 받지 않는다: 60분이면 23:00이 마지막
+        assertThat(reservations.availableTimes(shop, staff, MON, 60))
+                .contains(LocalTime.of(23, 0))
+                .doesNotContain(LocalTime.of(23, 30));
+        mvc.perform(get("/api/shop").session(session(true)))
+                .andExpect(jsonPath("$.openingHours[0].open").value("10:00"))
+                .andExpect(jsonPath("$.openingHours[0].close").value("24:00"));
+    }
+
+    @Test
+    void 자정_마감을_23시로_당기면_23시_예약이_밀린_목록에_나온다() throws Exception {
+        update(body("24:00", false, null)).andExpect(status().isOk());
+        long late = reservation(null, MON.atTime(23, 0), "CONFIRMED");
+        reservation(null, MON.atTime(21, 0), "CONFIRMED"); // 22:00에 끝나 안쪽
+
+        update(body("23:00", false, null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pushedReservations[*].id").value(contains((int) late)));
+    }
+
+    @Test
+    void 여는_시각_24시_닫는_시각_00시_24시_넘는_값은_invalid이고_바뀌지_않는다() throws Exception {
+        update(monday("24:00", "24:00"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("invalid"));
+        update(body("00:00", false, null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("invalid"))
+                .andExpect(jsonPath("$.error.details[0].field").value("openingHours.MONDAY"));
+        update(body("24:30", false, null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("invalid"));
+        update(monday("23:30", "23:00"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[0].field").value("openingHours.MONDAY"));
+
+        assertThat(mondayHours()).isEqualTo("10:00:00~19:00:00");
+    }
+
+    /** 월요일만 open ~ close, 나머지는 10:00~19:00 */
+    private static String monday(String open, String close) {
+        return body("19:00", false, null)
+                .replace(
+                        "{\"dayOfWeek\":\"MONDAY\",\"open\":\"10:00\",\"close\":\"19:00\"}",
+                        "{\"dayOfWeek\":\"MONDAY\",\"open\":\"%s\",\"close\":\"%s\"}"
+                                .formatted(open, close));
+    }
+
+    private String mondayHours() {
+        return jdbc.queryForObject(
+                "SELECT CONCAT(mon_open_time, '~', mon_close_time) FROM shop WHERE id = ?",
+                String.class,
+                shop);
     }
 
     @Test
