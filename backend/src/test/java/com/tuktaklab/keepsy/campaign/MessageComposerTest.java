@@ -63,6 +63,15 @@ class MessageComposerTest {
     }
 
     @Test
+    void 글자_수는_한글_영문_이모지_모두_1자_CRLF도_1자() {
+        assertThat(MessageComposer.countChars("abc")).isEqualTo(3);
+        assertThat(MessageComposer.countChars("안녕")).isEqualTo(2);
+        assertThat(MessageComposer.countChars("😀")).isEqualTo(1); // 서로게이트 쌍이어도 1자
+        assertThat(MessageComposer.countChars("가\r\n나\n다\r라")).isEqualTo(4 + 3);
+        assertThat(MessageComposer.countChars("")).isZero();
+    }
+
+    @Test
     void 줄바꿈은_CRLF도_1바이트() {
         assertThat(MessageComposer.countBytes("가\r\n나\n다\r라")).isEqualTo(8 + 3);
         assertThat(MessageComposer.compose(UNSUBSCRIBE_NOTICE, "가\r\n나", null).text())

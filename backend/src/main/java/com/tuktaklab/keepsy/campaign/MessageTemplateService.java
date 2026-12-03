@@ -41,8 +41,11 @@ public class MessageTemplateService {
                             "[{매장명}] {고객명}님은 {동의일}에 {매장명}의 광고성 정보 수신에 동의하셨습니다 (야간 광고 수신: {야간광고동의}). 동의는 그대로 유지됩니다. 더 받지 않으시려면 [수신거부]를 누르거나 매장에 말씀해 주세요.",
                             TemplatePurpose.CONSENT_RECONFIRM));
 
-    /** 2장 「2,000바이트 초과 메시지」 */
-    private static final int MAX_BODY_BYTES = 2000;
+    /**
+     * 본문 1,000자 (#639). 발송 길이 2,000바이트(LMS, FR-CMP-05)를 한 글자 최대 2바이트로 나눈 값이라 어떤 글자로 채워도 2,000바이트를
+     * 넘지 않는다
+     */
+    private static final int MAX_BODY_CHARS = 1000;
 
     /** 변수: 중괄호로 감싼 이름 (C10) */
     private static final Pattern VARIABLE = Pattern.compile("\\{([^{}]*)\\}");
@@ -119,10 +122,10 @@ public class MessageTemplateService {
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
     }
 
-    /** 본문 2,000바이트 이하(FR-CMP-05와 같은 셈법), 용도별 허용 변수만 (C10) */
+    /** 본문 1,000자 이하(#639), 용도별 허용 변수만 (C10) */
     private static void validate(String body, TemplatePurpose purpose) {
-        if (MessageComposer.countBytes(body) > MAX_BODY_BYTES) {
-            throw invalidBody("본문은 2,000바이트 이하로 써 주세요");
+        if (MessageComposer.countChars(body) > MAX_BODY_CHARS) {
+            throw invalidBody("본문은 1,000자 이하로 써 주세요");
         }
         Set<String> allowed = purpose.allowedVariables();
         List<String> wrong =

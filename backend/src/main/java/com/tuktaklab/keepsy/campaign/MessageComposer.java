@@ -44,6 +44,11 @@ public final class MessageComposer {
         return normalizeNewlines(text).codePoints().map(cp -> cp < 0x80 ? 1 : 2).sum();
     }
 
+    /** 글자 수: 코드포인트 하나가 1자(한글 · 영문 · 이모지 모두 1자). 줄바꿈은 \n 하나로 맞춰 1자 (#639) */
+    public static int countChars(String text) {
+        return (int) normalizeNewlines(text).codePoints().count();
+    }
+
     private static String normalizeNewlines(String text) {
         return text.replace("\r\n", "\n").replace('\r', '\n');
     }
