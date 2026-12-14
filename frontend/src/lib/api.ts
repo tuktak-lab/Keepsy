@@ -60,8 +60,9 @@ export function navigate(path: string): void {
 }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-/** silent: 「그 밖의 code」를 showError로 띄우지 않는다. 화면이 오류를 직접 보여 줄 때 (예: PIN 입력 창 안의 pin_invalid) */
-export type ApiOptions = { method?: Method; body?: unknown; silent?: boolean };
+/** silent: 「그 밖의 code」를 showError로 띄우지 않는다. 화면이 오류를 직접 보여 줄 때 (예: PIN 입력 창 안의 pin_invalid)
+ *  headers: 요청에 더할 헤더 (예: 마감 저장의 Idempotency-Key, #690). 기본 헤더(Accept · Content-Type · CSRF)는 바꾸지 않는다 */
+export type ApiOptions = { method?: Method; body?: unknown; silent?: boolean; headers?: Record<string, string> };
 
 /**
  * 같은 출처 `/api` 호출. path는 `/api/…` 전체를 쓴다 (CONTRACTS 4장 경로 그대로).
@@ -93,7 +94,7 @@ async function request<T>(path: string, options: ApiOptions, csrfRetried: boolea
   try {
     res = await fetch(path, {
       method,
-      headers: buildHeaders(method, options.body),
+      headers: { ...options.headers, ...buildHeaders(method, options.body) },
       body: encodeBody(options.body),
       credentials: 'same-origin',
     });
