@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 import { loadingCounts } from '@/lib/loading';
 import { currentPin } from '@/lib/pinQueue';
@@ -8,8 +8,11 @@ import { t } from '@/lib/i18n';
 import styles from './LoadingScreen.module.css';
 
 // 화면을 여는 데 필요한 조회가 느릴 때만 덮는 로딩 화면. 모든 화면에 하나 둔다 (app/layout.tsx).
-// - 처음 접속: 글꼴 · 문서 리소스 · 조회, 화면 이동: 그 화면을 열며 시작한 조회를 기다린다
-// - 0.7초 안에 끝나면 보이지 않는다 (CSS 지연이라 화면 파일을 받기 전에도 적용된다)
+// - 그 화면을 열며 시작한 조회를 기다린다. 글꼴 · 문서 리소스는 기다리지 않는다:
+//   정적 HTML이 먼저 그려진 뒤라 기다리면 이미 뜬 화면을 다시 덮어 깜빡인다 (Lighthouse 필름스트립으로 확인)
+// - 0.7초 안에 끝나면 보이지 않는다 (CSS 지연)
+// - 정적 HTML에는 넣지 않고 hydration 뒤에만 그린다: HTML에 있으면 JS가 걷기 전에 CSS 지연이 끝나
+//   이미 그려진 화면을 덮는다 (화면이 일찍 그려질수록 길게 덮었다. Lighthouse 필름스트립으로 확인)
 // - 화면을 연 뒤의 검색 · 「더 보기」 · 저장은 덮지 않는다. PIN 창이 뜨면 바로 걷는다
 // 진행률은 기다리는 일 중 끝난 비율이다.
 // shortcut: 메뉴를 누른 뒤 다음 화면 파일을 받는 동안은 덮지 않는다. 필요하면 라우터 이동 시작을 감지한다
@@ -22,11 +25,7 @@ const MAX_WAIT_MS = 20_000; // CSS giveup 지연과 같다. 화면에 갇히지 
 const TICK_MS = 50;
 
 let firstScreen = true;
-
-function pageLoaded(): Promise<void> {
-  if (document.readyState === 'complete') return Promise.resolve();
-  return new Promise((resolve) => window.addEventListener('load', () => resolve(), { once: true }));
-}
+const noSubscribe = () => () => {};
 
 export function LoadingScreen() {
   // 화면(경로)이 바뀔 때마다 새로 만든다: 보이기까지의 지연이 처음부터 다시 흐른다
@@ -38,13 +37,13 @@ function Cover() {
   const [percent, setPercent] = useState(0);
   const [phase, setPhase] = useState<'loading' | 'leaving' | 'gone'>('loading');
   const screen = useRef<HTMLDivElement>(null);
+  // 정적 HTML · hydration 때는 false, 그 뒤에는 true
+  const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
 
   useEffect(() => {
     const first = firstScreen;
     const began = first ? 0 : performance.now(); // 첫 화면은 문서를 열기 시작한 때부터 잰다
     const base = loadingCounts().settled;
-    let pageReady = !first;
-    if (first) void Promise.all([document.fonts.ready, pageLoaded()]).finally(() => (pageReady = true));
 
     let quietSince: number | null = null;
     let shownAt: number | null = null;
@@ -55,12 +54,12 @@ function Cover() {
       if (shownAt === null && screen.current && getComputedStyle(screen.current).visibility === 'visible') shownAt = now;
 
       const { started, settled } = loadingCounts();
-      const total = started - base + (first ? 1 : 0);
-      const done = settled - base + (first && pageReady ? 1 : 0);
+      const total = started - base;
+      const done = settled - base;
       // 조회가 늘어도 막대가 뒤로 가지 않게 한다
       if (total > 0) setPercent((p) => Math.max(p, Math.min(99, Math.round((done / total) * 100))));
 
-      const busy = !pageReady || started > settled;
+      const busy = started > settled;
       quietSince = busy ? null : (quietSince ?? now);
       const complete = quietSince !== null && now - quietSince >= QUIET_MS;
       const pin = currentPin() !== null;
@@ -87,7 +86,7 @@ function Cover() {
     };
   }, []);
 
-  if (phase === 'gone') return null;
+  if (phase === 'gone' || !hydrated) return null;
 
   return (
     <div ref={screen} className={phase === 'leaving' ? `${styles.screen} ${styles.leaving}` : styles.screen}>
