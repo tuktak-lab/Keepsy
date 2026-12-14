@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -63,19 +64,52 @@ public class VisitAppService {
         return completeWithVisit(shopId, r, items).getId();
     }
 
+    /** {@code Idempotency-Key} 헤더: 영문 · 숫자 · {@code _} · {@code -} 1~64자 (#689) */
+    private static final Pattern REQUEST_KEY = Pattern.compile("[A-Za-z0-9_-]{1,64}");
+
+    /** 멱등 키 없이 마감한다 (헤더 없는 요청과 같다) */
+    @Transactional
+    public long close(long shopId, long reservationId, Closing in, long actorStaffId) {
+        return close(shopId, reservationId, in, actorStaffId, null);
+    }
+
     /**
      * {@code POST /api/reservations/{id}/closing}: 시술 마감 카드 저장 (FR-PAY-04). 확정 예약이면 방문을 만들고 완료하고,
      * 이미 완료된 예약이면 같은 방문에 결제 · 메모만 더한다 (E4).
      *
+     * <p>멱등 키(#689): 같은 매장 · 같은 키의 결제가 있으면 재시도로 보고 결제 · 메모를 새로 만들지 않고 그 방문 ID를 돌려준다. 키는 같은데 예약 · 금액
+     * · 결제 수단이 다르거나 방문 삭제로 결제가 방문에서 떨어졌으면 conflict.
+     *
      * @param actorStaffId 현재 근무자 (메모 작성 스탭, FR-ACC-10)
+     * @param requestKey {@code Idempotency-Key} 헤더. 없으면 null이고 지금처럼 매번 결제를 더한다
      * @return 방문 ID. 화면은 이 ID로 사진을 따로 올린다 (F9)
      */
     @Transactional
-    public long close(long shopId, long reservationId, Closing in, long actorStaffId) {
+    public long close(
+            long shopId, long reservationId, Closing in, long actorStaffId, String requestKey) {
         if (in.method() == null || in.amount() < 0) {
             throw new ApiException(ErrorCode.INVALID, "금액과 결제 수단을 입력해 주세요");
         }
+        if (requestKey != null && !REQUEST_KEY.matcher(requestKey).matches()) {
+            throw new ApiException(
+                    ErrorCode.INVALID, "Idempotency-Key는 영문 · 숫자 · _ · - 1~64자로 보내 주세요");
+        }
         ReservationToClose r = lockForClosing(shopId, reservationId);
+        if (requestKey != null) {
+            // 같은 예약의 앞선 마감은 예약 잠금 뒤에 커밋됐으므로 잠금 읽기로 보인다
+            Payment prev =
+                    payments.findForUpdateByShopIdAndRequestKey(shopId, requestKey).orElse(null);
+            if (prev != null) {
+                if (prev.getReservationId() != r.id()
+                        || prev.getAmount() != in.amount()
+                        || prev.getMethod() != in.method()
+                        || prev.getVisitId() == null) {
+                    throw new ApiException(
+                            ErrorCode.CONFLICT, "이미 다른 마감에 쓴 요청 키입니다. 마감 카드를 다시 열어 주세요");
+                }
+                return prev.getVisitId();
+            }
+        }
         boolean hasMemo = in.memo() != null && !in.memo().isBlank();
         Visit visit;
         if (r.confirmed()) {
@@ -115,7 +149,8 @@ public class VisitAppService {
                         visit.getId(),
                         in.amount(),
                         in.method(),
-                        now));
+                        now,
+                        requestKey));
         if (hasMemo) {
             notes.save(VisitNote.of(shopId, visit.getId(), actorStaffId, in.memo(), now));
         }
