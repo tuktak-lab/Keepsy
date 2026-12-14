@@ -75,6 +75,9 @@ export default function ClosingPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const sending = useRef(false); // 같은 틱의 연속 제출 차단 (setBusy는 다음 렌더에야 버튼을 막는다). 서버 멱등성은 아님 (#352)
+  // 마감 저장 Idempotency-Key (#690). 예약마다 한 번 만들고, 실패한 뒤 다시 보낼 때도 같은 키를 쓴다.
+  // 응답만 못 받은 저장(network_error)을 새 키로 다시 보내면 결제가 두 번 생긴다. 저장에 성공하면 버리고 다음 폼은 새 키
+  const closingKey = useRef<{ id: number; key: string } | null>(null);
   const [reload, setReload] = useState(0);
   const [choicesFailed, setChoicesFailed] = useState(false); // 스탭 · 메뉴 · 예약 요약 중 하나라도 못 받음
   const [choicesTry, setChoicesTry] = useState(0);
@@ -213,7 +216,14 @@ export default function ClosingPage() {
     setBusy(true);
     setError('');
     try {
-      const res = await api<{ visitId: number }>(`/api/reservations/${id}/closing`, { method: 'POST', body: toClosingRequest(values, mode), silent: true });
+      if (closingKey.current?.id !== id) closingKey.current = { id, key: crypto.randomUUID() };
+      const res = await api<{ visitId: number }>(`/api/reservations/${id}/closing`, {
+        method: 'POST',
+        body: toClosingRequest(values, mode),
+        silent: true,
+        headers: { 'Idempotency-Key': closingKey.current.key },
+      });
+      closingKey.current = null;
       toast(completed ? t('reservation.closing.savedExtra') : t('reservation.closing.savedClosing'));
       const toUpload = photoAllowed ? photos : [];
       if (toUpload.length > 0 && res?.visitId) {

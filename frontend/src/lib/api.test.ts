@@ -102,6 +102,21 @@ test('FormData 본문은 그대로 보내고 Content-Type을 정하지 않는다
   assert.equal(headersOf(calls[0])['Content-Type'], undefined);
 });
 
+test('headers 옵션은 기본 헤더에 더해 보내고, 기본 헤더는 덮어쓰지 않는다', async () => {
+  responses.push(new Response('{}'));
+  await api('/api/reservations/1/closing', { method: 'POST', body: {}, headers: { 'Idempotency-Key': 'k-1', [CSRF_HEADER]: 'x' } });
+  assert.equal(headersOf(calls[0])['Idempotency-Key'], 'k-1');
+  assert.equal(headersOf(calls[0])[CSRF_HEADER], 'tok=1');
+  assert.equal(headersOf(calls[0])['Content-Type'], 'application/json');
+});
+
+test('PIN 인증 · csrf_invalid로 다시 보낼 때도 같은 headers를 보낸다', async () => {
+  responses.push(errorResponse(403, 'pin_required', 'PIN'), errorResponse(403, 'csrf_invalid', '만료'), new Response('{}'));
+  await api('/api/reservations/1/closing', { method: 'POST', body: {}, headers: { 'Idempotency-Key': 'k-2' } });
+  assert.equal(calls.length, 3);
+  assert.deepEqual(calls.map((c) => headersOf(c)['Idempotency-Key']), ['k-2', 'k-2', 'k-2']);
+});
+
 test('unauthorized → /login 이동 후 ApiError', async () => {
   responses.push(errorResponse(401, 'unauthorized', '로그인이 필요합니다'));
   await assert.rejects(api('/api/customers'), (e: ApiError) => e.code === 'unauthorized' && e.status === 401);
