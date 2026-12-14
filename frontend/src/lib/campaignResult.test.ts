@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { failureText, rateText, revenuePath } from './campaignResult.ts';
-import { setLocale } from './i18n.ts';
+import { loadLocale, setLocale } from './i18n.ts';
+
+await loadLocale('en');
 
 test('revenuePath: 고객 ID가 있으면 쉼표로 이어 붙이고, 없으면 캠페인 합계만', () => {
   assert.equal(revenuePath(7), '/api/campaigns/7/revenue');

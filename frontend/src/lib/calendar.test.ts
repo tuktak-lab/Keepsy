@@ -21,7 +21,9 @@ import {
   weekStart,
   type OpeningHour,
 } from './calendar.ts';
-import { setLocale } from './i18n.ts';
+import { loadLocale, setLocale } from './i18n.ts';
+
+await loadLocale('en');
 
 test('요일 이름은 일요일부터, 한국어 · 영어', () => {
   assert.deepEqual(dowLabels(), ['일', '월', '화', '수', '목', '금', '토']);
