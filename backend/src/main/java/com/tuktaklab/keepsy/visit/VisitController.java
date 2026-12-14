@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -63,11 +64,15 @@ class VisitController {
                         req == null ? null : req.serviceMenuIds()));
     }
 
-    /** 메모 작성 스탭은 현재 근무자 (FR-ACC-10). RESERVATION 검사가 근무자를 이미 요구한다 */
+    /**
+     * 메모 작성 스탭은 현재 근무자 (FR-ACC-10). RESERVATION 검사가 근무자를 이미 요구한다. {@code Idempotency-Key}는 선택이고, 같은
+     * 키로 다시 오면 결제를 더 만들지 않는다 (#689)
+     */
     @PostMapping("/closing")
     VisitIdResponse close(
             @PathVariable long reservationId,
             @Valid @RequestBody ClosingRequest req,
+            @RequestHeader(name = "Idempotency-Key", required = false) String requestKey,
             HttpSession session) {
         List<Closing.Item> services =
                 req.services() == null
@@ -91,6 +96,7 @@ class VisitController {
                         shopSession.shopId(),
                         reservationId,
                         in,
-                        shopSession.currentStaffId(session)));
+                        shopSession.currentStaffId(session),
+                        requestKey));
     }
 }

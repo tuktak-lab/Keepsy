@@ -14,6 +14,10 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Payment> findForUpdateByIdAndShopId(long id, long shopId);
 
+    /** 마감 멱등 키로 앞선 결제 찾기 (#689). 잠금 읽기라 트랜잭션 스냅샷과 상관없이 바로 앞 마감이 커밋한 결제도 보인다 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Payment> findForUpdateByShopIdAndRequestKey(long shopId, String requestKey);
+
     List<Payment> findByShopIdAndVisitId(long shopId, long visitId);
 
     /** 방문 삭제 때 그 방문의 결제 행 잠금. 고객 → 방문 다음에 잡는다 (VisitAppService#deleteVisit) */

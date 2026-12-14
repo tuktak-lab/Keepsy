@@ -45,6 +45,9 @@ public class Payment {
 
     private boolean canceled;
 
+    /** 마감 요청의 Idempotency-Key. 헤더 없이 마감했으면 null (#689) */
+    private String requestKey;
+
     static Payment of(
             long shopId,
             Long customerId,
@@ -52,8 +55,10 @@ public class Payment {
             long visitId,
             int amount,
             PaymentMethod method,
-            LocalDateTime paidAt) {
+            LocalDateTime paidAt,
+            String requestKey) {
         Payment p = new Payment();
+        p.requestKey = requestKey;
         p.shopId = shopId;
         p.customerId = customerId;
         p.reservationId = reservationId;
