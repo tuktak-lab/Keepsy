@@ -1,7 +1,6 @@
 // 관리자 화면 언어 전환 (FR-I18N-02, 결정 F74). 언어는 브라우저별로 localStorage에 저장하고 기본은 한국어다.
 // 정적 빌드라 미리 만든 HTML은 한국어다. 저장된 언어는 화면이 뜬 뒤 LocaleRoot가 적용하고 앱을 한 번 다시 마운트하므로,
 // t()는 훅이 아니라 일반 함수다 (lib의 순수 함수에서도 쓴다). 사용 중 언어를 바꾸면 새로고침한다.
-import { en, enErrors } from './messages/en.ts';
 import { ko, type MessageKey } from './messages/ko.ts';
 
 export type Locale = 'ko' | 'en';
@@ -12,9 +11,21 @@ export const LOCALE_STORAGE_KEY = 'keepsy.locale';
 /** 저장된 언어가 한국어가 아니면 적용 전까지 <html>에 붙는 표시. 한국어 HTML이 잠깐 보이는 것을 막는다 (app/layout.tsx) */
 export const LOCALE_PENDING_ATTR = 'data-locale-pending';
 
-const dictionaries: Record<Locale, Record<MessageKey, string>> = { ko, en };
+// 영어 사전은 영어를 고른 브라우저만 쓰므로 공통 번들에 넣지 않고 loadLocale에서 따로 받는다
+const dictionaries: Partial<Record<Locale, Record<MessageKey, string>>> = { ko };
 /** 오류 code별 화면 문구 (F74 ③). 한국어는 서버 문구를 그대로 쓰므로 없다 */
-const errorDictionaries: Partial<Record<Locale, Record<string, string>>> = { en: enErrors };
+const errorDictionaries: Partial<Record<Locale, Record<string, string>>> = {};
+
+export const isLocaleLoaded = (l: Locale): boolean => l in dictionaries;
+
+/** 언어 사전을 받아 둔다. 받기 전에 setLocale로 바꾸면 t()는 한국어를 돌려준다 */
+export async function loadLocale(l: Locale): Promise<void> {
+  if (l === 'en' && !isLocaleLoaded('en')) {
+    const m = await import('./messages/en.ts');
+    dictionaries.en = m.en;
+    errorDictionaries.en = m.enErrors;
+  }
+}
 const intlLocales: Record<Locale, string> = { ko: 'ko-KR', en: 'en-US' };
 
 let current: Locale = 'ko';
@@ -33,7 +44,7 @@ export function setLocale(next: Locale): void {
 
 /** `t('format.won', { amount: '58,000' })` → `58,000원`. `{이름}` 자리를 vars로 채운다 */
 export function t(key: MessageKey, vars?: Record<string, string | number>): string {
-  const text = dictionaries[current][key] ?? ko[key];
+  const text = dictionaries[current]?.[key] ?? ko[key];
   return vars ? text.replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all)) : text;
 }
 

@@ -1,10 +1,21 @@
 // node --test 로 돌린다: 화면 언어 전환 (FR-I18N-02, F74)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { errorText, intlLocale, isLocale, setLocale, t } from './i18n.ts';
+import { errorText, intlLocale, isLocale, isLocaleLoaded, loadLocale, setLocale, t } from './i18n.ts';
 import { ko } from './messages/ko.ts';
 import { formatWon } from './format.ts';
 import { ApiError } from './api.ts';
+
+test('영어 사전은 loadLocale 전에는 없고, 그동안 t()는 한국어를 돌려준다', async () => {
+  assert.equal(isLocaleLoaded('ko'), true);
+  assert.equal(isLocaleLoaded('en'), false);
+  setLocale('en');
+  assert.equal(t('format.won', { amount: '58,000' }), '58,000원');
+  await loadLocale('en');
+  assert.equal(isLocaleLoaded('en'), true);
+  assert.equal(t('format.won', { amount: '58,000' }), '₩58,000');
+  setLocale('ko');
+});
 
 test('t: 현재 언어 문구와 {이름} 치환. 없는 이름은 그대로 둔다', () => {
   setLocale('ko');
