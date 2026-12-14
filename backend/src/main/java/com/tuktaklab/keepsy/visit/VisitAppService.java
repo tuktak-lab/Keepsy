@@ -128,13 +128,13 @@ public class VisitAppService {
     /** {@code PATCH /api/payments/{id}}: 금액 · 결제 수단 수정 (FR-PAY-02). 취소된 결제는 {@code conflict} */
     @Transactional
     public void updatePayment(long shopId, long paymentId, int amount, PaymentMethod method) {
-        findPayment(shopId, paymentId).update(amount, method);
+        lockPayment(shopId, paymentId).update(amount, method);
     }
 
     /** {@code POST /api/payments/{id}/cancel}: 결제만 취소하고 방문은 둔다 (FR-PAY-02, F8) */
     @Transactional
     public void cancelPayment(long shopId, long paymentId) {
-        findPayment(shopId, paymentId).cancel();
+        lockPayment(shopId, paymentId).cancel();
     }
 
     /** CONTRACTS 6장 「고객 (CUS)」 결제 금액 이력 항목 */
@@ -201,7 +201,9 @@ public class VisitAppService {
             throw new ApiException(ErrorCode.CONFLICT, "고객 없음으로 마감한 방문은 삭제할 수 없습니다");
         }
         refs.reopenReservations(shopId, visitId);
-        payments.findByShopIdAndVisitId(shopId, visitId).forEach(Payment::detachFromDeletedVisit);
+        // 잠금 순서 고객 → 방문 → 결제. 결제 수정 · 취소는 결제 하나만 잠가 교착하지 않는다
+        payments.findForUpdateByShopIdAndVisitId(shopId, visitId)
+                .forEach(Payment::detachFromDeletedVisit);
         payments.flush();
         notes.deleteVisitNotes(shopId, visitId);
         refs.deletePhotos(shopId, visitId);
@@ -261,8 +263,9 @@ public class VisitAppService {
         return visit;
     }
 
-    private Payment findPayment(long shopId, long paymentId) {
-        return payments.findByIdAndShopId(paymentId, shopId)
+    /** 결제 수정 · 취소 잠금. 결제 행 하나만 잠가 방문 삭제(고객 → 방문 → 결제)와 교착하지 않는다 */
+    private Payment lockPayment(long shopId, long paymentId) {
+        return payments.findForUpdateByIdAndShopId(paymentId, shopId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
     }
 
